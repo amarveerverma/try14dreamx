@@ -39,7 +39,18 @@ export default function MentorWorkspaceLayout({
 
   // If in dedicated mentor login, render standalone
   if (pathname === "/mentor/login") {
-    return <>{children}</>;
+    return (
+    <React.Suspense
+      fallback={
+        <div className="flex flex-col items-center justify-center min-h-screen w-full bg-[#fafafc] text-zinc-900">
+          <div className="w-8 h-8 border-3 border-[#5145cd] border-t-transparent rounded-full animate-spin mb-2" />
+          <span className="text-xs font-semibold text-zinc-500 font-mono">Loading Workspace...</span>
+        </div>
+      }
+    >
+      {children}
+    </React.Suspense>
+  );
   }
 
   if (isLoading) {
@@ -64,5 +75,16 @@ export default function MentorWorkspaceLayout({
     );
   }
 
-  return <>{children}</>;
+  return (
+    <React.Suspense
+      fallback={
+        <div className="flex flex-col items-center justify-center min-h-screen w-full bg-[#fafafc] text-zinc-900">
+          <div className="w-8 h-8 border-3 border-[#5145cd] border-t-transparent rounded-full animate-spin mb-2" />
+          <span className="text-xs font-semibold text-zinc-500 font-mono">Loading Workspace...</span>
+        </div>
+      }
+    >
+      {children}
+    </React.Suspense>
+  );
 }

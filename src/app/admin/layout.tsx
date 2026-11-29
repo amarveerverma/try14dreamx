@@ -17,6 +17,7 @@ import {
   ChevronRight,
   ExternalLink,
   ShieldAlert,
+  Award,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
@@ -191,6 +192,13 @@ export default function AdminWorkspaceLayout({
       icon: Users,
       badge: counts.verifications !== undefined ? `${counts.verifications} Pending` : "Queue",
       badgeColor: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+    },
+    {
+      name: "Advancement Desk",
+      href: "/admin/advancement",
+      icon: Award,
+      badge: "PRD §9.4",
+      badgeColor: "bg-purple-500/20 text-purple-300 border-purple-400/30",
     },
     {
       name: "Disputes & Escrow",

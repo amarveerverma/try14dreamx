@@ -1,3 +1,4 @@
+import * as React from "react";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import "./globals.css";
@@ -50,11 +51,15 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col bg-surface text-on-surface font-sans overflow-x-hidden">
         <AuthProvider>
-          <Header />
+          <React.Suspense fallback={null}>
+            <Header />
+          </React.Suspense>
           <main className="flex-1 w-full flex flex-col">
             {children}
           </main>
-          <Footer />
+          <React.Suspense fallback={null}>
+            <Footer />
+          </React.Suspense>
         </AuthProvider>
       </body>
     </html>

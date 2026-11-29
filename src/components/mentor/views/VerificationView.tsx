@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   ShieldCheck,
   Building2,
@@ -15,6 +16,7 @@ import {
   Clock,
   Plus,
   FileText,
+  Sparkles,
 } from "lucide-react";
 import {
   TrustPillar,
@@ -646,10 +648,20 @@ export function VerificationView({
                     </span>
                   )}
 
+                  {status !== "Approved" && status !== "Rejected" && (
+                    <Link
+                      href={`/mentor/interview/${approval.serviceId}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#4336be] transition-colors shadow-2xs"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Take AI Assessment</span>
+                    </Link>
+                  )}
+
                   {(status === "Submitted" || status === "Under review") && (
                     <span className="text-xs text-zinc-500 flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-zinc-400" />
-                      <span>Awaiting Reviewer Action</span>
+                      <span>In Review</span>
                     </span>
                   )}
 

@@ -44,6 +44,7 @@ export function Header() {
     { name: "How It Works", href: "/how-it-works" },
     { name: "Services", href: "/services" },
     { name: "Mentors", href: "/mentors" },
+    { name: "Become a Mentor", href: "/become-a-mentor" },
     { name: "Readiness Model", href: "/dashboard/readiness" },
     { name: "Membership", href: "/membership" },
   ];

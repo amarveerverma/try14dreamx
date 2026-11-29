@@ -42,6 +42,7 @@ import { SessionConsoleView } from "@/components/mentor/views/SessionConsoleView
 import { ReportsView } from "@/components/mentor/views/ReportsView";
 import { EarningsView } from "@/components/mentor/views/EarningsView";
 import { SettingsView } from "@/components/mentor/views/SettingsView";
+import { AdvancementView } from "@/components/mentor/views/AdvancementView";
 
 // Lucide Icons
 import {
@@ -66,7 +67,8 @@ import {
   CheckCircle,
   X,
   AlertTriangle,
-  User
+  User,
+  Award
 } from "lucide-react";
 
 type MentorTab =
@@ -79,6 +81,7 @@ type MentorTab =
   | "sessions"
   | "reports"
   | "earnings"
+  | "advancement"
   | "settings";
 
 let localIdSeq = 1000;
@@ -851,6 +854,7 @@ function MentorPortalContent() {
       badgeTone: "danger" as const,
     },
     { id: "earnings", label: "Earnings & Ledger", icon: DollarSign },
+    { id: "advancement", label: "Advancement (25★)", icon: Award },
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
@@ -1208,6 +1212,13 @@ function MentorPortalContent() {
             <EarningsView
               ledger={ledger}
               onExportStatementToast={handleExportStatementToast}
+            />
+          )}
+
+          {activeTab === "advancement" && (
+            <AdvancementView
+              profile={profile}
+              serviceApprovals={serviceApprovals}
             />
           )}
 
