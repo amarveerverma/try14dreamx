@@ -1,64 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { requireAdminActor } from "@/lib/auth/server-guard";
+import { createAdminClient } from "@/lib/supabase/service-role";
 
 export async function POST(req: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return cookieStore.getAll();
-          },
-          setAll(cookiesToSet) {
-            try {
-              cookiesToSet.forEach(({ name, value, options }) =>
-                cookieStore.set(name, value, options)
-              );
-            } catch {
-              // Server component context
-            }
-          },
-        },
-      }
-    );
+    const auth = await requireAdminActor(req);
+    if (!auth.ok) return auth.response;
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-    }
-
-    const isPlatformOwner =
-      user.email?.toLowerCase().includes("amarveer") ||
-      user.email?.toLowerCase() === "vermaamarveer0@gmail.com" ||
-      user.email?.toLowerCase() === "admin@dreamx.in";
-
-    // Verify calling user is admin or owner
-    const { data: callerProfile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (callerProfile?.role !== "admin" && !isPlatformOwner) {
-      return NextResponse.json({ error: "Only administrators can change roles." }, { status: 403 });
+    // Optional fine-grained subrole check when configured on caller profile
+    if (
+      auth.profile.admin_subrole &&
+      auth.profile.admin_subrole !== "super_admin"
+    ) {
+      return NextResponse.json(
+        { error: "Forbidden: super_admin privilege required to alter roles." },
+        { status: 403 }
+      );
     }
 
     const { targetUserId, newRole } = await req.json();
-
     if (!targetUserId || !["student", "mentor", "admin"].includes(newRole)) {
       return NextResponse.json({ error: "Invalid parameters." }, { status: 400 });
     }
 
-    // Update target user profile
-    const { error: updateError } = await supabase
+    const adminDb = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createAdminClient()
+      : auth.supabase;
+
+    const { error: updateError } = await adminDb
       .from("profiles")
       .update({ role: newRole, updated_at: new Date().toISOString() })
       .eq("id", targetUserId);
@@ -67,14 +36,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: updateError.message }, { status: 400 });
     }
 
-    // Insert into audit logs
-    await supabase.from("audit_logs").insert({
-      actor_id: user.id,
+    await adminDb.from("audit_logs").insert({
+      actor_id: auth.user.id,
       action: "USER_ROLE_CHANGED",
       target_type: "profile",
       target_id: targetUserId,
       reason_code: "ADMIN_CONSOLE_ACTION",
-      metadata: { new_role: newRole, changed_by: user.email },
+      metadata: {
+        new_role: newRole,
+        changed_by: auth.profile.email,
+      },
     });
 
     return NextResponse.json({ success: true, updatedRole: newRole });

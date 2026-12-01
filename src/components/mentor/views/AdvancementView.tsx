@@ -1,645 +1,821 @@
 "use client";
 
 import * as React from "react";
+import { StatusBadge } from "../StatusBadge";
 import {
+  MentorProfileData,
+  ServiceApproval,
+  formatINR,
+  getToneForStatus,
+} from "../types";
+import {
+  ADVANCEMENT_REQUIREMENTS,
+  CUSTOM_PRICING_BOUNDS,
+  MVP_SERVICES_LIST,
+  calculateApprovedCommercialSplit,
+} from "@/config";
+import {
+  AlertCircle,
   Award,
   CheckCircle2,
   Clock,
-  AlertCircle,
-  TrendingUp,
-  DollarSign,
-  Sparkles,
-  ArrowRight,
-  ShieldCheck,
-  Plus,
-  X,
-  Send,
-  HelpCircle,
   Lock,
+  Plus,
+  Send,
+  Trash2,
   Unlock,
+  XCircle,
+  Loader2,
 } from "lucide-react";
-import { MentorProfileData, ServiceApproval, getServiceById, formatINR } from "../types";
-import { useAuth } from "@/lib/auth-context";
 
 interface AdvancementViewProps {
-  profile?: MentorProfileData;
+  profile: MentorProfileData;
   serviceApprovals: ServiceApproval[];
 }
 
-interface CustomServiceProposal {
+interface EligibilityChecks {
+  sessionsMet: boolean;
+  ratingMet: boolean;
+  reviewsMet: boolean;
+  slaMet: boolean;
+  noShowMet: boolean;
+  standingMet: boolean;
+  complaintsMet: boolean;
+}
+
+interface AdvancementStats {
+  completedSessions: number;
+  targetSessions: number;
+  averageRating: number;
+  targetRating: number;
+  eligibleReviewsCount: number;
+  targetReviews: number;
+  reportDeliveryRate: number;
+  targetSlaRate: number;
+  noShowRate: number;
+  maxNoShowRate: number;
+  accountStatus: string;
+  unresolvedSeriousComplaints: number;
+  isMilestoneUnlocked: boolean;
+  progressPct: number;
+  checks: EligibilityChecks;
+}
+
+interface PricingRequestItem {
+  id: string;
+  application_id: string;
+  service_code: string;
+  requested_price_paise: number;
+  approved_price_paise: number | null;
+  status: string;
+  reviewer_notes: string | null;
+}
+
+interface CustomProposalItem {
+  id: string;
+  application_id: string;
+  title: string;
+  category: string;
+  duration_minutes: number;
+  proposed_price_paise: number;
+  approved_price_paise: number | null;
+  deliverable_spec: string;
+  status: string;
+  reviewer_notes: string | null;
+}
+
+interface AdvancementApplicationItem {
+  id: string;
+  status: string;
+  justification_notes: string | null;
+  admin_notes: string | null;
+  created_at: string;
+}
+
+interface CustomServiceProposalDraft {
   title: string;
   category: string;
   durationMinutes: number;
-  proposedPricePaise: number;
-  deliverableDescription: string;
+  proposedPriceRupees: number;
+  deliverableSpec: string;
 }
 
-export function AdvancementView({ profile, serviceApprovals }: AdvancementViewProps) {
-  const { user } = useAuth();
-  const [stats, setStats] = React.useState<{
-    completedSessions: number;
-    targetSessions: number;
-    averageRating: number;
-    targetRating: number;
-    eligibleReviewsCount: number;
-    targetReviews: number;
-    reportDeliveryRate: number;
-    isMilestoneUnlocked: boolean;
-  }>({
+export function AdvancementView({
+  profile,
+  serviceApprovals,
+}: AdvancementViewProps) {
+  const [loading, setLoading] = React.useState(true);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
+
+  const [advancementStatus, setAdvancementStatus] = React.useState("level_1");
+  const [accredited, setAccredited] = React.useState(false);
+  const [stats, setStats] = React.useState<AdvancementStats>({
     completedSessions: 0,
-    targetSessions: 25,
-    averageRating: 5.0,
-    targetRating: 4.5,
+    targetSessions: ADVANCEMENT_REQUIREMENTS.requiredCompletedSessions,
+    averageRating: 0,
+    targetRating: ADVANCEMENT_REQUIREMENTS.requiredMinAvgRating,
     eligibleReviewsCount: 0,
-    targetReviews: 10,
-    reportDeliveryRate: 100.0,
+    targetReviews: ADVANCEMENT_REQUIREMENTS.requiredMinReviewsCount,
+    reportDeliveryRate: 100,
+    targetSlaRate: ADVANCEMENT_REQUIREMENTS.requiredMinOnTimeSlaRate,
+    noShowRate: 0,
+    maxNoShowRate: ADVANCEMENT_REQUIREMENTS.requiredMaxNoShowRate,
+    accountStatus: "active",
+    unresolvedSeriousComplaints: 0,
     isMilestoneUnlocked: false,
+    progressPct: 0,
+    checks: {
+      sessionsMet: false,
+      ratingMet: false,
+      reviewsMet: false,
+      slaMet: true,
+      noShowMet: true,
+      standingMet: true,
+      complaintsMet: true,
+    },
   });
 
-  const [applications, setApplications] = React.useState<any[]>([]);
-  const [isLoading, setIsLoading] = React.useState<boolean>(true);
-  const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
-  const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
-  const [submitSuccess, setSubmitSuccess] = React.useState<string | null>(null);
-  const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [applications, setApplications] = React.useState<
+    AdvancementApplicationItem[]
+  >([]);
+  const [pricingRequests, setPricingRequests] = React.useState<
+    PricingRequestItem[]
+  >([]);
+  const [customProposals, setCustomProposals] = React.useState<
+    CustomProposalItem[]
+  >([]);
+  const [activeCustomPricing, setActiveCustomPricing] = React.useState<
+    Array<{ service_code: string; custom_price_paise: number }>
+  >([]);
+  const [activeCustomServices, setActiveCustomServices] = React.useState<
+    Array<{ id: string; title: string; price_paise: number; duration_minutes: number }>
+  >([]);
 
-  // Form states for custom pricing application
-  const [customPrices, setCustomPrices] = React.useState<Record<string, number>>({});
-  const [newServices, setNewServices] = React.useState<CustomServiceProposal[]>([]);
-  const [proposalTitle, setProposalTitle] = React.useState<string>("");
-  const [proposalCategory, setProposalCategory] = React.useState<string>("Technical");
-  const [proposalDuration, setProposalDuration] = React.useState<number>(60);
-  const [proposalPriceInr, setProposalPriceInr] = React.useState<number>(1499);
-  const [proposalDeliverable, setProposalDeliverable] = React.useState<string>("");
+  // Draft Application Form
+  const [customRupeesByCode, setCustomRupeesByCode] = React.useState<
+    Record<string, string>
+  >({});
+  const [proposalDrafts, setProposalDrafts] = React.useState<
+    CustomServiceProposalDraft[]
+  >([]);
+  const [justificationNotes, setJustificationNotes] = React.useState("");
 
-  // Fetch real advancement stats and applications
-  const fetchAdvancementData = React.useCallback(async () => {
+  const loadAdvancement = React.useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
     try {
-      setIsLoading(true);
-      const res = await fetch(`/api/mentor/advancement?mentorId=${user?.id || ""}`);
+      const res = await fetch("/api/mentor/advancement");
       const data = await res.json();
-      if (res.ok && data.stats) {
-        setStats(data.stats);
-        setApplications(data.applications || []);
+      if (!res.ok) {
+        setErrorMsg(data.error || "Failed to load advancement progress.");
+        return;
       }
-    } catch (e) {
-      console.warn("Could not fetch advancement data:", e);
+      setAdvancementStatus(data.advancementStatus || "level_1");
+      setAccredited(Boolean(data.accredited));
+      if (data.stats) setStats(data.stats);
+      setApplications(data.applications || []);
+      setPricingRequests(data.pricingRequests || []);
+      setCustomProposals(data.customProposals || []);
+      setActiveCustomPricing(data.customPricing || []);
+      setActiveCustomServices(data.customServices || []);
+    } catch {
+      setErrorMsg("Network error loading advancement program.");
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
-  }, [user]);
+  }, []);
 
   React.useEffect(() => {
-    fetchAdvancementData();
-  }, [fetchAdvancementData]);
+    void loadAdvancement();
+  }, [loadAdvancement]);
 
-  const approvedServices = serviceApprovals.filter((s) => s.status === "Approved");
+  const approvedServiceCodes = new Set(
+    serviceApprovals
+      .filter((a) => a.status === "Approved")
+      .map((a) => a.serviceId)
+  );
 
-  // Handle adding a custom service to proposal list
-  const handleAddCustomService = () => {
-    if (!proposalTitle.trim() || !proposalDeliverable.trim()) return;
-    setNewServices((prev) => [
+  const selectableServices = MVP_SERVICES_LIST.filter(
+    (s) => approvedServiceCodes.size === 0 || approvedServiceCodes.has(s.code)
+  );
+
+  const addProposalDraft = () => {
+    setProposalDrafts((prev) => [
       ...prev,
       {
-        title: proposalTitle.trim(),
-        category: proposalCategory,
-        durationMinutes: proposalDuration,
-        proposedPricePaise: proposalPriceInr * 100,
-        deliverableDescription: proposalDeliverable.trim(),
+        title: "",
+        category: "Architecture Review",
+        durationMinutes: 60,
+        proposedPriceRupees: 1499,
+        deliverableSpec: "",
       },
     ]);
-    setProposalTitle("");
-    setProposalDeliverable("");
   };
 
-  const handleRemoveCustomService = (index: number) => {
-    setNewServices((prev) => prev.filter((_, i) => i !== index));
-  };
+  const handleSubmitApplication = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
 
-  // Submit application
-  const handleSubmitApplication = async () => {
+    const requestedPricing: Record<string, number> = {};
+    for (const [code, val] of Object.entries(customRupeesByCode)) {
+      const num = Number(val);
+      if (val.trim() && Number.isFinite(num) && num > 0) {
+        requestedPricing[code] = Math.round(num * 100);
+      }
+    }
+
+    const proposedCustomServices = proposalDrafts
+      .filter((p) => p.title.trim() || p.deliverableSpec.trim())
+      .map((p) => ({
+        title: p.title.trim(),
+        category: p.category,
+        durationMinutes: p.durationMinutes,
+        proposedPricePaise: Math.round(p.proposedPriceRupees * 100),
+        deliverableSpec: p.deliverableSpec.trim(),
+      }));
+
+    if (
+      Object.keys(requestedPricing).length === 0 &&
+      proposedCustomServices.length === 0
+    ) {
+      setErrorMsg(
+        "Enter at least one custom price override or propose a custom service."
+      );
+      return;
+    }
+
+    setSubmitting(true);
     try {
-      setIsSubmitting(true);
-      setSubmitError(null);
-
-      // Convert custom prices in rupees to paise
-      const pricingPaise: Record<string, number> = {};
-      Object.entries(customPrices).forEach(([code, inr]) => {
-        if (inr > 0) pricingPaise[code] = inr * 100;
-      });
-
       const res = await fetch("/api/mentor/advancement", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          requestedPricing: pricingPaise,
-          proposedServices: newServices,
-          mentorId: user?.id,
+          requestedPricing,
+          proposedCustomServices,
+          justificationNotes: justificationNotes.trim(),
         }),
       });
-
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to submit application");
-
-      setSubmitSuccess("Advancement application submitted successfully to Admin Review Queue.");
-      setIsModalOpen(false);
-      fetchAdvancementData();
-    } catch (e: any) {
-      setSubmitError(e.message || "Failed to submit application");
+      if (!res.ok) {
+        setErrorMsg(data.error || "Unable to submit advancement application.");
+        return;
+      }
+      setSuccessMsg(
+        "Advancement application submitted! Each pricing adjustment and custom service proposal will be reviewed independently."
+      );
+      setCustomRupeesByCode({});
+      setProposalDrafts([]);
+      setJustificationNotes("");
+      await loadAdvancement();
+    } catch {
+      setErrorMsg("Network error submitting advancement application.");
     } finally {
-      setIsSubmitting(false);
+      setSubmitting(false);
     }
   };
 
-  const sessionsPercent = Math.min(100, Math.round((stats.completedSessions / stats.targetSessions) * 100));
-  const reviewsPercent = Math.min(100, Math.round((stats.eligibleReviewsCount / stats.targetReviews) * 100));
+  if (loading) {
+    return (
+      <div className="rounded-xl bg-white border border-[#e7e7eb] p-12 flex flex-col items-center justify-center gap-3">
+        <Loader2 className="h-6 w-6 animate-spin text-[#5145cd]" />
+        <p className="text-xs text-[#66666f]">
+          Evaluating live 25-session Level-2 Advancement criteria...
+        </p>
+      </div>
+    );
+  }
 
-  const latestApp = applications[0];
+  const criteriaRows = [
+    {
+      label: `Completed Sessions (${stats.completedSessions} / ${stats.targetSessions})`,
+      met: stats.checks.sessionsMet,
+    },
+    {
+      label: `Average Rating (${stats.averageRating.toFixed(2)} / ${stats.targetRating}+)`,
+      met: stats.checks.ratingMet,
+    },
+    {
+      label: `Verified Reviews (${stats.eligibleReviewsCount} / ${stats.targetReviews}+)`,
+      met: stats.checks.reviewsMet,
+    },
+    {
+      label: `48h Report On-Time SLA (${stats.reportDeliveryRate}% / ${stats.targetSlaRate}%+)`,
+      met: stats.checks.slaMet,
+    },
+    {
+      label: `No-Show Rate (${stats.noShowRate}% / <=${stats.maxNoShowRate}%)`,
+      met: stats.checks.noShowMet,
+    },
+    {
+      label: `Account Standing (${stats.accountStatus} — active required)`,
+      met: stats.checks.standingMet && accredited,
+    },
+    {
+      label: `Unresolved Serious Disputes (${stats.unresolvedSeriousComplaints} open — 0 allowed)`,
+      met: stats.checks.complaintsMet,
+    },
+  ];
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
-      {/* 1. Top Header Banner */}
-      <div className="rounded-3xl border border-[#e7e7eb] bg-white p-6 sm:p-8 shadow-xs">
+    <div className="space-y-6">
+      {/* Header Banner */}
+      <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#9333ea]/10 text-[#9333ea] text-xs font-bold uppercase tracking-wider mb-2">
-              <Award className="w-3.5 h-3.5" />
-              <span>Pillar 4: Mentor Advancement Program</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-semibold text-[#5145cd]">
+                <Award className="h-3 w-3" />
+                Level-2 Advancement Program
+              </span>
+              <StatusBadge
+                label={advancementStatus.replace(/_/g, " ")}
+                tone={getToneForStatus(advancementStatus)}
+              />
             </div>
-            <h2 className="text-2xl font-extrabold text-[#171717] tracking-tight">
-              Earned Autonomy: Custom Pricing &amp; Proprietary Services
+            <h2 className="mt-2 text-lg font-bold text-[#171717]">
+              Custom Pricing & Bespoke Service Autonomy — {profile.displayName}
             </h2>
-            <p className="mt-1.5 text-xs text-[#66666f] max-w-2xl leading-relaxed">
-              Complete 25 verified sessions with a ≥4.5 rating to unlock Level 2 privileges. Advanced Mentors set their own rates and propose bespoke consultation offerings.
+            <p className="mt-1 text-xs sm:text-sm text-[#66666f] max-w-3xl">
+              After meeting all 7 operational quality gates (including 25 completed sessions and &ge;4.5 rating across &ge;10 reviews), apply for custom list rates (₹
+              {CUSTOM_PRICING_BOUNDS.minPricePaise / 100}–₹
+              {CUSTOM_PRICING_BOUNDS.maxPricePaise / 100}) and bespoke 1:1 offerings. DreamX keeps 20% commission and mentors take home 80% net.
             </p>
           </div>
 
-          <div className="self-start sm:self-auto shrink-0">
+          <div className="shrink-0">
             {stats.isMilestoneUnlocked ? (
-              <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#16834a]/10 border border-[#16834a]/30 text-[#16834a] text-xs font-bold shadow-2xs">
-                <Unlock className="w-4 h-4" />
-                <span>Level 2 Unlocked: Eligible to Apply</span>
+              <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800">
+                <Unlock className="h-4 w-4" />
+                <span>Eligible to Apply</span>
               </div>
             ) : (
-              <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#fafafc] border border-[#e7e7eb] text-[#66666f] text-xs font-semibold shadow-2xs">
-                <Lock className="w-4 h-4 text-[#5145cd]" />
-                <span>Level 1: Accredited Mentor</span>
+              <div className="inline-flex items-center gap-2 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-4 py-2 text-xs font-semibold text-[#66666f]">
+                <Lock className="h-4 w-4 text-[#5145cd]" />
+                <span>Level 1 Fixed Pricing ({stats.progressPct}%)</span>
               </div>
             )}
           </div>
         </div>
 
-        {submitSuccess && (
-          <div className="mt-4 p-3.5 rounded-xl bg-[#16834a]/10 border border-[#16834a]/20 text-[#16834a] text-xs font-semibold flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{submitSuccess}</span>
-            </div>
-            <button
-              onClick={() => setSubmitSuccess(null)}
-              className="text-xs font-bold text-[#16834a] hover:underline"
+        {/* 7-Criterion Checklist */}
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-4 border-t border-[#e7e7eb]">
+          {criteriaRows.map((c) => (
+            <div
+              key={c.label}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
+                c.met
+                  ? "border-emerald-200 bg-emerald-50/50 text-emerald-900"
+                  : "border-[#e7e7eb] bg-[#fafafc] text-[#66666f]"
+              }`}
             >
-              Dismiss
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* 2. Four Progression Milestone Meters */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Metric 1: Completed Sessions */}
-        <div className="rounded-2xl border border-[#e7e7eb] bg-white p-5 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between text-xs text-[#66666f] mb-1 font-semibold">
-              <span>Completed Sessions</span>
-              <span className="font-mono text-[#5145cd] font-bold">
-                {stats.completedSessions} / {stats.targetSessions}
-              </span>
+              {c.met ? (
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              ) : (
+                <XCircle className="h-4 w-4 text-zinc-400 shrink-0" />
+              )}
+              <span className="font-medium">{c.label}</span>
             </div>
-            <div className="text-2xl font-extrabold text-[#171717] tracking-tight">
-              {stats.completedSessions}
-              <span className="text-xs font-normal text-[#66666f] ml-1">sessions</span>
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="w-full h-2 rounded-full bg-[#fafafc] border border-[#e7e7eb] overflow-hidden">
-              <div
-                className="h-full bg-[#5145cd] transition-all duration-500 rounded-full"
-                style={{ width: `${sessionsPercent}%` }}
-              />
-            </div>
-            <div className="mt-1.5 flex justify-between text-[10px] text-[#66666f] font-mono">
-              <span>{sessionsPercent}% done</span>
-              <span>{Math.max(0, stats.targetSessions - stats.completedSessions)} remaining</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Metric 2: Average Rating */}
-        <div className="rounded-2xl border border-[#e7e7eb] bg-white p-5 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between text-xs text-[#66666f] mb-1 font-semibold">
-              <span>Average Rating</span>
-              <span className="font-mono text-[#16834a] font-bold">≥4.5 Target</span>
-            </div>
-            <div className="text-2xl font-extrabold text-[#171717] tracking-tight">
-              ★ {stats.averageRating.toFixed(1)}
-              <span className="text-xs font-normal text-[#66666f] ml-1">/ 5.0</span>
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="w-full h-2 rounded-full bg-[#fafafc] border border-[#e7e7eb] overflow-hidden">
-              <div
-                className="h-full bg-[#16834a] transition-all duration-500 rounded-full"
-                style={{ width: `${Math.min(100, (stats.averageRating / 5.0) * 100)}%` }}
-              />
-            </div>
-            <div className="mt-1.5 text-[10px] text-[#16834a] font-semibold">
-              {stats.averageRating >= 4.5 ? "✓ Meets Bar Raiser Standard" : "Keep above 4.5"}
-            </div>
-          </div>
-        </div>
-
-        {/* Metric 3: Eligible Reviews */}
-        <div className="rounded-2xl border border-[#e7e7eb] bg-white p-5 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between text-xs text-[#66666f] mb-1 font-semibold">
-              <span>Verified Reviews</span>
-              <span className="font-mono text-[#d97706] font-bold">
-                {stats.eligibleReviewsCount} / {stats.targetReviews}
-              </span>
-            </div>
-            <div className="text-2xl font-extrabold text-[#171717] tracking-tight">
-              {stats.eligibleReviewsCount}
-              <span className="text-xs font-normal text-[#66666f] ml-1">reviews</span>
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="w-full h-2 rounded-full bg-[#fafafc] border border-[#e7e7eb] overflow-hidden">
-              <div
-                className="h-full bg-[#d97706] transition-all duration-500 rounded-full"
-                style={{ width: `${reviewsPercent}%` }}
-              />
-            </div>
-            <div className="mt-1.5 flex justify-between text-[10px] text-[#66666f] font-mono">
-              <span>{reviewsPercent}% collected</span>
-              <span>Min. 10 needed</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Metric 4: Report Delivery SLA */}
-        <div className="rounded-2xl border border-[#e7e7eb] bg-white p-5 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between text-xs text-[#66666f] mb-1 font-semibold">
-              <span>48h Report SLA</span>
-              <span className="font-mono text-[#16834a] font-bold">100% Target</span>
-            </div>
-            <div className="text-2xl font-extrabold text-[#16834a] tracking-tight">
-              {stats.reportDeliveryRate.toFixed(0)}%
-              <span className="text-xs font-normal text-[#66666f] ml-1">compliance</span>
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="w-full h-2 rounded-full bg-[#fafafc] border border-[#e7e7eb] overflow-hidden">
-              <div className="h-full bg-[#16834a] transition-all duration-500 rounded-full w-full" />
-            </div>
-            <div className="mt-1.5 text-[10px] text-[#16834a] font-semibold">
-              ✓ Zero deliverable SLA breaches
-            </div>
-          </div>
+          ))}
         </div>
       </div>
 
-      {/* 3. In-Flight Application Status (If any submitted) */}
-      {latestApp && (
-        <div className="rounded-2xl border border-[#5145cd]/30 bg-[#5145cd]/5 p-6 shadow-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#5145cd]/15">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#5145cd]">
-                Submitted Advancement Application
-              </span>
-              <h3 className="text-base font-extrabold text-[#171717] mt-0.5">
-                Application DX-ADV-{latestApp.id?.slice(0, 8)}
-              </h3>
-            </div>
-            <div className="flex items-center gap-2">
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
-                  latestApp.status === "approved"
-                    ? "bg-[#16834a] text-white"
-                    : latestApp.status === "partially_approved"
-                    ? "bg-[#d97706] text-white"
-                    : latestApp.status === "rejected"
-                    ? "bg-[#dc2626] text-white"
-                    : "bg-[#5145cd] text-white"
-                }`}
-              >
-                {latestApp.status.replace("_", " ")}
-              </span>
-            </div>
+      {/* Active Level-2 Approvals */}
+      {(activeCustomPricing.length > 0 || activeCustomServices.length > 0) && (
+        <div className="rounded-xl bg-white border border-emerald-200 p-5 space-y-3">
+          <h3 className="text-sm font-bold text-[#171717]">
+            Active Approved Level-2 Rates & Custom Services
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {activeCustomPricing.map((cp) => {
+              const split = calculateApprovedCommercialSplit(cp.custom_price_paise);
+              return (
+                <div
+                  key={cp.service_code}
+                  className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3 text-xs"
+                >
+                  <div className="font-bold text-[#171717]">
+                    {cp.service_code} Custom List Price:{" "}
+                    {formatINR(split.listPricePaise)}
+                  </div>
+                  <div className="text-emerald-800 font-semibold mt-0.5">
+                    Mentor Net (80%): {formatINR(split.mentorNetPaise)}
+                  </div>
+                </div>
+              );
+            })}
+            {activeCustomServices.map((cs) => {
+              const split = calculateApprovedCommercialSplit(cs.price_paise);
+              return (
+                <div
+                  key={cs.id}
+                  className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-3 text-xs"
+                >
+                  <div className="font-bold text-[#171717]">{cs.title}</div>
+                  <div className="text-[#66666f]">
+                    {cs.duration_minutes}m • List {formatINR(split.listPricePaise)} •
+                    Net (80%) {formatINR(split.mentorNetPaise)}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-            <div>
-              <span className="text-[#66666f]">Submitted On:</span>
-              <div className="font-semibold text-[#171717] mt-0.5 font-mono">
-                {new Date(latestApp.created_at).toLocaleDateString("en-IN")}
-              </div>
-            </div>
-            <div>
-              <span className="text-[#66666f]">Requested Pricing Overrides:</span>
-              <div className="font-semibold text-[#171717] mt-0.5">
-                {Object.keys(latestApp.requested_pricing || {}).length} services modified
-              </div>
-            </div>
-            <div>
-              <span className="text-[#66666f]">Bespoke Services Proposed:</span>
-              <div className="font-semibold text-[#171717] mt-0.5">
-                {Array.isArray(latestApp.proposed_custom_services)
-                  ? latestApp.proposed_custom_services.length
-                  : 0}{" "}
-                services
-              </div>
-            </div>
-          </div>
-
-          {latestApp.admin_notes && (
-            <div className="mt-4 p-3 rounded-xl bg-white border border-[#e7e7eb] text-xs">
-              <span className="font-bold text-[#171717]">Reviewer Feedback: </span>
-              <span className="text-[#66666f]">{latestApp.admin_notes}</span>
-            </div>
-          )}
         </div>
       )}
 
-      {/* 4. Active Pricing Table & Custom Pricing Action */}
-      <div className="rounded-3xl border border-[#e7e7eb] bg-white p-6 sm:p-8 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      {/* Alerts */}
+      {errorMsg && (
+        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900">
+          <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+      {successMsg && (
+        <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
+      {/* Application Submission Form */}
+      <form
+        onSubmit={handleSubmitApplication}
+        className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-lg font-bold text-[#171717]">
-              Current Service Baseline Pricing vs Custom Rates
+            <h3 className="text-base font-bold text-[#171717]">
+              Submit Level-2 Pricing & Custom Service Request
             </h3>
-            <p className="text-xs text-[#66666f] mt-0.5">
-              Review current approved prices and request custom pricing rates after meeting advancement criteria.
+            <p className="text-xs text-[#66666f]">
+              Admins may approve some items and reject others independently (`partially_approved`).
             </p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5145cd] text-white text-xs font-bold hover:bg-[#4336be] transition-colors shadow-xs self-start sm:self-auto cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Apply for Custom Pricing &amp; Services</span>
-          </button>
+          {!stats.isMilestoneUnlocked && (
+            <StatusBadge label="Eligibility Locked Until 25 Sessions" tone="warning" />
+          )}
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[#e7e7eb] text-[#66666f] font-semibold">
-                <th className="pb-3 pl-2">Service Code</th>
-                <th className="pb-3">Title</th>
-                <th className="pb-3">Duration</th>
-                <th className="pb-3">Platform Standard</th>
-                <th className="pb-3">Your 85% Take</th>
-                <th className="pb-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#e7e7eb]">
-              {serviceApprovals.map((approval) => {
-                const def = getServiceById(approval.serviceId);
-                const isApproved = approval.status === "Approved";
-                const customInr = customPrices[approval.serviceId];
+        {/* Section A: Custom Pricing per Approved Service */}
+        <div className="space-y-2.5">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+            A. Optional Custom Pricing Overrides (INR, 80% Mentor Net)
+          </h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {selectableServices.map((svc) => {
+              const rawVal = customRupeesByCode[svc.code] || "";
+              const rupeesNum = Number(rawVal);
+              const split =
+                rawVal.trim() && Number.isFinite(rupeesNum) && rupeesNum > 0
+                  ? calculateApprovedCommercialSplit(Math.round(rupeesNum * 100))
+                  : null;
 
-                return (
-                  <tr key={approval.serviceId} className="hover:bg-[#fafafc] transition-colors">
-                    <td className="py-3.5 pl-2 font-mono font-bold text-[#5145cd]">{def.id}</td>
-                    <td className="py-3.5 font-bold text-[#171717]">{def.name}</td>
-                    <td className="py-3.5 text-[#66666f]">{def.durationMinutes} mins</td>
-                    <td className="py-3.5 font-mono font-semibold text-[#171717]">
-                      {formatINR(def.listPricePaise)}
-                    </td>
-                    <td className="py-3.5 font-mono font-bold text-[#16834a]">
-                      {formatINR(Math.round(def.listPricePaise * 0.85))}
-                    </td>
-                    <td className="py-3.5">
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                          isApproved
-                            ? "bg-[#16834a]/10 text-[#16834a]"
-                            : "bg-[#fafafc] text-[#66666f] border border-[#e7e7eb]"
-                        }`}
-                      >
-                        {isApproved ? "Approved & Active" : "Pending Qualification"}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* 5. Custom Pricing & Service Application Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-[#e7e7eb] max-w-2xl w-full p-6 sm:p-8 shadow-xl max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-4 border-b border-[#e7e7eb]">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#5145cd]">
-                  Advancement Application
-                </span>
-                <h3 className="text-lg font-extrabold text-[#171717]">
-                  Request Custom Pricing &amp; Bespoke Services
-                </h3>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-1 rounded-lg text-[#66666f] hover:text-[#171717] hover:bg-[#fafafc]"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {submitError && (
-              <div className="mt-4 p-3 rounded-xl bg-[#dc2626]/10 border border-[#dc2626]/20 text-[#dc2626] text-xs font-semibold">
-                {submitError}
-              </div>
-            )}
-
-            <div className="mt-6 space-y-6">
-              {/* Part 1: Custom Pricing for Approved Services */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#171717] mb-2">
-                  1. Propose Custom Rates for Approved Services (INR)
-                </h4>
-                <p className="text-xs text-[#66666f] mb-3">
-                  Set proposed student prices. Standard cap is up to 2.5x baseline during initial advancement review.
-                </p>
-
-                <div className="space-y-3">
-                  {approvedServices.slice(0, 4).map((s) => {
-                    const def = getServiceById(s.serviceId);
-                    return (
-                      <div
-                        key={s.serviceId}
-                        className="flex items-center justify-between p-3 rounded-xl bg-[#fafafc] border border-[#e7e7eb] text-xs"
-                      >
-                        <div>
-                          <span className="font-mono font-bold text-[#5145cd]">{def.id}: </span>
-                          <span className="font-semibold text-[#171717]">{def.name}</span>
-                          <span className="text-[#66666f] ml-2">(Standard: {formatINR(def.listPricePaise)})</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[#66666f] font-mono">₹</span>
-                          <input
-                            type="number"
-                            placeholder={(def.listPricePaise / 100).toString()}
-                            value={customPrices[s.serviceId] || ""}
-                            onChange={(e) =>
-                              setCustomPrices({
-                                ...customPrices,
-                                [s.serviceId]: Number(e.target.value),
-                              })
-                            }
-                            className="w-24 p-1.5 rounded-lg border border-[#e7e7eb] bg-white font-mono text-xs font-bold text-[#171717] focus:border-[#5145cd] focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Part 2: Propose Proprietary Service */}
-              <div className="pt-4 border-t border-[#e7e7eb]">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#171717] mb-2">
-                  2. Propose Bespoke Mentorship Service
-                </h4>
-                <p className="text-xs text-[#66666f] mb-3">
-                  Offer a specialized teardown or workshop unique to your domain expertise (e.g. &quot;Distributed Storage Deep Dive&quot;).
-                </p>
-
-                <div className="space-y-3 p-4 rounded-2xl bg-[#fafafc] border border-[#e7e7eb]">
-                  <div>
-                    <label className="text-[11px] font-bold text-[#171717] block mb-1">
-                      Service Title *
-                    </label>
+              return (
+                <div
+                  key={svc.code}
+                  className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#171717]">
+                      {svc.code} • {svc.mvpDisplayTitle}
+                    </span>
+                    <span className="text-[#66666f]">
+                      Base: {formatINR(svc.listPricePaise)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-[#66666f]">₹</span>
                     <input
-                      type="text"
-                      placeholder="e.g. Staff+ Engineering Promotion Dossier Teardown"
-                      value={proposalTitle}
-                      onChange={(e) => setProposalTitle(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[#e7e7eb] bg-white text-xs text-[#171717] focus:border-[#5145cd] focus:outline-none"
+                      type="number"
+                      min={CUSTOM_PRICING_BOUNDS.minPricePaise / 100}
+                      max={CUSTOM_PRICING_BOUNDS.maxPricePaise / 100}
+                      placeholder="Leave blank to keep base rate"
+                      value={rawVal}
+                      onChange={(e) =>
+                        setCustomRupeesByCode((prev) => ({
+                          ...prev,
+                          [svc.code]: e.target.value,
+                        }))
+                      }
+                      className="flex-1 rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-1.5 text-xs text-[#171717]"
                     />
                   </div>
-
-                  <div className="grid grid-cols-3 gap-3">
-                    <div>
-                      <label className="text-[11px] font-bold text-[#171717] block mb-1">Category</label>
-                      <select
-                        value={proposalCategory}
-                        onChange={(e) => setProposalCategory(e.target.value)}
-                        className="w-full p-2 rounded-xl border border-[#e7e7eb] bg-white text-xs text-[#171717] focus:border-[#5145cd] focus:outline-none"
-                      >
-                        <option value="Technical">Technical</option>
-                        <option value="Interview Prep">Interview Prep</option>
-                        <option value="Career Strategy">Career Strategy</option>
-                        <option value="Executive Advisory">Executive Advisory</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-bold text-[#171717] block mb-1">Duration (min)</label>
-                      <input
-                        type="number"
-                        value={proposalDuration}
-                        onChange={(e) => setProposalDuration(Number(e.target.value))}
-                        className="w-full p-2 rounded-xl border border-[#e7e7eb] bg-white text-xs font-mono text-[#171717] focus:border-[#5145cd] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-bold text-[#171717] block mb-1">Price (₹)</label>
-                      <input
-                        type="number"
-                        value={proposalPriceInr}
-                        onChange={(e) => setProposalPriceInr(Number(e.target.value))}
-                        className="w-full p-2 rounded-xl border border-[#e7e7eb] bg-white text-xs font-mono text-[#171717] focus:border-[#5145cd] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-bold text-[#171717] block mb-1">
-                      Deliverable &amp; Scope Description *
-                    </label>
-                    <textarea
-                      rows={3}
-                      placeholder="Detail the 48-hour deliverable (e.g. written promotion pitch audit, system design checklist)..."
-                      value={proposalDeliverable}
-                      onChange={(e) => setProposalDeliverable(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-[#e7e7eb] bg-white text-xs text-[#171717] focus:border-[#5145cd] focus:outline-none resize-none"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleAddCustomService}
-                    disabled={!proposalTitle.trim() || !proposalDeliverable.trim()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-[#e7e7eb] text-xs font-bold text-[#5145cd] hover:border-[#5145cd]/40 transition-colors disabled:opacity-50"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add to Application Proposals</span>
-                  </button>
-
-                  {/* Added custom services list */}
-                  {newServices.length > 0 && (
-                    <div className="mt-2 space-y-2 pt-2 border-t border-[#e7e7eb]">
-                      {newServices.map((srv, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-[#e7e7eb] text-xs"
-                        >
-                          <div>
-                            <span className="font-bold text-[#171717]">{srv.title}</span>
-                            <span className="text-[#66666f] ml-2">
-                              ({srv.durationMinutes} min • ₹{srv.proposedPricePaise / 100})
-                            </span>
-                          </div>
-                          <button
-                            onClick={() => handleRemoveCustomService(idx)}
-                            className="text-[#dc2626] font-bold hover:underline"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      ))}
+                  {split && (
+                    <div className="text-[11px] font-medium text-emerald-700">
+                      Mentor Net (80%): {formatINR(split.mentorNetPaise)} • Fee (20%):{" "}
+                      {formatINR(split.platformFeePaise)}
                     </div>
                   )}
                 </div>
-              </div>
-            </div>
+              );
+            })}
+          </div>
+        </div>
 
-            <div className="mt-8 pt-4 border-t border-[#e7e7eb] flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="px-5 py-2.5 rounded-xl border border-[#e7e7eb] text-xs font-bold text-[#66666f] hover:text-[#171717]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSubmitApplication}
-                disabled={isSubmitting}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#5145cd] text-white text-xs font-bold hover:bg-[#4336be] transition-colors shadow-xs disabled:opacity-50"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>{isSubmitting ? "Submitting..." : "Submit to Admin Review Queue"}</span>
-              </button>
+        {/* Section B: Custom Service Proposals */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+              B. Optional New Custom Service Proposals
+            </h4>
+            <button
+              type="button"
+              onClick={addProposalDraft}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5145cd] hover:underline"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Custom Service Proposal</span>
+            </button>
+          </div>
+
+          {proposalDrafts.length === 0 ? (
+            <p className="text-xs text-[#66666f]">
+              No bespoke services added. Click &ldquo;Add Custom Service Proposal&rdquo; above if proposing a specialized offering.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {proposalDrafts.map((draft, idx) => {
+                const split = calculateApprovedCommercialSplit(
+                  Math.max(0, Math.round(draft.proposedPriceRupees * 100))
+                );
+                return (
+                  <div
+                    key={idx}
+                    className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#171717]">
+                        Proposal #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProposalDrafts((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                        className="text-zinc-400 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <input
+                        type="text"
+                        placeholder="Title (e.g. L6 Distributed Systems Deep-Dive)"
+                        value={draft.title}
+                        onChange={(e) =>
+                          setProposalDrafts((prev) =>
+                            prev.map((p, i) =>
+                              i === idx ? { ...p, title: e.target.value } : p
+                            )
+                          )
+                        }
+                        className="sm:col-span-2 rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs"
+                      />
+                      <select
+                        value={draft.category}
+                        onChange={(e) =>
+                          setProposalDrafts((prev) =>
+                            prev.map((p, i) =>
+                              i === idx ? { ...p, category: e.target.value } : p
+                            )
+                          )
+                        }
+                        className="rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs"
+                      >
+                        <option value="Architecture Review">Architecture Review</option>
+                        <option value="Interview Prep">Interview Prep</option>
+                        <option value="Career Strategy">Career Strategy</option>
+                        <option value="Leadership Coaching">Leadership Coaching</option>
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                      <div>
+                        <label className="block text-[11px] text-[#66666f] mb-1">
+                          Duration (min)
+                        </label>
+                        <input
+                          type="number"
+                          min={15}
+                          max={180}
+                          value={draft.durationMinutes}
+                          onChange={(e) =>
+                            setProposalDrafts((prev) =>
+                              prev.map((p, i) =>
+                                i === idx
+                                  ? {
+                                      ...p,
+                                      durationMinutes: Number(e.target.value),
+                                    }
+                                  : p
+                              )
+                            )
+                          }
+                          className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-[#66666f] mb-1">
+                          Proposed Price (₹)
+                        </label>
+                        <input
+                          type="number"
+                          min={CUSTOM_PRICING_BOUNDS.minPricePaise / 100}
+                          max={CUSTOM_PRICING_BOUNDS.maxPricePaise / 100}
+                          value={draft.proposedPriceRupees}
+                          onChange={(e) =>
+                            setProposalDrafts((prev) =>
+                              prev.map((p, i) =>
+                                i === idx
+                                  ? {
+                                      ...p,
+                                      proposedPriceRupees: Number(e.target.value),
+                                    }
+                                  : p
+                              )
+                            )
+                          }
+                          className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div className="text-xs font-semibold text-emerald-700 pt-4">
+                        Mentor Net (80%): {formatINR(split.mentorNetPaise)}
+                      </div>
+                    </div>
+
+                    <textarea
+                      rows={2}
+                      placeholder="Exact deliverable specification & 48h report output..."
+                      value={draft.deliverableSpec}
+                      onChange={(e) =>
+                        setProposalDrafts((prev) =>
+                          prev.map((p, i) =>
+                            i === idx
+                              ? { ...p, deliverableSpec: e.target.value }
+                              : p
+                          )
+                        )
+                      }
+                      className="w-full rounded-lg border border-[#e7e7eb] bg-white p-2.5 text-xs"
+                    />
+                  </div>
+                );
+              })}
             </div>
+          )}
+        </div>
+
+        {/* Justification Notes */}
+        <div>
+          <label className="block text-xs font-semibold text-[#171717] mb-1">
+            Justification Notes for Review Committee
+          </label>
+          <textarea
+            rows={3}
+            value={justificationNotes}
+            onChange={(e) => setJustificationNotes(e.target.value)}
+            placeholder="Summarize candidate outcomes, specialist experience, or rubric depth supporting your request..."
+            className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3 text-xs text-[#171717]"
+          />
+        </div>
+
+        <div className="flex items-center justify-end">
+          <button
+            type="submit"
+            disabled={submitting || !stats.isMilestoneUnlocked}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {submitting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Send className="h-3.5 w-3.5" />
+            )}
+            <span>Submit Advancement Application</span>
+          </button>
+        </div>
+      </form>
+
+      {/* Past Applications & Normalized Itemized Outcomes */}
+      {applications.length > 0 && (
+        <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-4">
+          <h3 className="text-sm font-bold text-[#171717]">
+            Submitted Applications & Itemized Review Decisions ({applications.length})
+          </h3>
+          <div className="space-y-4">
+            {applications.map((app) => {
+              const appPricing = pricingRequests.filter(
+                (r) => r.application_id === app.id
+              );
+              const appProposals = customProposals.filter(
+                (p) => p.application_id === app.id
+              );
+              return (
+                <div
+                  key={app.id}
+                  className="rounded-xl border border-[#e7e7eb] bg-[#fafafc] p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs">
+                      <Clock className="h-3.5 w-3.5 text-zinc-400" />
+                      <span className="font-mono font-bold text-[#171717]">
+                        {app.id.slice(0, 8)}
+                      </span>
+                      <span className="text-[#66666f]">
+                        • {new Date(app.created_at).toLocaleDateString("en-IN")}
+                      </span>
+                    </div>
+                    <StatusBadge
+                      label={app.status.replace(/_/g, " ")}
+                      tone={getToneForStatus(app.status)}
+                    />
+                  </div>
+
+                  {app.admin_notes && (
+                    <div className="rounded-lg bg-white border border-[#e7e7eb] p-2.5 text-xs text-[#171717]">
+                      <strong>Committee Notes:</strong> {app.admin_notes}
+                    </div>
+                  )}
+
+                  {appPricing.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase text-[#66666f]">
+                        Custom Pricing Items
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {appPricing.map((item) => (
+                          <div
+                            key={item.id}
+                            className="rounded-lg bg-white border border-[#e7e7eb] p-2.5 text-xs flex items-center justify-between gap-2"
+                          >
+                            <div>
+                              <span className="font-bold">{item.service_code}</span>:
+                              Requested {formatINR(item.requested_price_paise)}
+                              {item.approved_price_paise
+                                ? ` • Approved ${formatINR(
+                                    item.approved_price_paise
+                                  )}`
+                                : ""}
+                              {item.reviewer_notes && (
+                                <div className="text-[11px] text-[#66666f]">
+                                  {item.reviewer_notes}
+                                </div>
+                              )}
+                            </div>
+                            <StatusBadge
+                              label={item.status}
+                              tone={getToneForStatus(item.status)}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {appProposals.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase text-[#66666f]">
+                        Custom Service Proposals
+                      </div>
+                      <div className="space-y-2">
+                        {appProposals.map((prop) => (
+                          <div
+                            key={prop.id}
+                            className="rounded-lg bg-white border border-[#e7e7eb] p-2.5 text-xs flex items-start justify-between gap-2"
+                          >
+                            <div>
+                              <div className="font-bold text-[#171717]">
+                                {prop.title} ({prop.duration_minutes}m)
+                              </div>
+                              <div className="text-[#66666f]">
+                                Proposed {formatINR(prop.proposed_price_paise)}
+                                {prop.approved_price_paise
+                                  ? ` • Approved ${formatINR(
+                                      prop.approved_price_paise
+                                    )}`
+                                  : ""}
+                              </div>
+                              {prop.reviewer_notes && (
+                                <div className="text-[11px] text-zinc-700 mt-1">
+                                  Note: {prop.reviewer_notes}
+                                </div>
+                              )}
+                            </div>
+                            <StatusBadge
+                              label={prop.status}
+                              tone={getToneForStatus(prop.status)}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

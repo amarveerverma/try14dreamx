@@ -22,6 +22,17 @@ import {
   Zap,
 } from "lucide-react";
 
+import {
+  MVP_SERVICES_LIST,
+  calculateApprovedCommercialSplit,
+  MENTOR_PAYOUT_PERCENT,
+  PLATFORM_COMMISSION_PERCENT,
+  MENTOR_PAYOUT_RATE,
+  MIN_MENTOR_YOE,
+  AI_QUALIFICATION_THRESHOLDS,
+  ADVANCEMENT_REQUIREMENTS,
+} from "@/config";
+
 interface ServiceItem {
   code: string;
   title: string;
@@ -32,123 +43,43 @@ interface ServiceItem {
   deliverable: string;
 }
 
-const SERVICES_CATALOG: ServiceItem[] = [
-  {
-    code: "S01",
-    title: "Resume Line-by-Line Teardown",
-    category: "Profile Polish",
-    duration: 45,
-    priceInr: 599,
-    mentorTakeInr: 509,
-    deliverable: "Annotated PDF scorecard with quantified XYZ metrics & ATS compatibility.",
-  },
-  {
-    code: "S02",
-    title: "ATS Keyword & Format Audit",
-    category: "Profile Polish",
-    duration: 45,
-    priceInr: 799,
-    mentorTakeInr: 679,
-    deliverable: "Workday / Greenhouse parser parity report & semantic role alignment.",
-  },
-  {
-    code: "S03",
-    title: "LinkedIn Profile Optimization",
-    category: "Profile Polish",
-    duration: 30,
-    priceInr: 499,
-    mentorTakeInr: 424,
-    deliverable: "Recruiter searchability audit + headline & experience rewrite guide.",
-  },
-  {
-    code: "S04",
-    title: "Portfolio & GitHub Teardown",
-    category: "Profile Polish",
-    duration: 45,
-    priceInr: 599,
-    mentorTakeInr: 509,
-    deliverable: "Architecture review of featured repositories, commits, and READMEs.",
-  },
-  {
-    code: "S05",
-    title: "Behavioral STAR Framework Mock",
-    category: "Interview Prep",
-    duration: 45,
-    priceInr: 699,
-    mentorTakeInr: 594,
-    deliverable: "Structured rubric on Leadership Principles, Conflict, and Ownership.",
-  },
-  {
-    code: "S06",
-    title: "Technical Mock Interview & Systems",
-    category: "Interview Prep",
-    duration: 60,
-    priceInr: 999,
-    mentorTakeInr: 849,
-    deliverable: "Clinical problem-solving, code quality, and distributed systems scorecard.",
-  },
-  {
-    code: "S07",
-    title: "Career Acceleration Roadmap",
-    category: "Career Strategy",
-    duration: 45,
-    priceInr: 899,
-    mentorTakeInr: 764,
-    deliverable: "Quarterly milestone progression plan for promotion or FAANG transition.",
-  },
-  {
-    code: "S08",
-    title: "Salary Negotiation & Offer Advisory",
-    category: "Career Strategy",
-    duration: 30,
-    priceInr: 799,
-    mentorTakeInr: 679,
-    deliverable: "Compensation benchmark analysis, counter-offer script, & ESOP teardown.",
-  },
-  {
-    code: "S09",
-    title: "1:1 Strategic Leadership Advisory",
-    category: "Advisory",
-    duration: 45,
-    priceInr: 699,
-    mentorTakeInr: 594,
-    deliverable: "Navigating team dynamics, organizational architecture, and stakeholder buy-in.",
-  },
-  {
-    code: "S10",
-    title: "Complete Career Diagnostic Bundle",
-    category: "Advisory",
-    duration: 90,
-    priceInr: 1499,
-    mentorTakeInr: 1274,
-    deliverable: "End-to-end audit: resume, ATS, interview readiness, and compensation target.",
-  },
-];
+const SERVICES_CATALOG: ServiceItem[] = MVP_SERVICES_LIST.map((svc) => {
+  const split = calculateApprovedCommercialSplit(svc.listPricePaise);
+  return {
+    code: svc.code,
+    title: svc.title,
+    category: svc.category,
+    duration: svc.durationMinutes,
+    priceInr: Math.round(split.listPricePaise / 100),
+    mentorTakeInr: Math.round(split.mentorNetPaise / 100),
+    deliverable: svc.deliverable,
+  };
+});
 
 const FAQS = [
   {
     q: "What is the minimum eligibility criteria to mentor on DreamX?",
-    a: "We maintain a strict 5+ Years of Experience (YoE) bar for all technical and leadership tracks. You must verify your pedigree either via an active Tier-1 corporate email (@google.com, @microsoft.com, @uber.com, etc.) or by submitting recent alumni proof (masked Form 16, employee ID, or offer letter).",
+    a: `We maintain a strict ${MIN_MENTOR_YOE}+ Years of Experience (YoE) bar for all technical and leadership tracks. You must verify your pedigree either via a verified corporate work email (e.g. @google.com, @microsoft.com, @uber.com) or by submitting recent alumni documentary proof (masked Form 16, employee ID, or offer/relieving letter).`,
   },
   {
     q: "How does the AI Service Qualification Interview work?",
-    a: "DreamX uses service-specific AI qualification to ensure high deliverable standards. When you select services you wish to offer, you complete a 15-minute scenario assessment evaluated by 3 distinct models: The Challenger (depth of domain expertise), The Coaching Evaluator (empathy and pedagogical clarity), and The Alignment Evaluator (strict rubric adherence). Scoring 85+ auto-approves your service instantly.",
+    a: `DreamX uses service-specific AI qualification to ensure high deliverable standards. For each MVP service you select, you complete a scenario-based assessment evaluated across three criteria: Technical Depth (40%), Coaching Clarity (35%), and Bar Alignment (25%). Scoring ${AI_QUALIFICATION_THRESHOLDS.autoApproveScore}+ auto-approves that service; ${AI_QUALIFICATION_THRESHOLDS.humanReviewMinScore}–${AI_QUALIFICATION_THRESHOLDS.autoApproveScore - 1} routes to Trust Desk review; under ${AI_QUALIFICATION_THRESHOLDS.humanReviewMinScore} unlocks a ${AI_QUALIFICATION_THRESHOLDS.retakeCooldownDays}-day retake.`,
   },
   {
     q: "Why are initial session prices fixed by the platform?",
-    a: "Platform-managed baseline pricing eliminates predatory rate inflation, ensures accessible pricing for job seekers, and guarantees high booking conversion for new mentors. Once you complete 25 verified sessions with a ≥4.5 rating, you unlock the Mentor Advancement Program to request custom pricing and propose bespoke services.",
+    a: `Platform-managed baseline pricing eliminates predatory rate inflation, ensures accessible pricing for job seekers, and guarantees high booking conversion for new mentors. Once you complete ${ADVANCEMENT_REQUIREMENTS.requiredCompletedSessions} verified sessions with a >=${ADVANCEMENT_REQUIREMENTS.requiredMinAvgRating} rating across ${ADVANCEMENT_REQUIREMENTS.requiredMinReviewsCount}+ reviews, you unlock the Mentor Advancement Program to request custom pricing and propose bespoke services.`,
   },
   {
     q: "How and when do I receive mentor payouts?",
-    a: "All candidate payments are held in an RBI-regulated nodal escrow account. Once a session is completed and your 48-hour deliverable report is approved by the candidate or auto-closed by SLA, your 85% net earnings become eligible for disbursement. Payouts are transferred automatically twice weekly via UPI VPA or Bank IMPS/NEFT.",
+    a: `All candidate payments are held in escrow before session start. Once a session is completed and your 48-hour deliverable report is approved by the candidate or auto-closed by SLA, your ${MENTOR_PAYOUT_PERCENT}% net earnings (based strictly on the approved list price — DreamX absorbs Pro/Elite/Bundle candidate discounts) become eligible for payout twice weekly via UPI VPA or Bank IMPS/NEFT.`,
   },
   {
     q: "How much time do I need to commit each week?",
-    a: "Mentoring on DreamX is 100% on your own schedule. Most active mentors commit 3 to 6 hours per week on weekday evenings or weekends. You can set recurring availability slots and toggle dispatch availability on or off at any time with a single click.",
+    a: "Mentoring on DreamX is 100% on your own schedule. Most active mentors commit 3 to 6 hours per week on weekday evenings or weekends. You can set recurring availability slots, add calendar exceptions, and pause Smart Match dispatch at any time.",
   },
   {
     q: "What if a student misses a scheduled session or requests a refund?",
-    a: "If a student fails to attend without a 4-hour prior cancellation, the mentor payout is 100% protected under our Fair Attendance Policy. All candidate payments are escrowed prior to booking, eliminating payment disputes and chargebacks.",
+    a: "If a student fails to attend without prior notice inside the cancellation window, your mentor payout is protected under our Fair Attendance Policy. All candidate payments are escrowed prior to booking.",
   },
 ];
 
@@ -156,13 +87,15 @@ export default function BecomeAMentorPage() {
   const [weeklyHours, setWeeklyHours] = React.useState<number>(5);
   const [selectedCategory, setSelectedCategory] = React.useState<string>("All");
 
-  // Dynamic earnings estimation (assuming average mix of S01, S05, S06, S07 at ~₹700 mentor share per session)
-  const avgEarningsPerSession = 720;
+  // Dynamic earnings estimation anchored to 80% net payout of the 6 canonical MVP services
+  const avgEarningsPerSession = Math.round(
+    SERVICES_CATALOG.reduce((sum, item) => sum + item.mentorTakeInr, 0) / SERVICES_CATALOG.length
+  );
   const sessionsPerWeek = Math.round(weeklyHours * 1.1);
   const monthlyEarnings = sessionsPerWeek * 4 * avgEarningsPerSession;
   const yearlyEarnings = monthlyEarnings * 12;
 
-  const categories = ["All", "Profile Polish", "Interview Prep", "Career Strategy", "Advisory"];
+  const categories = ["All", "Resume & Profile", "Interview Prep", "Career Strategy"];
 
   const filteredServices =
     selectedCategory === "All"
@@ -224,13 +157,13 @@ export default function BecomeAMentorPage() {
               </div>
               <div className="p-3 bg-[#fafafc] rounded-xl border border-[#e7e7eb]">
                 <div className="text-xs font-semibold text-[#66666f] uppercase tracking-wider">Escrow Share</div>
-                <div className="text-base font-extrabold text-[#16834a] mt-0.5">85% Net Payout</div>
+                <div className="text-base font-extrabold text-[#16834a] mt-0.5">{MENTOR_PAYOUT_PERCENT}% Net Payout</div>
                 <div className="text-[11px] text-[#66666f] mt-0.5">Automated UPI / NEFT rails</div>
               </div>
               <div className="p-3 bg-[#fafafc] rounded-xl border border-[#e7e7eb]">
                 <div className="text-xs font-semibold text-[#66666f] uppercase tracking-wider">Service Scope</div>
-                <div className="text-base font-extrabold text-[#5145cd] mt-0.5">10 Catalog Services</div>
-                <div className="text-[11px] text-[#66666f] mt-0.5">No open-ended scope creep</div>
+                <div className="text-base font-extrabold text-[#5145cd] mt-0.5">{SERVICES_CATALOG.length} Core MVP Services</div>
+                <div className="text-[11px] text-[#66666f] mt-0.5">Custom tracks via Advancement</div>
               </div>
               <div className="p-3 bg-[#fafafc] rounded-xl border border-[#e7e7eb]">
                 <div className="text-xs font-semibold text-[#66666f] uppercase tracking-wider">Deliverable SLA</div>
@@ -263,7 +196,7 @@ export default function BecomeAMentorPage() {
             </div>
             <h3 className="text-base font-bold text-[#171717]">Transparent Earnings</h3>
             <p className="mt-2 text-xs text-[#66666f] leading-relaxed">
-              Earn 85% net of every booking. Payouts are locked in RBI-regulated escrow before sessions start and released directly to your UPI/Bank.
+              Earn {MENTOR_PAYOUT_PERCENT}% net of every booking&apos;s approved list price. Payouts are locked in escrow before sessions start and released directly to your UPI/Bank.
             </p>
           </div>
 
@@ -353,7 +286,7 @@ export default function BecomeAMentorPage() {
                   Calculate Your Monthly Mentorship Yield
                 </h3>
                 <p className="mt-2 text-sm text-[#66666f]">
-                  Adjust your weekly availability to see your projected earnings at an 85% net escrow payout rate across standard technical and profile teardowns.
+                  Adjust your weekly availability to see your projected earnings at an {MENTOR_PAYOUT_PERCENT}% net escrow payout rate across core MVP sessions.
                 </p>
 
                 <div className="mt-8">
@@ -409,16 +342,16 @@ export default function BecomeAMentorPage() {
                   <div className="flex justify-between text-[#66666f]">
                     <span>Gross Value Generated:</span>
                     <span className="font-semibold text-[#171717]">
-                      ₹{Math.round(monthlyEarnings / 0.85).toLocaleString("en-IN")}
+                      ₹{Math.round(monthlyEarnings / MENTOR_PAYOUT_RATE).toLocaleString("en-IN")}
                     </span>
                   </div>
                   <div className="flex justify-between text-[#66666f]">
                     <span>Platform Ops &amp; Escrow:</span>
-                    <span className="font-semibold text-[#66666f]">15% flat</span>
+                    <span className="font-semibold text-[#66666f]">{PLATFORM_COMMISSION_PERCENT}% flat</span>
                   </div>
                   <div className="flex justify-between text-[#16834a] font-bold pt-1 border-t border-dashed border-[#e7e7eb]">
                     <span>Your Net Take-Home:</span>
-                    <span>₹{monthlyEarnings.toLocaleString("en-IN")} (85%)</span>
+                    <span>₹{monthlyEarnings.toLocaleString("en-IN")} ({MENTOR_PAYOUT_PERCENT}%)</span>
                   </div>
                 </div>
 
@@ -544,7 +477,7 @@ export default function BecomeAMentorPage() {
                 Pre-approved services with fixed baseline pricing.
               </p>
               <p className="text-sm text-[#66666f] mt-1">
-                Every service comes with strict scope boundaries, predefined deliverables, and guaranteed 85% payouts.
+                Every MVP service comes with strict scope boundaries, predefined deliverables, and guaranteed {MENTOR_PAYOUT_PERCENT}% net payouts.
               </p>
             </div>
 
@@ -647,7 +580,7 @@ export default function BecomeAMentorPage() {
                     <h4 className="text-sm font-bold text-[#171717]">Track 1: Active Corporate Work Email (Instant)</h4>
                   </div>
                   <p className="mt-1.5 text-xs text-[#66666f] pl-8">
-                    Enter your active employer email (e.g. <code>you@google.com</code> or <code>you@uber.com</code>). Verify with a 6-digit one-time code. Domain DKIM probe confirms employment instantly with zero human waiting.
+                    Enter your active corporate email (e.g. <code>you@google.com</code> or <code>you@uber.com</code>) and verify with a 6-digit one-time code. Recognized corporate domains fast-track verification; new domains are reviewed by our Trust Desk.
                   </p>
                 </div>
 
@@ -768,7 +701,7 @@ export default function BecomeAMentorPage() {
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#16834a] shrink-0" />
-                  <span>Access to standard S01 to S10 catalog services</span>
+                  <span>Access to core MVP catalog services</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#16834a] shrink-0" />
@@ -776,7 +709,7 @@ export default function BecomeAMentorPage() {
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#16834a] shrink-0" />
-                  <span>85% Net Payout with automated escrow disbursements</span>
+                  <span>{MENTOR_PAYOUT_PERCENT}% Net Payout with automated escrow disbursements</span>
                 </li>
               </ul>
             </div>
@@ -892,7 +825,7 @@ export default function BecomeAMentorPage() {
           <div className="mt-8 flex items-center justify-center gap-6 text-xs text-white/70">
             <span>✓ 5-Minute Setup</span>
             <span>✓ Zero Upfront Fees</span>
-            <span>✓ 85% Escrow Yield</span>
+            <span>✓ {MENTOR_PAYOUT_PERCENT}% Escrow Yield</span>
             <span>✓ 100% Calendar Autonomy</span>
           </div>
         </div>

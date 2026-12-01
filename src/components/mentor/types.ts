@@ -59,6 +59,77 @@ export interface ServiceApproval {
   evidenceSummary?: string;
 }
 
+export interface ServiceAssessmentSummary {
+  id: string;
+  serviceCode: string;
+  status:
+    | "not_started"
+    | "in_progress"
+    | "passed"
+    | "human_review"
+    | "failed"
+    | "appealed"
+    | "approved"
+    | "rejected";
+  weightedScore: number | null;
+  challengerScore: number | null;
+  coachingScore: number | null;
+  alignmentScore: number | null;
+  attemptNumber: number;
+  nextEligibleRetakeAt?: string | null;
+  completedAt?: string | null;
+  summaryFeedback?: string | null;
+  appealStatus?: string | null;
+}
+
+export interface VerificationDocumentItem {
+  id: string;
+  documentCategory: string;
+  documentType: string;
+  originalFileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  sha256Hash?: string | null;
+  maskedIdentifier?: string | null;
+  status: string;
+  reviewerNotes?: string | null;
+  reviewedAt?: string | null;
+  uploadedAt: string;
+}
+
+export interface VerificationEventItem {
+  id: string;
+  actorRole: string;
+  eventType: string;
+  previousStatus?: string | null;
+  newStatus?: string | null;
+  notes?: string | null;
+  createdAt: string;
+}
+
+export interface AccountStandingActionItem {
+  id: string;
+  actionType: string;
+  previousStatus?: string | null;
+  newStatus?: string | null;
+  reason?: string | null;
+  appealText?: string | null;
+  createdAt: string;
+}
+
+export interface SupportTicketItem {
+  id: string;
+  ticketRef?: string | null;
+  category: string;
+  subject: string;
+  description: string;
+  priority: string;
+  status: string;
+  slaDeadlineAt?: string | null;
+  resolvedAt?: string | null;
+  createdAt: string;
+}
+
 export interface WeeklySlot {
   id: string;
   dayOfWeek: string;
@@ -463,7 +534,7 @@ export const SERVICES_CATALOGUE: ServiceDefinition[] = [
     name: "Career Roadmap Session",
     category: "Career Direction",
     durationMinutes: 60,
-    listPricePaise: 79900,
+    listPricePaise: 89900,
     shortOutcome: "Build a milestone-based 60–90 day preparation plan tailored to readiness gaps.",
     intendedFor: "Placement seekers, early-career engineers, and career switchers needing structured sequencing.",
     scopeIncluded: ["Gap prioritization across readiness dimensions", "Sequenced 30/60/90-day milestones"],
@@ -525,22 +596,39 @@ export function formatINR(amountPaise: number): string {
 export function getToneForStatus(status: string): Tone {
   switch (status) {
     case "Approved":
+    case "approved":
+    case "passed":
+    case "active":
+    case "paid_out":
+    case "eligible_for_payout":
     case "Report delivered":
     case "Verified":
     case "Provider Webhook Verified":
       return "success";
     case "More information required":
+    case "more_info_requested":
+    case "human_review":
+    case "appealed":
+    case "Appealed":
+    case "restricted":
     case "Revision requested":
     case "Report pending":
+    case "in_escrow":
+    case "pending":
     case "Wave 2":
       return "warning";
     case "Rejected":
+    case "rejected":
+    case "failed":
+    case "suspended":
     case "Report delayed":
     case "Cancelled":
     case "Already Claimed":
       return "danger";
     case "Under review":
+    case "under_review":
     case "Submitted":
+    case "in_progress":
     case "Ready to Join":
     case "Confirmed":
     case "Wave 1":

@@ -45,10 +45,7 @@ export function proxy(request: NextRequest) {
         new URL("/dashboard?notice=candidates_restricted_from_mentor_portal", request.url)
       );
     }
-    // If already an onboarded mentor, forward directly to the delivery console
-    if (pathname === "/mentor/onboarding" && role === "mentor" && onboarded === "true") {
-      return NextResponse.redirect(new URL("/mentor", request.url));
-    }
+    // Enforce mandatory onboarding before entering delivery console pages
     if (pathname !== "/mentor/onboarding" && role === "mentor" && onboarded === "false") {
       return NextResponse.redirect(
         new URL("/mentor/onboarding", request.url)

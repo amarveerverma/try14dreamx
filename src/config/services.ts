@@ -1,0 +1,187 @@
+/**
+ * DreamX Canonical Service Catalog Configuration
+ * Maps MVP selectable mentor services vs Phase-2 / student legacy SKUs
+ * while keeping exact pricing & code compatibility with `public.services`.
+ */
+
+import type { ServiceCode } from "@/lib/supabase/types";
+import { calculateApprovedCommercialSplit } from "./commission";
+
+export interface CanonicalServiceDefinition {
+  code: ServiceCode;
+  slug: string;
+  title: string;
+  mvpDisplayTitle: string;
+  category: "Resume & Profile" | "Interview Prep" | "Career Strategy";
+  format: "Async Video & PDF" | "1:1 Live Simulation" | "1:1 Live Consultation";
+  durationMinutes: number;
+  listPricePaise: number;
+  deliverable: string;
+  shortDescription: string;
+  isMvpActive: boolean;
+  isSelectableForMentors: boolean;
+}
+
+export const MVP_SELECTABLE_SERVICE_CODES: readonly ServiceCode[] = [
+  "S01",
+  "S02",
+  "S03",
+  "S05",
+  "S06",
+  "S09",
+] as const;
+
+export const CANONICAL_SERVICES: Record<ServiceCode, CanonicalServiceDefinition> = {
+  S01: {
+    code: "S01",
+    slug: "s01-resume-review",
+    title: "Resume Line-by-Line Teardown",
+    mvpDisplayTitle: "Resume Review",
+    category: "Resume & Profile",
+    format: "Async Video & PDF",
+    durationMinutes: 45,
+    listPricePaise: 59900,
+    deliverable: "Annotated PDF scorecard with quantified XYZ metrics & Loom teardown.",
+    shortDescription: "Deep line-by-line rewrite, bullet transformation, and impact quantification.",
+    isMvpActive: true,
+    isSelectableForMentors: true,
+  },
+  S02: {
+    code: "S02",
+    slug: "s02-ats-optimization",
+    title: "ATS Keyword & Format Audit",
+    mvpDisplayTitle: "ATS Resume Optimization",
+    category: "Resume & Profile",
+    format: "Async Video & PDF",
+    durationMinutes: 45,
+    listPricePaise: 79900,
+    deliverable: "Workday / Greenhouse parser audit + keyword gap matrix + clean format.",
+    shortDescription: "Simulation against enterprise ATS parsers targeting Tier-1 tech roles.",
+    isMvpActive: true,
+    isSelectableForMentors: true,
+  },
+  S03: {
+    code: "S03",
+    slug: "s03-linkedin-review",
+    title: "LinkedIn Profile Optimization",
+    mvpDisplayTitle: "LinkedIn Profile Review",
+    category: "Resume & Profile",
+    format: "Async Video & PDF",
+    durationMinutes: 30,
+    listPricePaise: 49900,
+    deliverable: "Custom copywrite headline/about rewrite + recruiter searchability audit.",
+    shortDescription: "Align your LinkedIn presence with inbound Tier-1 recruiter search algorithms.",
+    isMvpActive: true,
+    isSelectableForMentors: true,
+  },
+  S04: {
+    code: "S04",
+    slug: "s04-portfolio-review",
+    title: "Portfolio & GitHub Teardown",
+    mvpDisplayTitle: "Portfolio & GitHub Review",
+    category: "Resume & Profile",
+    format: "Async Video & PDF",
+    durationMinutes: 45,
+    listPricePaise: 59900,
+    deliverable: "Repository architecture scorecard + README polish checklist.",
+    shortDescription: "Code architecture critique and project presentation review.",
+    isMvpActive: false,
+    isSelectableForMentors: false,
+  },
+  S05: {
+    code: "S05",
+    slug: "s05-behavioral-mock",
+    title: "Behavioral Mock (STAR Method)",
+    mvpDisplayTitle: "Behavioral Mock Interview",
+    category: "Interview Prep",
+    format: "1:1 Live Simulation",
+    durationMinutes: 60,
+    listPricePaise: 79900,
+    deliverable: "1:1 live simulation recording + STAR rubric scorecard + custom memo.",
+    shortDescription: "High-stakes behavioral round simulation covering ownership & conflict.",
+    isMvpActive: true,
+    isSelectableForMentors: true,
+  },
+  S06: {
+    code: "S06",
+    slug: "s06-technical-mock",
+    title: "System Design & DSA Technical Mock",
+    mvpDisplayTitle: "Technical Mock Interview",
+    category: "Interview Prep",
+    format: "1:1 Live Simulation",
+    durationMinutes: 60,
+    listPricePaise: 149900,
+    deliverable: "Live coding / HLD evaluation + dimension scorecard + targeted roadmap.",
+    shortDescription: "Clinical DSA & distributed systems round modeled on Tier-1 L4-L6 loops.",
+    isMvpActive: true,
+    isSelectableForMentors: true,
+  },
+  S07: {
+    code: "S07",
+    slug: "s07-hiring-manager-mock",
+    title: "Hiring Manager Bar-Raiser Mock",
+    mvpDisplayTitle: "Hiring Manager Mock",
+    category: "Interview Prep",
+    format: "1:1 Live Simulation",
+    durationMinutes: 60,
+    listPricePaise: 129900,
+    deliverable: "Executive bar-raiser evaluation + strategic ownership analysis.",
+    shortDescription: "Executive bar-raiser round simulation for product sense & leadership.",
+    isMvpActive: false,
+    isSelectableForMentors: false,
+  },
+  S08: {
+    code: "S08",
+    slug: "s08-salary-negotiation",
+    title: "Offer & Salary Negotiation Advisory",
+    mvpDisplayTitle: "Salary Negotiation Advisory",
+    category: "Career Strategy",
+    format: "1:1 Live Consultation",
+    durationMinutes: 45,
+    listPricePaise: 99900,
+    deliverable: "Counter-offer script + total compensation comparison calculator.",
+    shortDescription: "Tactical coaching on competing offers, bands, and equity vesting.",
+    isMvpActive: false,
+    isSelectableForMentors: false,
+  },
+  S09: {
+    code: "S09",
+    slug: "s09-career-pivot-strategy",
+    title: "Career Roadmap & Domain Transition Session",
+    mvpDisplayTitle: "Career Roadmap Session",
+    category: "Career Strategy",
+    format: "1:1 Live Consultation",
+    durationMinutes: 60,
+    listPricePaise: 89900,
+    deliverable: "90-day career milestone roadmap + skill gap matrix + project plan.",
+    shortDescription: "Structured milestone roadmap for pivots, level-ups, and target transitions.",
+    isMvpActive: true,
+    isSelectableForMentors: true,
+  },
+  S10: {
+    code: "S10",
+    slug: "s10-promotion-roadmap",
+    title: "Promotion & Performance Review Strategy",
+    mvpDisplayTitle: "Promotion Strategy",
+    category: "Career Strategy",
+    format: "1:1 Live Consultation",
+    durationMinutes: 45,
+    listPricePaise: 79900,
+    deliverable: "Promotion packet template + stakeholder influence & OKR alignment plan.",
+    shortDescription: "Tactical plan for next promotion cycle with documented scope.",
+    isMvpActive: false,
+    isSelectableForMentors: false,
+  },
+};
+
+export const MVP_SERVICES_LIST: CanonicalServiceDefinition[] =
+  MVP_SELECTABLE_SERVICE_CODES.map((code) => CANONICAL_SERVICES[code]);
+
+export function isMvpSelectableService(code: string): code is ServiceCode {
+  return (MVP_SELECTABLE_SERVICE_CODES as readonly string[]).includes(code);
+}
+
+export function getCanonicalServiceNetPayoutPaise(code: ServiceCode): number {
+  const def = CANONICAL_SERVICES[code];
+  return calculateApprovedCommercialSplit(def.listPricePaise).mentorNetPaise;
+}

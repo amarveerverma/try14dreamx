@@ -28,17 +28,11 @@ export default function AdminWorkspaceLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isLoading, logout, refreshProfile } = useAuth();
+  const { user, isLoading, logout } = useAuth();
   const [currentTime, setCurrentTime] = React.useState<string>("");
   const [counts, setCounts] = React.useState<{ verifications?: number; disputes?: number }>({});
-  const [isPromotingSelf, setIsPromotingSelf] = React.useState(false);
 
-  const isPlatformOwner =
-    user?.email?.toLowerCase().includes("amarveer") ||
-    user?.email?.toLowerCase() === "vermaamarveer0@gmail.com" ||
-    user?.email?.toLowerCase() === "admin@dreamx.in";
-
-  const isAuthorizedAdmin = user?.role === "admin" || isPlatformOwner;
+  const isAuthorizedAdmin = user?.role === "admin";
 
   React.useEffect(() => {
     if (isAuthorizedAdmin) {
@@ -74,24 +68,6 @@ export default function AdminWorkspaceLayout({
   if (pathname === "/admin/login") {
     return <>{children}</>;
   }
-
-  const handleClaimAdmin = async () => {
-    if (!user) return;
-    setIsPromotingSelf(true);
-    try {
-      await fetch("/api/admin/promote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetUserId: user.id, newRole: "admin" }),
-      });
-      await refreshProfile();
-      router.refresh();
-    } catch (e) {
-      console.warn("Failed to claim admin role:", e);
-    } finally {
-      setIsPromotingSelf(false);
-    }
-  };
 
   // 1. Loading State
   if (isLoading) {
@@ -160,18 +136,6 @@ export default function AdminWorkspaceLayout({
             >
               ← Return to Candidate Dashboard
             </Link>
-
-            {/* Platform owner emergency override button if logged in with owner account */}
-            {isPlatformOwner && (
-              <button
-                type="button"
-                onClick={handleClaimAdmin}
-                disabled={isPromotingSelf}
-                className="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all"
-              >
-                {isPromotingSelf ? "Promoting Account..." : "Authorize as Platform Super Admin"}
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -238,7 +202,7 @@ export default function AdminWorkspaceLayout({
         .join("")
         .slice(0, 2)
         .toUpperCase()
-    : "AV";
+    : "AD";
 
   return (
     <div className="flex flex-col lg:flex-row min-h-screen w-full bg-[#fcf9f8] text-[#1c1b1b]">
@@ -388,7 +352,7 @@ export default function AdminWorkspaceLayout({
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold text-white leading-none truncate">
-                  {user.name || "Amarveer Verma"}
+                  {user.name || "DreamX Admin"}
                 </p>
                 <p className="text-[10px] text-gray-400 mt-1 font-mono truncate">
                   {user.email}

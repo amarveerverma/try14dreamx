@@ -15,6 +15,8 @@ export interface UserProfile {
   phone?: string;
   segment?: string | null;
   onboarding_completed?: boolean;
+  account_status?: "active" | "restricted" | "suspended" | "under_review";
+  status_reason?: string | null;
 }
 
 export interface MembershipState {
@@ -72,7 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, full_name, email, role, avatar_url, phone, segment, onboarding_completed")
+        .select("id, full_name, email, role, avatar_url, phone, segment, onboarding_completed, account_status, status_reason")
         .eq("id", userId)
         .maybeSingle();
 
@@ -131,6 +133,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         phone: data?.phone || undefined,
         segment: data?.segment || null,
         onboarding_completed: resolvedOnboarding,
+        account_status: (data?.account_status as UserProfile["account_status"]) || "active",
+        status_reason: data?.status_reason || null,
       };
 
       setUser(profile);
@@ -453,6 +457,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const login = (role: UserRole, email = "candidate@dreamx.in", name = "Candidate") => {
+    if (process.env.NODE_ENV === "production") {
+      console.warn("Prototype login is disabled in production.");
+      return;
+    }
     const validUuid =
       role === "admin"
         ? "00000000-0000-0000-0000-000000000001"

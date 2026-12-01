@@ -1,65 +1,128 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJh...";
+import { requireAdminActor } from "@/lib/auth/server-guard";
+import { createAdminClient } from "@/lib/supabase/service-role";
+import type { Json } from "@/lib/supabase/types";
 
 export async function GET(request: NextRequest) {
   try {
-    const authHeader = request.headers.get("Authorization");
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-      global: {
-        headers: authHeader ? { Authorization: authHeader } : undefined,
-      },
+    const auth = await requireAdminActor(request);
+    if (!auth.ok) return auth.response;
+
+    const db = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createAdminClient()
+      : auth.supabase;
+
+    const [
+      { data: apps, error: appsErr },
+      { data: pricingReqs },
+      { data: customProps },
+      { data: events },
+    ] = await Promise.all([
+      db
+        .from("mentor_advancement_applications")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      db
+        .from("mentor_pricing_requests")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      db
+        .from("mentor_custom_service_proposals")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      db
+        .from("advancement_events")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100),
+    ]);
+
+    if (appsErr) {
+      return NextResponse.json({ error: appsErr.message }, { status: 400 });
+    }
+
+    const mentorIds = Array.from(
+      new Set((apps || []).map((a) => a.mentor_id).filter(Boolean))
+    );
+
+    const [profilesRes, mentorProfilesRes] = await Promise.all([
+      mentorIds.length > 0
+        ? db
+            .from("profiles")
+            .select("id, full_name, email, account_status")
+            .in("id", mentorIds)
+        : Promise.resolve({
+            data: [] as Array<{
+              id: string;
+              full_name: string | null;
+              email: string | null;
+              account_status: string;
+            }>,
+          }),
+      mentorIds.length > 0
+        ? db
+            .from("mentor_profiles")
+            .select(
+              "id, current_employer, verified_company, job_title, years_of_experience, advancement_status, completed_sessions_count, rating, reviews_count"
+            )
+            .in("id", mentorIds)
+        : Promise.resolve({
+            data: [] as Array<{
+              id: string;
+              current_employer: string;
+              verified_company: string | null;
+              job_title: string;
+              years_of_experience: number;
+              advancement_status: string;
+              completed_sessions_count: number;
+              rating: number | null;
+              reviews_count: number | null;
+            }>,
+          }),
+    ]);
+
+    const profileMap = new Map(
+      (profilesRes.data || []).map((p) => [p.id, p])
+    );
+    const mpMap = new Map((mentorProfilesRes.data || []).map((m) => [m.id, m]));
+
+    const enriched = (apps || []).map((app) => {
+      const p = profileMap.get(app.mentor_id);
+      const mp = mpMap.get(app.mentor_id);
+      return {
+        ...app,
+        mentor: {
+          full_name: p?.full_name || "Mentor",
+          email: p?.email || "",
+          account_status: p?.account_status || "active",
+          current_employer:
+            mp?.verified_company || mp?.current_employer || "Not Specified",
+          job_title: mp?.job_title || "Senior Engineer",
+          years_of_experience: mp?.years_of_experience || 0,
+          advancement_status: mp?.advancement_status || "applied",
+        },
+        pricing_requests: (pricingReqs || []).filter(
+          (r) => r.application_id === app.id
+        ),
+        custom_proposals: (customProps || []).filter(
+          (c) => c.application_id === app.id
+        ),
+        events: (events || []).filter((e) => e.application_id === app.id),
+      };
     });
-
-    // Verify admin access
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    // Query advancement applications
-    const { data: applications, error } = await supabase
-      .from("mentor_advancement_applications")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
-    }
-
-    // Join with mentor profiles / applications for display names
-    const mentorIds = Array.from(new Set((applications || []).map((a) => a.mentor_id)));
-    const mentorMap: Record<string, any> = {};
-
-    if (mentorIds.length > 0) {
-      const { data: profiles } = await supabase
-        .from("mentor_applications")
-        .select("user_id, full_name, email, current_employer, job_title, years_of_experience")
-        .in("user_id", mentorIds);
-
-      (profiles || []).forEach((p) => {
-        mentorMap[p.user_id] = p;
-      });
-    }
-
-    const hydrated = (applications || []).map((app) => ({
-      ...app,
-      mentor: mentorMap[app.mentor_id] || {
-        full_name: "Accredited Mentor",
-        current_employer: "Tech Enterprise",
-        job_title: "Senior Engineer",
-        years_of_experience: 5,
-      },
-    }));
 
     return NextResponse.json({
       success: true,
-      applications: hydrated,
+      applications: enriched,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || "Failed to retrieve advancement applications" },
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Failed to load advancement applications.",
+      },
       { status: 500 }
     );
   }
@@ -67,53 +130,68 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get("Authorization");
-    const body = await request.json();
-    const { applicationId, status, approvedPricing, approvedServices, adminNotes } = body;
+    const auth = await requireAdminActor(request);
+    if (!auth.ok) return auth.response;
 
-    if (!applicationId || !status) {
+    const body = await request.json();
+    const applicationId = String(body?.applicationId || "").trim();
+    const overallStatus = body?.overallStatus
+      ? String(body.overallStatus)
+      : undefined;
+    const adminNotes = body?.adminNotes ? String(body.adminNotes).trim() : undefined;
+    const pricingDecisions = Array.isArray(body?.pricingDecisions)
+      ? body.pricingDecisions
+      : [];
+    const proposalDecisions = Array.isArray(body?.proposalDecisions)
+      ? body.proposalDecisions
+      : [];
+
+    if (!applicationId) {
       return NextResponse.json(
-        { error: "Missing required parameters: applicationId and status are required." },
+        { error: "applicationId is required." },
         { status: 400 }
       );
     }
 
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-      global: {
-        headers: authHeader ? { Authorization: authHeader } : undefined,
-      },
-    });
+    if (
+      overallStatus &&
+      !["approved", "partially_approved", "rejected", "under_review"].includes(
+        overallStatus
+      )
+    ) {
+      return NextResponse.json(
+        { error: "Invalid overallStatus value." },
+        { status: 400 }
+      );
+    }
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { data: result, error: rpcError } = await auth.supabase.rpc(
+      "admin_review_advancement_application",
+      {
+        p_application_id: applicationId,
+        p_pricing_decisions: pricingDecisions as unknown as Json,
+        p_proposal_decisions: proposalDecisions as unknown as Json,
+        p_admin_notes: adminNotes,
+        p_overall_status: overallStatus,
+      }
+    );
 
-    const { data, error } = await supabase
-      .from("mentor_advancement_applications")
-      .update({
-        status,
-        approved_pricing: approvedPricing || {},
-        approved_services: approvedServices || [],
-        admin_notes: adminNotes || null,
-        reviewed_by: user?.id || null,
-        reviewed_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", applicationId)
-      .select("*")
-      .single();
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    if (rpcError) {
+      return NextResponse.json({ error: rpcError.message }, { status: 400 });
     }
 
     return NextResponse.json({
       success: true,
-      application: data,
+      result,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || "Failed to update advancement application" },
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Failed to review advancement application.",
+      },
       { status: 500 }
     );
   }

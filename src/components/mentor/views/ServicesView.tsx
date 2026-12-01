@@ -1,384 +1,481 @@
 "use client";
 
 import * as React from "react";
-import {
-  Clock,
-  Search,
-  SlidersHorizontal,
-  CheckCircle2,
-  Lock,
-  Layers,
-  ArrowRight,
-  BookOpen,
-} from "lucide-react";
+import Link from "next/link";
+import { StatusBadge } from "../StatusBadge";
 import {
   ServiceApproval,
-  ServiceDefinition,
-  SERVICES_CATALOGUE,
+  ServiceAssessmentSummary,
   formatINR,
+  getServiceById,
   getToneForStatus,
 } from "../types";
-import { StatusBadge } from "../StatusBadge";
-import { MentorModal } from "../MentorModal";
+import { MVP_SERVICES_LIST, calculateApprovedCommercialSplit } from "@/config";
+import {
+  Sparkles,
+  CheckCircle2,
+  AlertTriangle,
+  Clock,
+  Lock,
+  ArrowUpRight,
+  Layers,
+  Award,
+  Loader2,
+} from "lucide-react";
+
+export interface CustomServiceSummary {
+  id: string;
+  title: string;
+  description: string;
+  deliveryMode: string;
+  durationMinutes: number;
+  approvedPricePaise: number;
+  deliverableSummary: string;
+  isActive: boolean;
+}
 
 interface ServicesViewProps {
   isApplicantMode: boolean;
+  pedigreeApproved?: boolean;
+  accountStatus?: string;
+  hasActiveAvailability?: boolean;
   serviceApprovals: ServiceApproval[];
-  onToggleServiceSetting: (serviceId: string, settingKey: "activeForBookings" | "directBookingEnabled" | "smartMatchEnabled") => void;
-  onNavigate: (route: string) => void;
+  serviceAssessments?: ServiceAssessmentSummary[];
+  customServices?: CustomServiceSummary[];
+  customPricingByCode?: Record<string, number>;
+  onToggleServiceSetting: (
+    serviceId: string,
+    key: "activeForBookings" | "directBookingEnabled" | "smartMatchEnabled",
+    nextValue: boolean
+  ) => Promise<void> | void;
+  onNavigate: (tab: string, recordId?: string) => void;
+}
+
+function formatAssessmentStatusLabel(status: string): string {
+  switch (status) {
+    case "passed":
+    case "approved":
+      return "Qualified";
+    case "human_review":
+      return "In Human Review";
+    case "appealed":
+      return "Appeal Under Review";
+    case "failed":
+      return "Cooldown Active";
+    case "in_progress":
+      return "In Progress";
+    default:
+      return "Not Attempted";
+  }
 }
 
 export function ServicesView({
   isApplicantMode,
+  pedigreeApproved = false,
+  accountStatus = "active",
+  hasActiveAvailability = false,
   serviceApprovals,
+  serviceAssessments = [],
+  customServices = [],
+  customPricingByCode = {},
   onToggleServiceSetting,
   onNavigate,
 }: ServicesViewProps) {
-  const [activeTab, setActiveTab] = React.useState<"all" | "approved" | "pending" | "unrequested">("all");
-  const [searchQuery, setSearchQuery] = React.useState("");
-  const [inspectModalService, setInspectModalService] = React.useState<ServiceDefinition | null>(null);
+  const [busyKey, setBusyKey] = React.useState<string | null>(null);
+  const [nowMs, setNowMs] = React.useState(0);
 
-  const approvalMap = React.useMemo(() => {
-    return new Map(serviceApprovals.map((s) => [s.serviceId, s]));
-  }, [serviceApprovals]);
+  React.useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
 
-  const filteredServices = SERVICES_CATALOGUE.filter((service) => {
-    const approval = approvalMap.get(service.id);
-    const effectiveStatus = approval
-      ? isApplicantMode && approval.status === "Approved"
-        ? "Under review"
-        : approval.status
-      : "Not requested";
+  const canPublishLive =
+    !isApplicantMode &&
+    pedigreeApproved &&
+    accountStatus === "active" &&
+    hasActiveAvailability;
 
-    if (activeTab === "approved" && effectiveStatus !== "Approved") return false;
-    if (
-      activeTab === "pending" &&
-      !["Submitted", "Under review", "More information required", "Rejected"].includes(effectiveStatus)
-    ) {
-      return false;
+  const publishBlockReason = !pedigreeApproved
+    ? "Employer pedigree verification must be approved before toggling live bookings."
+    : accountStatus !== "active"
+    ? `Account standing is "${accountStatus}". Restore active standing before publishing live.`
+    : !hasActiveAvailability
+    ? "Add at least one active weekly availability slot before publishing live."
+    : null;
+
+  const handleToggle = async (
+    serviceId: string,
+    key: "activeForBookings" | "directBookingEnabled" | "smartMatchEnabled",
+    nextValue: boolean
+  ) => {
+    const id = `${serviceId}-${key}`;
+    setBusyKey(id);
+    try {
+      await onToggleServiceSetting(serviceId, key, nextValue);
+    } finally {
+      setBusyKey(null);
     }
-    if (activeTab === "unrequested" && approval) return false;
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        service.id.toLowerCase().includes(q) ||
-        service.name.toLowerCase().includes(q) ||
-        service.category.toLowerCase().includes(q) ||
-        service.shortOutcome.toLowerCase().includes(q)
-      );
-    }
-
-    return true;
-  });
+  };
 
   return (
     <div className="space-y-6">
-      {/* 1. Header Card */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Header Banner */}
+      <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
-              My Services &amp; Deliverable Scope
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-zinc-600 max-w-3xl leading-relaxed">
-              Standardized 1:1 career services from the DreamX India catalogue (S01–S10). Only services with{" "}
-              <span className="font-semibold text-zinc-800">Approved</span> status can accept paid Direct or Smart Match bookings.
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-semibold text-[#5145cd]">
+                <Layers className="h-3 w-3" />
+                6 Canonical MVP Services
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                80% Mentor Net • 20% Commission
+              </span>
+            </div>
+            <h2 className="mt-2 text-lg font-bold text-[#171717]">
+              Service Capabilities & AI Qualification
+            </h2>
+            <p className="mt-1 text-sm text-[#66666f] max-w-3xl">
+              DreamX MVP supports 6 structured services. Pass the AI Service Qualification
+              for each service you wish to offer. Mentors receive 80% of the approved list
+              price — candidate platform discounts never reduce your payout.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate("verification")}
-            className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 transition-colors shadow-2xs"
-          >
-            <SlidersHorizontal className="h-4 w-4 text-zinc-500" />
-            <span>Manage Service Approvals</span>
-          </button>
-        </div>
-
-        {/* Pricing Guard Notice */}
-        <div className="mt-4 rounded-xl border border-indigo-200/80 bg-indigo-50/55 px-4 py-3 flex items-start gap-3">
-          <BookOpen className="h-4 w-4 text-[#5145cd] shrink-0 mt-0.5" />
-          <p className="text-xs text-zinc-700 leading-relaxed">
-            <span className="font-semibold text-zinc-900">Server-Authoritative Pricing (PRD §6.2 &amp; §7.3):</span>{" "}
-            Listed INR prices below are stored in integer paise. Student Pro (5%), Elite (10%), and Custom 3-Service Bundle (5%) discounts are fully funded by DreamX. Your calculated mentor payout basis is never reduced.
-          </p>
-        </div>
-
-        {/* Status Filter Tabs & Search Bar */}
-        <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[
-              { id: "all", label: `All Catalogue (${SERVICES_CATALOGUE.length})` },
-              { id: "approved", label: "Approved" },
-              { id: "pending", label: "Pending / Action Needed" },
-              { id: "unrequested", label: "Available to Apply" },
-            ].map((tab) => (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!hasActiveAvailability && (
               <button
-                key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  activeTab === tab.id
-                    ? "bg-[#5145cd] text-white shadow-2xs"
-                    : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200/80"
-                }`}
+                onClick={() => onNavigate("availability")}
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors"
               >
-                {tab.label}
+                Set Availability First →
               </button>
-            ))}
-          </div>
-
-          <div className="relative w-full sm:w-64">
-            <Search className="h-4 w-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter S01–S10 services..."
-              className="w-full rounded-lg border border-zinc-200 bg-white pl-9 pr-3 py-1.5 text-xs text-zinc-900 focus:border-[#5145cd] focus:outline-none"
-            />
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate("advancement")}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3.5 py-2 text-xs font-semibold text-[#171717] hover:bg-zinc-100 transition-colors"
+            >
+              <Award className="h-3.5 w-3.5 text-[#5145cd]" />
+              Level-2 Custom Pricing & Services
+            </button>
           </div>
         </div>
-      </div>
 
-      {/* 2. Service Cards Grid */}
-      {filteredServices.length === 0 ? (
-        <div className="rounded-2xl border border-white/80 bg-white/92 p-10 text-center">
-          <p className="text-sm font-semibold text-zinc-800">No matching services found</p>
-          <p className="mt-1 text-xs text-zinc-500">
-            Clear your search query or switch status tabs to inspect the full S01–S10 catalogue.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {filteredServices.map((service) => {
-            const approval = approvalMap.get(service.id);
-            const status = approval
-              ? isApplicantMode && approval.status === "Approved"
-                ? "Under review"
-                : approval.status
-              : "Not requested";
-            const isApproved = status === "Approved";
-
-            return (
-              <article
-                key={service.id}
-                className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 shadow-xs flex flex-col justify-between space-y-4"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-[#5145cd] bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200/70">
-                          {service.id}
-                        </span>
-                        <span className="text-xs font-medium text-zinc-500">{service.category}</span>
-                      </div>
-                      <h2 className="mt-1.5 text-base font-semibold text-zinc-900">{service.name}</h2>
-                    </div>
-                    <StatusBadge label={status} tone={getToneForStatus(status)} />
-                  </div>
-
-                  <p className="text-xs text-zinc-600 leading-relaxed">{service.shortOutcome}</p>
-
-                  <div className="grid grid-cols-3 gap-2 rounded-xl border border-zinc-200/80 bg-zinc-50/80 p-3 text-xs">
-                    <div>
-                      <span className="text-[11px] text-zinc-500 block">Duration</span>
-                      <span className="font-semibold text-zinc-900 flex items-center gap-1 mt-0.5 tabular-nums">
-                        <Clock className="h-3.5 w-3.5 text-zinc-400" />
-                        {service.durationMinutes} min
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[11px] text-zinc-500 block">List Price</span>
-                      <span className="font-semibold text-zinc-900 mt-0.5 block tabular-nums">
-                        {formatINR(service.listPricePaise)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[11px] text-zinc-500 block">Report SLA</span>
-                      <span className="font-semibold text-zinc-900 mt-0.5 block">
-                        Within {service.reportSlaHours}h
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="text-xs space-y-1">
-                    <p className="text-zinc-700">
-                      <span className="font-semibold text-zinc-900">Deliverable:</span>{" "}
-                      {service.deliverableName}
-                    </p>
-                    <p className="text-zinc-500">
-                      <span className="font-medium text-zinc-700">Mapped Readiness Dimensions:</span>{" "}
-                      {service.mappedDimensions.join(", ")}
-                    </p>
-                  </div>
-
-                  {approval?.reviewerNote && !isApproved && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
-                      <span className="font-semibold">Status reason: </span>
-                      {approval.reviewerNote}
-                    </div>
-                  )}
-                </div>
-
-                {/* Offering Controls / Status Actions */}
-                <div className="pt-3.5 border-t border-zinc-200/80 space-y-3">
-                  {isApproved && approval ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onToggleServiceSetting(service.id, "activeForBookings")}
-                          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold border transition-colors ${
-                            approval.activeForBookings
-                              ? "bg-emerald-50 border-emerald-300 text-emerald-900"
-                              : "bg-zinc-100 border-zinc-200 text-zinc-600"
-                          }`}
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>{approval.activeForBookings ? "Offering Active" : "Paused"}</span>
-                        </button>
-
-                        {service.bookingModes.includes("Direct") && (
-                          <button
-                            type="button"
-                            disabled={!approval.activeForBookings}
-                            onClick={() => onToggleServiceSetting(service.id, "directBookingEnabled")}
-                            className={`rounded-lg px-2.5 py-1.5 text-xs font-medium border transition-colors disabled:opacity-50 ${
-                              approval.directBookingEnabled && approval.activeForBookings
-                                ? "bg-indigo-50 border-indigo-200 text-[#4035b3]"
-                                : "bg-white border-zinc-200 text-zinc-500"
-                            }`}
-                          >
-                            Direct: {approval.directBookingEnabled ? "On" : "Off"}
-                          </button>
-                        )}
-
-                        {service.bookingModes.includes("Smart Match") && (
-                          <button
-                            type="button"
-                            disabled={!approval.activeForBookings}
-                            onClick={() => onToggleServiceSetting(service.id, "smartMatchEnabled")}
-                            className={`rounded-lg px-2.5 py-1.5 text-xs font-medium border transition-colors disabled:opacity-50 ${
-                              approval.smartMatchEnabled && approval.activeForBookings
-                                ? "bg-indigo-50 border-indigo-200 text-[#4035b3]"
-                                : "bg-white border-zinc-200 text-zinc-500"
-                            }`}
-                          >
-                            Smart Match: {approval.smartMatchEnabled ? "On" : "Off"}
-                          </button>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setInspectModalService(service)}
-                        className="text-xs font-semibold text-[#5145cd] hover:text-[#4035b3]"
-                      >
-                        Scope &amp; Rubric
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-zinc-500">
-                        {status === "Not requested"
-                          ? "Requires qualification approval"
-                          : "Locked for paid bookings until approved"}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setInspectModalService(service)}
-                          className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
-                        >
-                          Inspect Rubric
-                        </button>
-                        {(status === "Not requested" || status === "More information required") && (
-                          <button
-                            type="button"
-                            onClick={() => onNavigate("verification")}
-                            className="rounded-lg bg-[#5145cd] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4035b3]"
-                          >
-                            {status === "Not requested" ? "Apply" : "Respond"}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Scope & Rubric Inspection Modal */}
-      <MentorModal
-        open={!!inspectModalService}
-        onClose={() => setInspectModalService(null)}
-        title={inspectModalService ? `${inspectModalService.id} — ${inspectModalService.name}` : ""}
-        subtitle={
-          inspectModalService
-            ? `${inspectModalService.durationMinutes} min · Listed ${formatINR(inspectModalService.listPricePaise)} · 48-hour report SLA`
-            : ""
-        }
-        footer={
-          <button
-            type="button"
-            onClick={() => setInspectModalService(null)}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
-          >
-            Close Specification
-          </button>
-        }
-      >
-        {inspectModalService && (
-          <div className="space-y-4 text-xs sm:text-sm">
+        {publishBlockReason && (
+          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
             <div>
-              <h3 className="font-semibold text-zinc-900">Intended Candidate &amp; Target Persona</h3>
-              <p className="text-zinc-600 mt-1">{inspectModalService.intendedFor}</p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
-                <h4 className="font-semibold text-emerald-950 text-xs">Scope Included</h4>
-                <ul className="mt-1.5 space-y-1 text-xs text-emerald-900 list-disc pl-4">
-                  {inspectModalService.scopeIncluded.map((item, idx) => (
-                    <li key={idx}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3.5">
-                <h4 className="font-semibold text-rose-950 text-xs">Explicit Exclusions (PRD §2.5)</h4>
-                <ul className="mt-1.5 space-y-1 text-xs text-rose-900 list-disc pl-4">
-                  {inspectModalService.exclusions.map((item, idx) => (
-                    <li key={idx}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            <div>
-              <h4 className="font-semibold text-zinc-900 flex items-center gap-1.5 text-xs sm:text-sm">
-                <Layers className="h-4 w-4 text-[#5145cd]" />
-                <span>Service-Specific Rubric Criteria ({inspectModalService.deliverableName})</span>
-              </h4>
-              <div className="mt-2 space-y-2">
-                {inspectModalService.rubricCriteria.map((c) => (
-                  <div key={c.id} className="rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5">
-                    <p className="text-xs font-semibold text-zinc-900">{c.label}</p>
-                    <p className="text-xs text-zinc-600 mt-0.5">{c.guidance}</p>
-                  </div>
-                ))}
-              </div>
+              <span className="font-semibold">Live Publication Gated:</span>{" "}
+              {publishBlockReason}
             </div>
           </div>
         )}
-      </MentorModal>
+      </div>
+
+      {/* 6 Canonical MVP Service Cards */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        {MVP_SERVICES_LIST.map((svc) => {
+          const catalogDef = getServiceById(svc.code);
+          const approval = serviceApprovals.find((a) => a.serviceId === svc.code);
+          const assessment = serviceAssessments.find(
+            (a) => a.serviceCode === svc.code
+          );
+
+          const effectivePricePaise =
+            customPricingByCode[svc.code] || svc.listPricePaise;
+          const isCustomPriced = Boolean(customPricingByCode[svc.code]);
+          const split = calculateApprovedCommercialSplit(effectivePricePaise);
+
+          const isApproved = approval?.status === "Approved";
+          const cooldownRemainingMs =
+            nowMs > 0 &&
+            assessment?.status === "failed" &&
+            assessment.nextEligibleRetakeAt
+              ? new Date(assessment.nextEligibleRetakeAt).getTime() - nowMs
+              : 0;
+          const isCooldownActive = cooldownRemainingMs > 0;
+          const cooldownDays = Math.ceil(
+            cooldownRemainingMs / (1000 * 60 * 60 * 24)
+          );
+
+          return (
+            <div
+              key={svc.code}
+              className="rounded-xl bg-white border border-[#e7e7eb] p-5 flex flex-col justify-between hover:border-zinc-300 transition-colors"
+            >
+              <div>
+                {/* Top row: Code + Status */}
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-md bg-[#fafafc] border border-[#e7e7eb] px-2 py-0.5 font-mono text-xs font-bold text-[#171717]">
+                      {svc.code}
+                    </span>
+                    <span className="text-xs font-medium text-[#66666f]">
+                      {svc.category} • {svc.durationMinutes} min • {svc.format}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {approval ? (
+                      <StatusBadge
+                        label={approval.status}
+                        tone={getToneForStatus(approval.status)}
+                      />
+                    ) : (
+                      <StatusBadge label="Not Applied" tone="neutral" />
+                    )}
+                  </div>
+                </div>
+
+                <h3 className="mt-2.5 text-base font-bold text-[#171717]">
+                  {svc.mvpDisplayTitle}
+                </h3>
+                <p className="mt-1 text-xs text-[#66666f] leading-relaxed">
+                  {svc.shortDescription}
+                </p>
+
+                {/* Commercial Strip */}
+                <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-[#fafafc] border border-[#e7e7eb] p-3">
+                  <div>
+                    <div className="text-[11px] text-[#66666f]">
+                      {isCustomPriced ? "Approved Custom" : "List Price"}
+                    </div>
+                    <div className="text-sm font-bold text-[#171717] tabular-nums">
+                      {formatINR(split.listPricePaise)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#66666f]">
+                      Platform Fee (20%)
+                    </div>
+                    <div className="text-sm font-semibold text-zinc-600 tabular-nums">
+                      -{formatINR(split.platformFeePaise)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-medium text-emerald-700">
+                      Mentor Net (80%)
+                    </div>
+                    <div className="text-sm font-bold text-emerald-700 tabular-nums">
+                      {formatINR(split.mentorNetPaise)}
+                    </div>
+                  </div>
+                </div>
+
+                {/* AI Qualification Telemetry Box */}
+                <div className="mt-3 rounded-lg border border-[#e7e7eb] bg-white p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#171717]">
+                      <Sparkles className="h-3.5 w-3.5 text-[#5145cd]" />
+                      <span>AI Qualification Status</span>
+                    </div>
+                    {assessment ? (
+                      <StatusBadge
+                        label={formatAssessmentStatusLabel(assessment.status)}
+                        tone={getToneForStatus(assessment.status)}
+                      />
+                    ) : (
+                      <StatusBadge label="Required" tone="neutral" />
+                    )}
+                  </div>
+
+                  {assessment && assessment.weightedScore !== null ? (
+                    <div className="mt-2 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-3 text-xs">
+                        <span className="font-bold text-[#171717]">
+                          Score: {assessment.weightedScore.toFixed(1)} / 100
+                        </span>
+                        {assessment.challengerScore !== null && (
+                          <span className="text-[#66666f]">
+                            Challenger {assessment.challengerScore.toFixed(1)}/5 • Coaching{" "}
+                            {(assessment.coachingScore ?? 0).toFixed(1)}/5 • Alignment{" "}
+                            {(assessment.alignmentScore ?? 0).toFixed(1)}/5
+                          </span>
+                        )}
+                      </div>
+                      {assessment.summaryFeedback && (
+                        <p className="text-xs text-[#66666f] line-clamp-2">
+                          {assessment.summaryFeedback}
+                        </p>
+                      )}
+                      {isCooldownActive && (
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-rose-700">
+                          <Clock className="h-3.5 w-3.5" />
+                          <span>
+                            Retake available in {cooldownDays} day
+                            {cooldownDays === 1 ? "" : "s"} — or submit a structured appeal.
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-1.5 text-xs text-[#66666f]">
+                      Complete the 3-scenario evaluation for{" "}
+                      <span className="font-medium text-[#171717]">
+                        {catalogDef.deliverableName}
+                      </span>{" "}
+                      to unlock student bookings (&ge; 85 auto-approves).
+                    </p>
+                  )}
+
+                  {approval?.reviewerNote && (
+                    <p className="mt-2 rounded bg-zinc-50 px-2.5 py-1.5 text-[11px] text-zinc-700 border border-zinc-200">
+                      <span className="font-semibold">Reviewer Note:</span>{" "}
+                      {approval.reviewerNote}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Footer Controls: Interview CTA + Live Publication Toggles */}
+              <div className="mt-4 pt-4 border-t border-[#e7e7eb] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Link
+                    href={`/mentor/interview/${svc.code}`}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                      isApproved
+                        ? "border border-[#e7e7eb] bg-[#fafafc] text-[#171717] hover:bg-zinc-100"
+                        : isCooldownActive
+                        ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                        : "bg-[#5145cd] text-white hover:bg-[#4035b3]"
+                    }`}
+                  >
+                    <span>
+                      {isApproved
+                        ? "View Qualification Record"
+                        : isCooldownActive
+                        ? "View Feedback / Appeal"
+                        : assessment
+                        ? "Continue / Retake Qualification"
+                        : "Start AI Qualification"}
+                    </span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
+
+                  <span className="text-[11px] text-[#66666f]">
+                    Deliverable SLA: 48h
+                  </span>
+                </div>
+
+                {/* Live Availability & Routing Switches */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                  {(
+                    [
+                      {
+                        key: "activeForBookings" as const,
+                        label: "Live on Profile",
+                        value: Boolean(approval?.activeForBookings),
+                      },
+                      {
+                        key: "directBookingEnabled" as const,
+                        label: "Direct Booking",
+                        value: Boolean(approval?.directBookingEnabled),
+                      },
+                      {
+                        key: "smartMatchEnabled" as const,
+                        label: "Smart Match",
+                        value: Boolean(approval?.smartMatchEnabled),
+                      },
+                    ] as const
+                  ).map((toggle) => {
+                    const toggleBusy = busyKey === `${svc.code}-${toggle.key}`;
+                    const disabled =
+                      !isApproved ||
+                      toggleBusy ||
+                      (toggle.key === "activeForBookings" &&
+                        !toggle.value &&
+                        !canPublishLive);
+
+                    return (
+                      <button
+                        key={toggle.key}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() =>
+                          handleToggle(svc.code, toggle.key, !toggle.value)
+                        }
+                        title={
+                          !isApproved
+                            ? "Requires Approved qualification status"
+                            : toggle.key === "activeForBookings" &&
+                              !toggle.value &&
+                              publishBlockReason
+                            ? publishBlockReason
+                            : undefined
+                        }
+                        className={`flex items-center justify-between rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors ${
+                          toggle.value && isApproved
+                            ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+                            : "border-[#e7e7eb] bg-[#fafafc] text-zinc-600"
+                        } ${disabled ? "opacity-55 cursor-not-allowed" : "hover:border-zinc-300"}`}
+                      >
+                        <span className="truncate">{toggle.label}</span>
+                        {toggleBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                        ) : !isApproved ? (
+                          <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                        ) : toggle.value ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                        ) : (
+                          <span className="h-2.5 w-2.5 rounded-full bg-zinc-300 shrink-0" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Level-2 Approved Custom Services */}
+      {customServices.length > 0 && (
+        <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 className="text-base font-bold text-[#171717]">
+                Approved Level-2 Custom Services
+              </h3>
+              <p className="text-xs text-[#66666f]">
+                Bespoke sessions approved through the Mentor Advancement program (80% net yield applies).
+              </p>
+            </div>
+            <StatusBadge label="Level-2 Unlocked" tone="primary" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {customServices.map((cs) => {
+              const split = calculateApprovedCommercialSplit(cs.approvedPricePaise);
+              return (
+                <div
+                  key={cs.id}
+                  className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-4 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold text-[#171717]">{cs.title}</h4>
+                    <StatusBadge
+                      label={cs.isActive ? "Active" : "Paused"}
+                      tone={cs.isActive ? "success" : "neutral"}
+                    />
+                  </div>
+                  <p className="text-xs text-[#66666f]">{cs.description}</p>
+                  <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
+                    <span className="font-medium text-[#171717]">
+                      {cs.durationMinutes}m • {cs.deliveryMode}
+                    </span>
+                    <span className="font-bold text-[#171717]">
+                      List: {formatINR(split.listPricePaise)}
+                    </span>
+                    <span className="font-bold text-emerald-700">
+                      Net (80%): {formatINR(split.mentorNetPaise)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

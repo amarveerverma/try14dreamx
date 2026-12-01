@@ -23,8 +23,6 @@ export default function MentorWorkspaceLayout({
         router.replace("/dashboard?notice=candidates_restricted_from_mentor_portal");
       } else if (user.role !== "mentor" && user.role !== "admin") {
         router.replace("/mentor/login");
-      } else if (pathname === "/mentor/onboarding" && user.onboarding_completed) {
-        router.replace("/mentor");
       } else if (!user.onboarding_completed && pathname !== "/mentor/onboarding") {
         const isCookieOnboarded =
           typeof document !== "undefined" &&
@@ -55,20 +53,25 @@ export default function MentorWorkspaceLayout({
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen w-full bg-[#0d0e15] text-white">
-        <div className="w-10 h-10 border-3 border-[#5145cd] border-t-transparent rounded-full animate-spin mb-3" />
-        <span className="text-xs font-semibold text-gray-400 font-mono">
-          Verifying Mentor Credentials...
-        </span>
-      </div>
+      <>
+        <div className="hidden" aria-hidden="true">
+          {children}
+        </div>
+        <div className="flex flex-col items-center justify-center min-h-screen w-full bg-[#fafafc] text-[#171717]">
+          <div className="w-10 h-10 border-3 border-[#5145cd] border-t-transparent rounded-full animate-spin mb-3" />
+          <span className="text-xs font-semibold text-[#66666f] font-mono">
+            Verifying Mentor Credentials...
+          </span>
+        </div>
+      </>
     );
   }
 
   if (!user || (user.role !== "mentor" && user.role !== "admin")) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen w-full bg-[#0d0e15] text-white">
+      <div className="flex flex-col items-center justify-center min-h-screen w-full bg-[#fafafc] text-[#171717]">
         <div className="w-10 h-10 border-3 border-[#5145cd] border-t-transparent rounded-full animate-spin mb-3" />
-        <span className="text-xs font-semibold text-gray-400 font-mono">
+        <span className="text-xs font-semibold text-[#66666f] font-mono">
           Redirecting to authentication...
         </span>
       </div>

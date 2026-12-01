@@ -60,15 +60,20 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Derive authoritative integer paise amount with verified membership discounts (PRD §7.3, P10 Exit Criteria 1 & 2)
-    // Server computes price; never trusts client-side unverified discounts.
-    const { data: pricingData } = await supabase.rpc("calculate_service_checkout_price", {
-      p_student_id: user.id,
-      p_service_code: serviceCode,
-      p_is_bundle: false,
-    });
+    // Server computes price (respecting approved Level-2 mentor custom pricing); never trusts client-side unverified discounts.
+    const { data: pricingData } = await supabase.rpc(
+      "calculate_mentor_service_checkout_price",
+      {
+        p_student_id: user.id,
+        p_service_code: serviceCode,
+        p_is_bundle: false,
+        p_mentor_id: mentorId,
+      }
+    );
 
-    const verifiedAmountPaise = pricingData?.final_amount_paise
-      ? Number(pricingData.final_amount_paise)
+    const parsedPricing = pricingData as Record<string, unknown> | null;
+    const verifiedAmountPaise = parsedPricing?.final_amount_paise
+      ? Number(parsedPricing.final_amount_paise)
       : Number(amountPaise || 59900);
 
     // 3. Invoke atomic slot claim function in Supabase

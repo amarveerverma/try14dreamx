@@ -2,73 +2,76 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { createClient } from "@/lib/supabase/client";
-
-// Ambient Canvas & Modals
-import { FlowingGradientBackground, CanvasMode } from "@/components/mentor/FlowingGradientBackground";
 import { MentorModal } from "@/components/mentor/MentorModal";
-
-// Types & Mock/Seed Data
+import { StatusBadge } from "@/components/mentor/StatusBadge";
 import {
-  SERVICES_CATALOGUE,
-  ServiceApproval,
-  WeeklySlot,
+  AccountStandingActionItem,
+  DEFAULT_MENTOR_PROFILE,
+  DEFAULT_TRUST_PILLARS,
   DateException,
   DispatchOffer,
-  MentorBooking,
-  SessionReport,
   FinancialLedgerRecord,
+  MentorBooking,
   MentorProfileData,
-  DEFAULT_WEEKLY_SLOTS,
-  DEFAULT_DATE_EXCEPTIONS,
-  SEED_DISPATCH_OFFERS,
-  SEED_NOTIFICATIONS,
-  SEED_PROFILE,
-  SEED_TRUST_PILLARS,
-  SEED_SERVICE_APPROVALS,
-  Tone
+  NotificationItem,
+  ServiceApproval,
+  ServiceAssessmentSummary,
+  SessionReport,
+  SupportTicketItem,
+  Tone,
+  TrustPillar,
+  VerificationDocumentItem,
+  VerificationEventItem,
+  WeeklySlot,
+  formatINR,
+  getServiceById,
 } from "@/components/mentor/types";
-
-// 10 Modular Views
 import { OverviewView } from "@/components/mentor/views/OverviewView";
 import { VerificationView } from "@/components/mentor/views/VerificationView";
-import { ServicesView } from "@/components/mentor/views/ServicesView";
+import {
+  CustomServiceSummary,
+  ServicesView,
+} from "@/components/mentor/views/ServicesView";
 import { AvailabilityView } from "@/components/mentor/views/AvailabilityView";
 import { DispatchView } from "@/components/mentor/views/DispatchView";
 import { BookingsView } from "@/components/mentor/views/BookingsView";
-import { SessionConsoleView } from "@/components/mentor/views/SessionConsoleView";
+import {
+  ReportSavePayload,
+  SessionConsoleView,
+} from "@/components/mentor/views/SessionConsoleView";
 import { ReportsView } from "@/components/mentor/views/ReportsView";
 import { EarningsView } from "@/components/mentor/views/EarningsView";
-import { SettingsView } from "@/components/mentor/views/SettingsView";
+import { PerformanceView } from "@/components/mentor/views/PerformanceView";
 import { AdvancementView } from "@/components/mentor/views/AdvancementView";
-
-// Lucide Icons
+import { SupportView } from "@/components/mentor/views/SupportView";
+import { SettingsView } from "@/components/mentor/views/SettingsView";
 import {
-  LayoutDashboard,
-  ShieldCheck,
-  Grid,
+  AlertTriangle,
+  Award,
+  BarChart3,
+  Bell,
   Calendar,
-  Zap,
   CalendarCheck,
-  Video,
-  FileCheck2,
-  DollarSign,
-  Settings,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Search,
-  Bell,
-  HelpCircle,
-  LogOut,
   ExternalLink,
-  Sparkles,
-  CheckCircle,
+  FileCheck2,
+  Grid,
+  HelpCircle,
+  LayoutDashboard,
+  LogOut,
+  RefreshCw,
+  Search,
+  Settings,
+  ShieldCheck,
+  Video,
+  Wallet,
   X,
-  AlertTriangle,
-  User,
-  Award
+  Zap,
 } from "lucide-react";
 
 type MentorTab =
@@ -81,239 +84,454 @@ type MentorTab =
   | "sessions"
   | "reports"
   | "earnings"
+  | "performance"
   | "advancement"
+  | "support"
   | "settings";
 
-let localIdSeq = 1000;
-function nextLocalId(prefix: string, numericOffset = 0): string {
-  localIdSeq += 1;
-  return `${prefix}-${numericOffset + localIdSeq}`;
+const VALID_TABS: readonly MentorTab[] = [
+  "overview",
+  "verification",
+  "services",
+  "availability",
+  "dispatch",
+  "bookings",
+  "sessions",
+  "reports",
+  "earnings",
+  "performance",
+  "advancement",
+  "support",
+  "settings",
+];
+
+const JS_DAY_TO_NAME = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+const DAY_NAME_TO_INT: Record<string, number> = {
+  Sunday: 0,
+  Monday: 1,
+  Tuesday: 2,
+  Wednesday: 3,
+  Thursday: 4,
+  Friday: 5,
+  Saturday: 6,
+};
+
+function slugifyName(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "mentor"
+  );
 }
 
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+function mapApprovalStatus(status: string): ServiceApproval["status"] {
+  switch (status) {
+    case "approved":
+      return "Approved";
+    case "rejected":
+      return "Rejected";
+    case "more_info_requested":
+      return "More information required";
+    case "under_review":
+      return "Under review";
+    default:
+      return "Submitted";
+  }
 }
 
-function MentorPortalContent() {
-  const router = useRouter();
+function mapBookingStatus(
+  status: string,
+  sessionStartIso: string
+): MentorBooking["status"] {
+  if (status === "completed") return "Completed";
+  if (status.startsWith("cancelled") || status === "no_show") return "Cancelled";
+  const msUntilStart = new Date(sessionStartIso).getTime() - Date.now();
+  if (
+    status === "in_progress" ||
+    (status === "confirmed" && msUntilStart <= 15 * 60 * 1000)
+  ) {
+    return "Ready to Join";
+  }
+  return "Confirmed";
+}
+
+function mapSettlementLabel(status: string): string {
+  switch (status) {
+    case "settled":
+    case "processing":
+      return "Paid Out";
+    case "eligible_for_payout":
+    case "accrued":
+      return "Eligible for Payout";
+    case "forfeited":
+      return "Forfeited";
+    case "on_hold":
+      return "On Hold";
+    default:
+      return "In Escrow";
+  }
+}
+
+function formatDateYMD(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString("en-CA", {
+      timeZone: "Asia/Kolkata",
+    });
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
+function formatTimeHM(iso: string): string {
+  try {
+    return new Date(iso).toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Asia/Kolkata",
+    });
+  } catch {
+    return "TBD";
+  }
+}
+
+function computeSlaRemainingLabel(
+  slaDeadlineIso: string,
+  isSubmitted: boolean,
+  isLate: boolean
+): string {
+  if (isSubmitted) {
+    return isLate ? "Delivered Late" : "Submitted On Time";
+  }
+  const diffHours = Math.round(
+    (new Date(slaDeadlineIso).getTime() - Date.now()) / (1000 * 60 * 60)
+  );
+  if (diffHours < 0) return `Overdue by ${Math.abs(diffHours)}h`;
+  return `${diffHours}h remaining`;
+}
+
+function MentorConsoleContent() {
   const searchParams = useSearchParams();
   const { user, logout } = useAuth();
+  const supabase = React.useMemo(() => createClient(), []);
 
-  // Tab state synced with URL search query
-  const tabParam = searchParams.get("tab") as MentorTab | null;
-  const [activeTab, setActiveTab] = React.useState<MentorTab>(tabParam || "overview");
-
-  // Keep activeTab synced with query params
-  React.useEffect(() => {
-    if (tabParam && tabParam !== activeTab) {
-      setActiveTab(tabParam);
-    }
-  }, [tabParam, activeTab]);
-
-  const handleTabChange = (tab: MentorTab) => {
-    setActiveTab(tab);
-    const url = new URL(window.location.href);
-    url.searchParams.set("tab", tab);
-    window.history.pushState({}, "", url.toString());
-  };
-
-  const handleNavigate = (route: string, recordId?: string) => {
-    const validTabs: MentorTab[] = [
-      "overview",
-      "verification",
-      "services",
-      "availability",
-      "dispatch",
-      "bookings",
-      "sessions",
-      "reports",
-      "earnings",
-      "settings",
-    ];
-    if (validTabs.includes(route as MentorTab)) {
-      if (route === "bookings" && recordId) {
-        setHighlightedBookingId(recordId);
-      }
-      if (route === "sessions" && recordId) {
-        setHighlightedBookingId(recordId);
-      }
-      if (route === "reports" && recordId) {
-        setHighlightedReportId(recordId);
-      }
-      if (route === "dispatch" && recordId) {
-        setHighlightedOfferId(recordId);
-      }
-      handleTabChange(route as MentorTab);
-    }
-  };
-
-  // Canvas Mode state
-  const [canvasMode, setCanvasMode] = React.useState<CanvasMode>("vibrant");
-
-  // Sidebar collapse state
+  const initialTabParam = searchParams.get("tab") as MentorTab | null;
+  const [activeTab, setActiveTab] = React.useState<MentorTab>(
+    initialTabParam && VALID_TABS.includes(initialTabParam)
+      ? initialTabParam
+      : "overview"
+  );
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
-
-  // Global search query
   const [searchQuery, setSearchQuery] = React.useState("");
-
-  // SLA Policy Modal
-  const [showPolicyModal, setShowPolicyModal] = React.useState(false);
-
-  // Notifications Popover
   const [showNotifications, setShowNotifications] = React.useState(false);
+  const [isLoadingWorkspace, setIsLoadingWorkspace] = React.useState(true);
+  const [isRefreshing, setIsRefreshing] = React.useState(false);
+  const [selectedBookingId, setSelectedBookingId] = React.useState<
+    string | undefined
+  >(undefined);
+  const [selectedReportId, setSelectedReportId] = React.useState<
+    string | undefined
+  >(undefined);
+  const [highlightedOfferId, setHighlightedOfferId] = React.useState<
+    string | undefined
+  >(undefined);
 
-  // Role Simulator state
-  const [simulatedTier, setSimulatedTier] = React.useState<"tier1" | "tier2" | "tier3">("tier1");
-  const [isApplicantMode, setIsApplicantMode] = React.useState(false);
+  // Toast State
+  const [toast, setToast] = React.useState<{
+    message: string;
+    tone: Tone;
+  } | null>(null);
+  const showToast = React.useCallback(
+    (message: string, tone: Tone = "info") => {
+      setToast({ message, tone });
+    },
+    []
+  );
 
-  // Targeted record highlights
-  const [highlightedBookingId, setHighlightedBookingId] = React.useState<string | undefined>(undefined);
-  const [highlightedOfferId, setHighlightedOfferId] = React.useState<string | undefined>(undefined);
-  const [highlightedReportId, setHighlightedReportId] = React.useState<string | undefined>(undefined);
+  React.useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
-  // Toasts
-  const [toasts, setToasts] = React.useState<
-    Array<{ id: string; message: string; tone: Tone }>
+  // Live DB Workspace State
+  const [profile, setProfile] = React.useState<MentorProfileData>(
+    DEFAULT_MENTOR_PROFILE
+  );
+  const [rawMentorProfile, setRawMentorProfile] = React.useState<
+    Record<string, unknown> | undefined
+  >(undefined);
+  const [accountStatus, setAccountStatus] = React.useState<string>("active");
+  const [statusReason, setStatusReason] = React.useState<string | null>(null);
+  const [isApplicantMode, setIsApplicantMode] = React.useState(true);
+  const [pedigreeApproved, setPedigreeApproved] = React.useState(false);
+  const [isAcceptingDirectBookings, setIsAcceptingDirectBookings] =
+    React.useState(true);
+  const [isAcceptingSmartMatch, setIsAcceptingSmartMatch] =
+    React.useState(true);
+  const [completedSessionsCount, setCompletedSessionsCount] = React.useState(0);
+  const [cancellationCount, setCancellationCount] = React.useState(0);
+  const [noShowCount, setNoShowCount] = React.useState(0);
+  const [responseSlaMinutes, setResponseSlaMinutes] = React.useState(15);
+  const [reviewCount, setReviewCount] = React.useState(0);
+  const [averageRating, setAverageRating] = React.useState(0);
+
+  const [trustPillars, setTrustPillars] = React.useState<TrustPillar[]>(
+    DEFAULT_TRUST_PILLARS
+  );
+  const [serviceApprovals, setServiceApprovals] = React.useState<
+    ServiceApproval[]
   >([]);
-
-  const addToast = (message: string, tone: Tone = "info") => {
-    const id = nextLocalId("toast");
-    setToasts((prev) => [...prev, { id, message, tone }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4500);
-  };
-
-  // Central Live Application Data State
-  const [profile, setProfile] = React.useState<MentorProfileData>(SEED_PROFILE);
-  const [trustPillars, setTrustPillars] = React.useState(SEED_TRUST_PILLARS);
-  const [serviceApprovals, setServiceApprovals] = React.useState<ServiceApproval[]>(SEED_SERVICE_APPROVALS);
-  const [dispatchOffers, setDispatchOffers] = React.useState<DispatchOffer[]>(SEED_DISPATCH_OFFERS);
+  const [serviceAssessments, setServiceAssessments] = React.useState<
+    ServiceAssessmentSummary[]
+  >([]);
+  const [customServices, setCustomServices] = React.useState<
+    CustomServiceSummary[]
+  >([]);
+  const [customPricingByCode, setCustomPricingByCode] = React.useState<
+    Record<string, number>
+  >({});
+  const [verificationDocuments, setVerificationDocuments] = React.useState<
+    VerificationDocumentItem[]
+  >([]);
+  const [verificationEvents, setVerificationEvents] = React.useState<
+    VerificationEventItem[]
+  >([]);
+  const [standingActions, setStandingActions] = React.useState<
+    AccountStandingActionItem[]
+  >([]);
+  const [weeklySlots, setWeeklySlots] = React.useState<WeeklySlot[]>([]);
+  const [exceptions, setExceptions] = React.useState<DateException[]>([]);
+  const [dispatchOffers, setDispatchOffers] = React.useState<DispatchOffer[]>(
+    []
+  );
+  const [dispatchMetaById, setDispatchMetaById] = React.useState<
+    Record<
+      string,
+      {
+        dispatchId: string;
+        requestId: string;
+        serviceId: string;
+        windows: Array<{ label: string; startIso: string; endIso?: string }>;
+      }
+    >
+  >({});
   const [bookings, setBookings] = React.useState<MentorBooking[]>([]);
   const [reports, setReports] = React.useState<SessionReport[]>([]);
   const [ledger, setLedger] = React.useState<FinancialLedgerRecord[]>([]);
-  const [weeklySlots, setWeeklySlots] = React.useState<WeeklySlot[]>(DEFAULT_WEEKLY_SLOTS);
-  const [exceptions, setExceptions] = React.useState<DateException[]>(DEFAULT_DATE_EXCEPTIONS);
+  const [notifications, setNotifications] = React.useState<NotificationItem[]>(
+    []
+  );
+  const [supportTickets, setSupportTickets] = React.useState<
+    SupportTicketItem[]
+  >([]);
+  const [helpModalOpen, setHelpModalOpen] = React.useState(false);
 
-  // Load live Supabase profile, application, bookings, and slots
-  React.useEffect(() => {
-    async function loadLiveMentorData() {
-      if (!user) return;
+  const loadWorkspaceData = React.useCallback(
+    async (silent = false) => {
+      if (!user?.id) return;
+      if (!silent) setIsLoadingWorkspace(true);
+      else setIsRefreshing(true);
+
       try {
-        const supabase = createClient();
+        const uid = user.id;
+        const [
+          profileRes,
+          mentorProfileRes,
+          applicationRes,
+          approvalsRes,
+          assessmentsRes,
+          appealsRes,
+          customPricingRes,
+          customServicesRes,
+          docsRes,
+          eventsRes,
+          actionsRes,
+          slotsRes,
+          exceptionsRes,
+          dispatchesRes,
+          bookingsRes,
+          reportsRes,
+          settlementsRes,
+          notifsRes,
+          ticketsRes,
+        ] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select(
+              "id, full_name, email, role, account_status, status_reason, onboarding_completed"
+            )
+            .eq("id", uid)
+            .maybeSingle(),
+          supabase.from("mentor_profiles").select("*").eq("id", uid).maybeSingle(),
+          supabase
+            .from("mentor_applications")
+            .select("*")
+            .eq("user_id", uid)
+            .order("updated_at", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          supabase
+            .from("mentor_service_approvals")
+            .select("*")
+            .eq("mentor_id", uid),
+          supabase
+            .from("mentor_service_assessments")
+            .select("*")
+            .eq("mentor_id", uid)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("assessment_appeals")
+            .select("assessment_id, status")
+            .eq("mentor_id", uid),
+          supabase
+            .from("mentor_custom_pricing")
+            .select("service_code, custom_price_paise")
+            .eq("mentor_id", uid)
+            .eq("is_active", true),
+          supabase
+            .from("mentor_custom_services")
+            .select("*")
+            .eq("mentor_id", uid)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("mentor_verification_documents")
+            .select("*")
+            .eq("mentor_id", uid)
+            .order("uploaded_at", { ascending: false }),
+          supabase
+            .from("mentor_verification_events")
+            .select("*")
+            .eq("mentor_id", uid)
+            .eq("is_internal", false)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("mentor_account_actions")
+            .select("*")
+            .eq("mentor_id", uid)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("mentor_availability_slots")
+            .select("*")
+            .eq("mentor_id", uid)
+            .order("day_of_week", { ascending: true }),
+          supabase
+            .from("mentor_availability_exceptions")
+            .select("*")
+            .eq("mentor_id", uid)
+            .order("exception_date", { ascending: true }),
+          supabase
+            .from("smart_match_dispatches")
+            .select("*")
+            .eq("mentor_id", uid)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("bookings")
+            .select("*")
+            .eq("mentor_id", uid)
+            .order("session_start", { ascending: false }),
+          supabase
+            .from("session_reports")
+            .select("*")
+            .eq("mentor_id", uid)
+            .order("updated_at", { ascending: false }),
+          supabase
+            .from("mentor_settlements")
+            .select("*")
+            .eq("mentor_id", uid)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("notifications")
+            .select("*")
+            .eq("user_id", uid)
+            .order("created_at", { ascending: false })
+            .limit(25),
+          supabase
+            .from("support_tickets")
+            .select("*")
+            .eq("user_id", uid)
+            .order("created_at", { ascending: false }),
+        ]);
 
-        // 1. Fetch from mentor_profiles
-        const { data: dbProfile } = await supabase
-          .from("mentor_profiles")
-          .select("*")
-          .eq("id", user.id)
-          .maybeSingle();
+        const profRow = profileRes.data;
+        const mp = mentorProfileRes.data;
+        const app = applicationRes.data;
 
-        // 2. Fetch from mentor_applications
-        const { data: dbApp } = await supabase
-          .from("mentor_applications")
-          .select("*")
-          .eq("user_id", user.id)
-          .maybeSingle();
+        const standing =
+          mp?.account_status || profRow?.account_status || "active";
+        setAccountStatus(standing);
+        setStatusReason(profRow?.status_reason || null);
 
-        // 3. Fetch from profiles
-        const { data: userProfile } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", user.id)
-          .maybeSingle();
+        const verifApproved = mp?.verification_status === "approved";
+        setPedigreeApproved(verifApproved);
+        setIsApplicantMode(!verifApproved);
 
-        const rawName =
-          user.name ||
-          (userProfile?.full_name as string) ||
-          (dbApp?.full_name as string) ||
-          user.email?.split("@")[0] ||
-          "Accredited Mentor";
+        setIsAcceptingDirectBookings(mp?.is_accepting_direct_bookings ?? true);
+        setIsAcceptingSmartMatch(mp?.is_accepting_smart_match ?? true);
+        setCompletedSessionsCount(mp?.completed_sessions_count ?? 0);
+        setCancellationCount(mp?.cancellation_count ?? 0);
+        setNoShowCount(mp?.no_show_count ?? 0);
+        setResponseSlaMinutes(mp?.response_sla_minutes ?? 15);
+        setReviewCount(mp?.reviews_count ?? 0);
+        setAverageRating(Number(mp?.rating ?? 0));
 
-        const mentorSlug = slugify(rawName);
+        const displayName =
+          profRow?.full_name || app?.full_name || user.name || "Mentor";
+        const employer = mp?.verified_company || mp?.current_employer || app?.current_employer || "";
+        const jobTitle = mp?.job_title || app?.job_title || "Engineering Mentor";
 
-        const employerName =
-          (dbProfile?.verified_company as string) ||
-          (dbProfile?.current_employer as string) ||
-          (dbApp?.current_employer as string) ||
-          "Tech Enterprise";
-
-        const isAlumni =
-          dbProfile?.employment_type === "alumni" ||
-          employerName.toLowerCase().startsWith("ex-");
-
-        const cleanEmployer = isAlumni && employerName.startsWith("Ex-")
-          ? employerName.replace(/^Ex-/, "").trim()
-          : employerName;
-
-        const jobTitle =
-          (dbProfile?.job_title as string) ||
-          (dbApp?.job_title as string) ||
-          "Senior Engineering Practitioner";
-
-        const yoe = Number(
-          dbProfile?.years_of_experience ||
-          dbApp?.years_of_experience ||
-          5
+        setRawMentorProfile(
+          mp
+            ? {
+                ...(mp as Record<string, unknown>),
+                full_name: displayName,
+                displayName,
+                slug: slugifyName(displayName),
+                company: employer,
+                verifiedCompany: mp.verified_company || "",
+                role: jobTitle,
+                currentRoleLabel: `${jobTitle}${employer ? ` @ ${employer}` : ""}`,
+                workEmail: mp.work_email || "",
+              }
+            : undefined
         );
 
-        const isApproved =
-          dbProfile?.verification_status === "approved" ||
-          Boolean(dbApp?.work_email_verified) ||
-          dbApp?.status === "approved";
-
-        setIsApplicantMode(!isApproved);
-
-        const approvedCodes: string[] =
-          (dbProfile?.approved_services && (dbProfile.approved_services as string[]).length > 0)
-            ? (dbProfile.approved_services as string[])
-            : (dbApp?.requested_services && (dbApp.requested_services as string[]).length > 0)
-            ? (dbApp.requested_services as string[])
-            : ["S01", "S06"];
-
-        const approvedSet = new Set(approvedCodes);
-
-        const liveBio =
-          (dbProfile?.bio as string) ||
-          (dbApp?.bio as string) ||
-          `${yoe}+ years evaluating technical candidates. Focused on system design, clean coding architecture, and offer negotiation.`;
-
-        const liveHeadline =
-          ((dbApp as any)?.headline as string) ||
-          `${jobTitle} at ${cleanEmployer}`;
-
-        const verifiedWorkEmail =
-          (dbProfile?.work_email as string) ||
-          (dbApp?.work_email as string) ||
-          (cleanEmployer ? `mentor@${cleanEmployer.toLowerCase().replace(/\s+/g, "")}.com` : "");
-
-        const domainsList =
-          (dbApp?.domains && (dbApp.domains as string[]).length > 0)
-            ? (dbApp.domains as string[])
-            : ["Distributed Systems", "Backend Architecture", "System Design"];
-
-        // Set live profile
         setProfile({
-          displayName: rawName,
-          slug: mentorSlug,
-          headline: liveHeadline,
-          bio: liveBio,
-          currentRoleLabel: `${jobTitle} (${cleanEmployer})`,
-          experienceVerificationLabel: isApproved ? "Verified Practitioner (Active)" : "Accreditation Submitted (In Review)",
-          yearsOfExperience: yoe,
-          domains: domainsList,
-          skills: domainsList,
-          languages: ["English", "Hindi"],
-          educationSummary: "B.Tech in Computer Science & Engineering",
+          displayName,
+          slug: slugifyName(displayName),
+          headline:
+            mp?.headline ||
+            app?.headline ||
+            (employer ? `${jobTitle} @ ${employer}` : jobTitle),
+          bio: mp?.bio || app?.bio || "",
+          currentRoleLabel: employer ? `${jobTitle} @ ${employer}` : jobTitle,
+          experienceVerificationLabel: mp?.work_email_verified
+            ? `Verified Work Email (${mp.work_email})`
+            : app?.employment_type === "alumni"
+            ? `Alumni Track Documentary Review (${employer || "Pending"})`
+            : "Pending Corporate Verification",
+          yearsOfExperience: mp?.years_of_experience ?? app?.years_of_experience ?? 0,
+          domains: mp?.domains || app?.domains || [],
+          skills: [],
+          languages: ["English"],
+          educationSummary: "Verified Engineering Background",
           timezone: "Asia/Kolkata (IST)",
-          verifiedCompany: cleanEmployer,
-          employmentType: isAlumni ? "alumni" : "employed",
-          workEmail: verifiedWorkEmail,
-          pastEmployer: isAlumni ? cleanEmployer : "",
+          employmentType:
+            (mp?.employment_type as "employed" | "alumni") || "employed",
+          pastEmployer: employer,
           pastJobTitle: jobTitle,
+          workEmail: mp?.work_email || "",
+          verifiedCompany: mp?.verified_company || "",
           notifications: {
             inAppDispatch: true,
             emailDigest: true,
@@ -321,1009 +539,1596 @@ function MentorPortalContent() {
           },
         });
 
-        // Set live Trust Pillars
+        // Build Trust Pillars from live DB records
+        const docs = docsRes.data || [];
+        const hasGovId = docs.some((d) => d.document_category === "government_id");
+        const hasWorkDoc = docs.some((d) => d.document_category === "work_proof");
+        const payoutConfigured = Boolean(mp?.upi_id || mp?.bank_account_number);
+        const pillarStatusLabel =
+          mp?.verification_status === "approved"
+            ? "Approved"
+            : mp?.verification_status === "rejected"
+            ? "Rejected"
+            : app?.more_info_requested_message
+            ? "More information required"
+            : "Under review";
+
         setTrustPillars([
           {
             id: "identity",
             title: "1. Identity Verification",
-            status: "Verified",
+            status: hasGovId || verifApproved ? pillarStatusLabel : "Pending",
             requiredEvidence: [
               "Government photo identity record",
-              "Masked ID hash stored in audit vault",
+              "Masked ID hash stored in private vault",
             ],
-            submittedEvidence: [
-              "Encrypted Identity Record on File (DPDP Act Protected)",
-            ],
-            submittedAt: dbProfile?.created_at || new Date().toISOString(),
+            submittedEvidence: docs
+              .filter((d) => d.document_category === "government_id")
+              .map((d) => d.original_file_name),
+            submittedAt: app?.submitted_at || app?.created_at || "",
+            reviewerFeedback: app?.reviewer_notes || undefined,
           },
           {
             id: "employment",
             title: "2. Current / Past Tech Employment",
-            status: isApproved ? "Verified" : "Submitted",
+            status:
+              mp?.work_email_verified || verifApproved
+                ? "Approved"
+                : hasWorkDoc
+                ? pillarStatusLabel
+                : "Pending",
             requiredEvidence: [
-              "Corporate email verification or relieving letter / Form 16",
+              "Corporate email OTP or alumni documentary proof",
               "Confirmed employer domain",
             ],
             submittedEvidence: [
-              isApproved
-                ? `Cryptographically verified corporate inbox (${verifiedWorkEmail || "Official Domain"})`
-                : (cleanEmployer ? `Pedigree confirmed at ${cleanEmployer}` : "Document proof uploaded"),
+              ...(mp?.work_email_verified && mp?.work_email
+                ? [`OTP Verified: ${mp.work_email}`]
+                : []),
+              ...docs
+                .filter((d) => d.document_category === "work_proof")
+                .map((d) => d.original_file_name),
             ],
-            submittedAt: dbProfile?.updated_at || new Date().toISOString(),
+            submittedAt: app?.submitted_at || app?.created_at || "",
+            reviewerFeedback: app?.more_info_requested_message || undefined,
           },
           {
             id: "rubric",
-            title: "3. Rubric & SLA Agreement",
-            status: "Verified",
+            title: "3. Rubric & 48h SLA Agreement",
+            status: app ? "Approved" : "Pending",
             requiredEvidence: [
               "48-hour report delivery commitment",
-              "Adherence to objective 8-dimension rubric criteria",
+              "Adherence to objective DreamX rubrics",
             ],
-            submittedEvidence: [
-              "Standard Mentor Service Level Agreement accepted",
-              "Nodal Escrow terms & 24h dispute window ratified",
+            submittedEvidence: app
+              ? ["Signed during Mentor Onboarding"]
+              : [],
+            submittedAt: app?.submitted_at || app?.created_at || "",
+          },
+          {
+            id: "escrow",
+            title: "4. Escrow & Payout Setup (80% Share)",
+            status: payoutConfigured ? "Approved" : "Pending",
+            requiredEvidence: [
+              "UPI VPA or Bank Account / IFSC",
+              "TDS & 80/20 payout acknowledgment",
             ],
-            submittedAt: dbProfile?.updated_at || new Date().toISOString(),
+            submittedEvidence: mp?.upi_id
+              ? [`UPI: ${mp.upi_id}`]
+              : mp?.bank_account_number
+              ? [`Bank IFSC: ${mp.bank_ifsc || "Configured"}`]
+              : [],
+            submittedAt: mp?.created_at || "",
           },
         ]);
 
-        // Set Service Approvals from Onboarding Selection
+        // Service Approvals
+        const approvals = approvalsRes.data || [];
         setServiceApprovals(
-          SERVICES_CATALOGUE.map((svc) => {
-            const isSelected = approvedSet.has(svc.id);
-            return {
-              serviceId: svc.id,
-              status: isSelected ? "Approved" : "Submitted",
-              submittedAt: dbProfile?.created_at || new Date().toISOString(),
-              reviewedAt: isSelected ? (dbProfile?.updated_at || new Date().toISOString()) : undefined,
-              activeForBookings: isSelected,
-              directBookingEnabled: isSelected,
-              smartMatchEnabled: isSelected,
-              evidenceSummary: "Corporate Pedigree Verified",
-            };
-          })
+          approvals.map((a) => ({
+            serviceId: a.service_code,
+            status: mapApprovalStatus(a.status),
+            activeForBookings: a.active_for_bookings,
+            directBookingEnabled: a.direct_booking_enabled,
+            smartMatchEnabled: a.smart_match_enabled,
+            submittedAt: a.created_at,
+            reviewedAt: a.reviewed_at || undefined,
+            reviewerNote: a.reviewer_notes || a.rejection_reason || undefined,
+          }))
         );
 
-        // Live Bookings for this Mentor
-        const { data: dbBookings } = await supabase
-          .from("bookings")
-          .select("id, booking_ref, service_code, amount_paise, status, payment_status, created_at, session_start")
-          .eq("mentor_id", user.id)
-          .order("created_at", { ascending: false });
+        // Latest AI assessment per service + appeal status
+        const appealByAssessment = new Map<string, string>();
+        for (const ap of appealsRes.data || []) {
+          if (!appealByAssessment.has(ap.assessment_id)) {
+            appealByAssessment.set(ap.assessment_id, ap.status);
+          }
+        }
+        const seenServiceAssess = new Set<string>();
+        const latestAssessments: ServiceAssessmentSummary[] = [];
+        for (const row of assessmentsRes.data || []) {
+          if (seenServiceAssess.has(row.service_code)) continue;
+          seenServiceAssess.add(row.service_code);
+          const fb = row.evaluator_feedback as Record<string, unknown> | null;
+          latestAssessments.push({
+            id: row.id,
+            serviceCode: row.service_code,
+            status: row.status as ServiceAssessmentSummary["status"],
+            weightedScore:
+              row.total_score !== null ? Number(row.total_score) : null,
+            challengerScore:
+              row.challenger_score !== null
+                ? Number(row.challenger_score)
+                : null,
+            coachingScore:
+              row.coaching_score !== null ? Number(row.coaching_score) : null,
+            alignmentScore:
+              row.alignment_score !== null ? Number(row.alignment_score) : null,
+            attemptNumber: row.attempt_number,
+            nextEligibleRetakeAt: row.next_eligible_retake_at,
+            completedAt: row.completed_at,
+            summaryFeedback:
+              typeof fb?.summaryFeedback === "string"
+                ? fb.summaryFeedback
+                : null,
+            appealStatus: appealByAssessment.get(row.id) || null,
+          });
+        }
+        setServiceAssessments(latestAssessments);
 
-        if (dbBookings && dbBookings.length > 0) {
-          const mapped: MentorBooking[] = dbBookings.map((b) => ({
+        // Level-2 Custom Pricing & Services
+        const customPriceMap: Record<string, number> = {};
+        for (const cp of customPricingRes.data || []) {
+          customPriceMap[cp.service_code] = cp.custom_price_paise;
+        }
+        setCustomPricingByCode(customPriceMap);
+
+        setCustomServices(
+          (customServicesRes.data || []).map((cs) => ({
+            id: cs.id,
+            title: cs.title,
+            description: cs.deliverable_spec,
+            deliveryMode: cs.category,
+            durationMinutes: cs.duration_minutes,
+            approvedPricePaise: cs.price_paise,
+            deliverableSummary: cs.deliverable_spec,
+            isActive: cs.is_active,
+          }))
+        );
+
+        // Documents & Audit Trail
+        setVerificationDocuments(
+          docs.map((d) => ({
+            id: d.id,
+            documentCategory: d.document_category,
+            documentType: d.document_type,
+            originalFileName: d.original_file_name,
+            mimeType: d.mime_type,
+            fileSizeBytes: d.file_size_bytes,
+            sha256Hash: d.sha256_hash,
+            maskedIdentifier: d.masked_identifier,
+            status: d.status,
+            reviewerNotes: d.reviewer_notes,
+            reviewedAt: d.reviewed_at,
+            uploadedAt: d.uploaded_at,
+          }))
+        );
+
+        setVerificationEvents(
+          (eventsRes.data || []).map((ev) => ({
+            id: ev.id,
+            actorRole: ev.actor_role,
+            eventType: ev.event_type,
+            previousStatus: ev.previous_status,
+            newStatus: ev.new_status,
+            notes: ev.notes,
+            createdAt: ev.created_at,
+          }))
+        );
+
+        setStandingActions(
+          (actionsRes.data || []).map((ac) => ({
+            id: ac.id,
+            actionType: ac.action_type,
+            previousStatus: ac.previous_status,
+            newStatus: ac.new_status,
+            reason: ac.reason,
+            appealText: ac.appeal_text,
+            createdAt: ac.created_at,
+          }))
+        );
+
+        // Availability
+        setWeeklySlots(
+          (slotsRes.data || []).map((s) => ({
+            id: s.id,
+            dayOfWeek: JS_DAY_TO_NAME[s.day_of_week] || "Monday",
+            startTime: String(s.start_time).slice(0, 5),
+            endTime: String(s.end_time).slice(0, 5),
+            enabled: s.is_active,
+          }))
+        );
+
+        setExceptions(
+          (exceptionsRes.data || []).map((ex) => ({
+            id: ex.id,
+            date: ex.exception_date,
+            type:
+              ex.exception_type === "override" ? "Custom Hours" : "Unavailable",
+            customHours:
+              ex.start_time && ex.end_time
+                ? `${String(ex.start_time).slice(0, 5)}–${String(
+                    ex.end_time
+                  ).slice(0, 5)}`
+                : undefined,
+            reason: ex.reason || "",
+          }))
+        );
+
+        // Bookings + Attendance + Student Names
+        const bookingRows = bookingsRes.data || [];
+        const studentIds = Array.from(
+          new Set(bookingRows.map((b) => b.student_id).filter(Boolean))
+        );
+        const bookingIds = bookingRows.map((b) => b.id);
+
+        const [studentsRes, attendanceRes] = await Promise.all([
+          studentIds.length > 0
+            ? supabase
+                .from("profiles")
+                .select("id, full_name")
+                .in("id", studentIds)
+            : Promise.resolve({ data: [] as Array<{ id: string; full_name: string | null }> }),
+          bookingIds.length > 0
+            ? supabase
+                .from("session_attendance")
+                .select("booking_id, role, joined_at")
+                .in("booking_id", bookingIds)
+            : Promise.resolve({
+                data: [] as Array<{
+                  booking_id: string;
+                  role: string;
+                  joined_at: string;
+                }>,
+              }),
+        ]);
+
+        const studentNameMap = new Map<string, string>();
+        for (const st of studentsRes.data || []) {
+          studentNameMap.set(st.id, st.full_name || "DreamX Candidate");
+        }
+
+        const reportByBookingId = new Map<
+          string,
+          NonNullable<typeof reportsRes.data>[number]
+        >();
+        for (const rep of reportsRes.data || []) {
+          if (!reportByBookingId.has(rep.booking_id) && rep.report_status !== "draft") {
+            reportByBookingId.set(rep.booking_id, rep);
+          } else if (!reportByBookingId.has(rep.booking_id)) {
+            reportByBookingId.set(rep.booking_id, rep);
+          }
+        }
+
+        const bookingById = new Map<string, (typeof bookingRows)[number]>();
+        for (const b of bookingRows) {
+          bookingById.set(b.id, b);
+        }
+
+        const mappedBookings: MentorBooking[] = bookingRows.map((b) => {
+          const attRows = (attendanceRes.data || []).filter(
+            (a) => a.booking_id === b.id
+          );
+          const studentJoin = attRows.find((a) => a.role === "student");
+          const mentorJoin = attRows.find((a) => a.role === "mentor");
+          const linkedReport = reportByBookingId.get(b.id);
+          const mappedReportStatus: MentorBooking["reportStatus"] =
+            linkedReport?.report_status === "submitted"
+              ? "Report delivered"
+              : linkedReport?.report_status === "revision_requested"
+              ? "Revision requested"
+              : b.status.startsWith("cancelled")
+              ? "Not applicable"
+              : b.status === "completed"
+              ? "Report pending"
+              : "Awaiting session";
+
+          return {
             id: b.id,
             bookingRef: b.booking_ref,
             serviceId: b.service_code,
-            bookingMode: b.booking_ref.includes("SM") ? "Smart Match" : "Direct",
-            studentName: "Enrolled Candidate",
+            bookingMode: "Direct",
+            studentName:
+              studentNameMap.get(b.student_id) || "DreamX Candidate",
             studentSegment: "Candidate",
-            targetRole: "Engineering Candidate",
-            targetDomain: "Technology",
-            sessionGoal: "Diagnostic Assessment",
-            scheduledDate: b.session_start ? new Date(b.session_start).toLocaleDateString() : "To be scheduled",
-            scheduledTime: b.session_start ? new Date(b.session_start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Flexible",
-            durationMinutes: 60,
-            status: b.status === "in_progress" ? "Ready to Join" : b.status === "confirmed" ? "Confirmed" : b.status === "completed" ? "Completed" : "Cancelled",
-            paymentStatus: b.payment_status === "captured" ? "Verified" : "Pending",
-            joinPermittedByServer: b.status === "in_progress",
-            meetingProviderLabel: "Join link unlocks 10 min before scheduled start",
-            attendance: {},
+            targetRole: "Engineering Role",
+            targetDomain: "Software Engineering",
+            sessionGoal: b.pre_session_notes || "",
+            scheduledDate: formatDateYMD(b.session_start),
+            scheduledTime: formatTimeHM(b.session_start),
+            durationMinutes: b.duration_minutes,
+            status: mapBookingStatus(b.status, b.session_start),
+            paymentStatus:
+              b.payment_status === "captured"
+                ? "Verified"
+                : b.payment_status === "refunded"
+                ? "Refund Completed"
+                : "Pending",
+            joinPermittedByServer: b.status === "confirmed" || b.status === "in_progress",
+            meetingProviderLabel: "Video Session Link",
+            meetingUrl: b.meeting_url,
+            attendance: {
+              studentJoinedAt: studentJoin?.joined_at
+                ? formatTimeHM(studentJoin.joined_at)
+                : undefined,
+              mentorJoinedAt: mentorJoin?.joined_at
+                ? formatTimeHM(mentorJoin.joined_at)
+                : undefined,
+              completedAt:
+                b.status === "completed" ? formatTimeHM(b.updated_at) : undefined,
+            },
             authorizedDocuments: [],
             readinessContext: {
               overallScore: null,
-              rubricVersion: "PRD-v3.0",
-              lastAssessedDate: "Awaiting Assessment",
-              coverageLabel: "Unassessed",
+              rubricVersion: "v3.0",
+              lastAssessedDate: formatDateYMD(b.created_at),
+              coverageLabel: "Candidate Profile",
               dimensions: [],
             },
-            reportStatus: b.status === "completed" ? "Report delivered" : "Awaiting session",
+            reportStatus: mappedReportStatus,
+            reportId: linkedReport?.id,
             timeline: [],
-          }));
-          setBookings(mapped);
-          if (mapped.length > 0) {
-            setHighlightedBookingId(mapped[0].id);
+          };
+        });
+        setBookings(mappedBookings);
+
+        // Reports + Synthetic Pending Report Entries for completed bookings missing reports
+        const reportRows = reportsRes.data || [];
+        const mappedReports: SessionReport[] = reportRows.map((r) => {
+          const b = bookingById.get(r.booking_id);
+          const isSubmitted = r.report_status === "submitted";
+          const svc = getServiceById(r.service_code);
+          const rawScores =
+            (r.rubric_scores as Record<string, number> | null) || {};
+          const rawActions = Array.isArray(r.action_items)
+            ? (r.action_items as Array<Record<string, unknown>>)
+            : [];
+
+          return {
+            id: r.id,
+            bookingId: r.booking_id,
+            bookingRef: b?.booking_ref || r.booking_id.slice(0, 8),
+            serviceId: r.service_code,
+            studentName:
+              studentNameMap.get(r.student_id) || "DreamX Candidate",
+            studentSegment: "Candidate",
+            targetRole: "Engineering Role",
+            sessionDate: b ? formatDateYMD(b.session_start) : formatDateYMD(r.created_at),
+            status:
+              r.report_status === "revision_requested"
+                ? "Revision requested"
+                : isSubmitted
+                ? r.is_late
+                  ? "Report delayed"
+                  : "Report delivered"
+                : "Report pending",
+            slaRemainingLabel: computeSlaRemainingLabel(
+              r.sla_deadline_at,
+              isSubmitted,
+              r.is_late
+            ),
+            assessmentPurpose: svc.deliverableName,
+            summary: r.summary_notes || "",
+            rubricScores: Object.entries(rawScores).map(([label, rating], idx) => ({
+              criterionId: `c-${idx}`,
+              label,
+              rating: Number(rating),
+              observation: "",
+            })),
+            dimensionObservations: [],
+            strengths: r.strengths || [],
+            improvementAreas: r.growth_areas || [],
+            actionPlan: rawActions.map((act, idx) => ({
+              id: String(act.id || `act-${idx}`),
+              action: String(act.action || ""),
+              priority: (act.priority as "High" | "Medium" | "Low") || "Medium",
+              timeframe: String(act.timeframe || "Within 7 days"),
+            })),
+            suggestedNextSteps: [],
+            assessmentLimitations:
+              "Structured advisory session evaluation based on provided session evidence.",
+            versions: [
+              {
+                version: `v${Math.max(1, r.version)}`,
+                createdAt: formatDateYMD(r.updated_at),
+                authorName: displayName,
+                changeNote:
+                  r.report_status === "draft"
+                    ? "Working draft saved"
+                    : "Final report submitted",
+              },
+            ],
+          };
+        });
+
+        // Add any completed bookings that don't yet have a session_reports row
+        for (const b of bookingRows) {
+          if (b.status === "completed" && !reportByBookingId.has(b.id)) {
+            const svc = getServiceById(b.service_code);
+            const slaDeadline = new Date(
+              new Date(b.session_end).getTime() + 48 * 60 * 60 * 1000
+            ).toISOString();
+            mappedReports.unshift({
+              id: `pending-${b.id}`,
+              bookingId: b.id,
+              bookingRef: b.booking_ref,
+              serviceId: b.service_code,
+              studentName:
+                studentNameMap.get(b.student_id) || "DreamX Candidate",
+              studentSegment: "Candidate",
+              targetRole: "Engineering Role",
+              sessionDate: formatDateYMD(b.session_start),
+              status: "Report pending",
+              slaRemainingLabel: computeSlaRemainingLabel(
+                slaDeadline,
+                false,
+                false
+              ),
+              assessmentPurpose: svc.deliverableName,
+              summary: "",
+              rubricScores: [],
+              dimensionObservations: [],
+              strengths: [],
+              improvementAreas: [],
+              actionPlan: [],
+              suggestedNextSteps: [],
+              assessmentLimitations:
+                "48h deliverable SLA pending submission.",
+              versions: [],
+            });
           }
-        } else {
-          // Fresh mentor with 0 bookings: Clean empty state
-          setBookings([]);
-          setHighlightedBookingId(undefined);
+        }
+        setReports(mappedReports);
+
+        // Settlements Ledger
+        const mappedLedger: FinancialLedgerRecord[] = (
+          settlementsRes.data || []
+        ).map((s) => {
+          const b = bookingById.get(s.booking_id);
+          const svc = getServiceById(b?.service_code || "S01");
+          const listBasis = b
+            ? Math.max(svc.listPricePaise, s.gross_amount_paise)
+            : s.gross_amount_paise;
+          return {
+            id: s.id,
+            bookingRef: b?.booking_ref || s.booking_id.slice(0, 8),
+            serviceId: b?.service_code || "S01",
+            studentName:
+              (b && studentNameMap.get(b.student_id)) || "DreamX Candidate",
+            completedDate: b
+              ? formatDateYMD(b.session_start)
+              : formatDateYMD(s.created_at),
+            grossListedPricePaise: listBasis,
+            studentAppliedDiscountLabel:
+              b && b.amount_paise < listBasis
+                ? "Platform Discount Absorbed by DreamX"
+                : "Standard List Price",
+            studentPaidPaise: b?.amount_paise ?? s.gross_amount_paise,
+            mentorCalculationBasisPaise: listBasis,
+            adjustmentPaise: -s.tds_deduction_paise,
+            verificationStatus:
+              s.payout_status === "forfeited"
+                ? "Refund Completed"
+                : "Provider Webhook Verified",
+            settlementStatus: mapSettlementLabel(s.payout_status),
+          };
+        });
+        setLedger(mappedLedger);
+
+        // Smart Match Dispatches + Requests
+        const dispatches = dispatchesRes.data || [];
+        const reqIds = Array.from(
+          new Set(dispatches.map((d) => d.request_id).filter(Boolean))
+        );
+        const reqRes =
+          reqIds.length > 0
+            ? await supabase
+                .from("smart_match_requests")
+                .select("*")
+                .in("id", reqIds)
+            : { data: [] };
+        const reqById = new Map<
+          string,
+          NonNullable<typeof reqRes.data>[number]
+        >();
+        for (const r of reqRes.data || []) {
+          reqById.set(r.id, r);
         }
 
-        // Live Availability Slots
-        const { data: dbSlots } = await supabase
-          .from("mentor_availability_slots")
-          .select("*")
-          .eq("mentor_id", user.id);
+        const nextMetaMap: Record<
+          string,
+          {
+            dispatchId: string;
+            requestId: string;
+            serviceId: string;
+            windows: Array<{ label: string; startIso: string; endIso?: string }>;
+          }
+        > = {};
 
-        if (dbSlots && dbSlots.length > 0) {
-          const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-          setWeeklySlots(
-            dbSlots.map((s) => ({
-              id: s.id,
-              dayOfWeek: dayNames[s.day_of_week] || "Monday",
-              startTime: s.start_time,
-              endTime: s.end_time,
-              enabled: s.is_active,
-            }))
-          );
-        }
-
-        // Generate tailored dispatch offers for the mentor's approved services
-        if (approvedCodes.length > 0) {
-          const tailoredOffers = approvedCodes.slice(0, 2).map((code, idx) => {
-            const svc = SERVICES_CATALOGUE.find((s) => s.id === code) || SERVICES_CATALOGUE[0];
+        const mappedOffers: DispatchOffer[] = dispatches.map((d) => {
+          const reqRow = reqById.get(d.request_id);
+          const rawWindows = Array.isArray(reqRow?.preferred_windows)
+            ? (reqRow.preferred_windows as Array<Record<string, unknown>>)
+            : [];
+          const windows = rawWindows.map((w, idx) => {
+            const startIso = String(
+              w.start || w.dateIso || w.sessionStart || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+            );
+            const label = String(
+              w.label ||
+                `${formatDateYMD(startIso)} • ${formatTimeHM(startIso)} IST`
+            );
             return {
-              id: `DX-OFFER-${code}-${idx + 101}`,
-              requestCode: `SM-REQ-${idx + 401}`,
-              serviceId: svc.id,
-              studentAlias: idx === 0 ? "Aditya V. (Tier-1 GCC Candidate)" : "Rohan K. (SDE-2 Candidate)",
-              studentSegment: "Early Career Engineer",
-              targetDomain: domainsList[0] || "Backend Architecture",
-              goalSummary: `Diagnostic ${svc.name} targeting product tech loop readiness.`,
-              sessionContextNote: "Candidate has 3+ YoE preparing for senior engineering loops. Needs deep architectural feedback.",
-              preferredWindows: [
-                { id: "w1", label: "Tomorrow · 07:00 PM – 08:00 PM IST", dateIso: new Date(Date.now() + 86400000).toISOString() },
-                { id: "w2", label: "Saturday · 11:00 AM – 12:00 PM IST", dateIso: new Date(Date.now() + 172800000).toISOString() },
-              ],
-              wave: "Wave 1" as const,
-              minutesSinceRequest: 4,
-              expiresInMinutes: 26,
-              matchReasons: [
-                `Direct Domain Match: ${domainsList[0] || "Backend Architecture"}`,
-                `Employer Pedigree: Verified at ${cleanEmployer}`,
-                `Approved Service: ${svc.name}`,
-              ],
-              matchingRuleVersion: "PRD-v3.0-Deterministic",
-              status: "Pending" as const,
+              id: `w-${idx}`,
+              label,
+              startIso,
+              endIso: w.end ? String(w.end) : undefined,
             };
           });
-          setDispatchOffers(tailoredOffers);
-        } else {
-          setDispatchOffers([]);
-        }
-      } catch (err) {
-        console.error("Error loading live mentor data:", err);
-      }
-    }
-    loadLiveMentorData();
-  }, [user]);
 
-  // Workflow Handlers
+          nextMetaMap[d.id] = {
+            dispatchId: d.id,
+            requestId: d.request_id,
+            serviceId: reqRow?.service_code || "S01",
+            windows,
+          };
+
+          const rawReasons = Array.isArray(reqRow?.match_reasons)
+            ? (reqRow.match_reasons as string[])
+            : [`Match score ${d.match_score}/100`];
+
+          const mappedOfferStatus: DispatchOffer["status"] =
+            d.status === "accepted"
+              ? "Accepted"
+              : d.status === "declined" || d.status === "expired"
+              ? "Declined"
+              : d.status === "missed"
+              ? "Already Claimed"
+              : "Pending";
+
+          const ageMinutes = Math.max(
+            0,
+            Math.round(
+              (Date.now() - new Date(d.created_at).getTime()) / (1000 * 60)
+            )
+          );
+          const expiresMinutes = reqRow?.timeout_at
+            ? Math.max(
+                0,
+                Math.round(
+                  (new Date(reqRow.timeout_at).getTime() - Date.now()) /
+                    (1000 * 60)
+                )
+              )
+            : 30;
+
+          return {
+            id: d.id,
+            requestCode: reqRow?.request_ref || d.request_id.slice(0, 8),
+            serviceId: reqRow?.service_code || "S01",
+            studentAlias: "Verified Candidate",
+            studentSegment: reqRow?.target_role || "Tech Candidate",
+            targetDomain: reqRow?.target_role || "Software Engineering",
+            goalSummary:
+              reqRow?.pre_session_notes ||
+              `Smart Match request for ${reqRow?.service_code || "Mentorship"}`,
+            sessionContextNote: reqRow?.pre_session_notes || "",
+            preferredWindows: windows.map((w) => ({
+              id: w.id,
+              label: w.label,
+              dateIso: w.startIso,
+            })),
+            wave: d.wave === 2 ? "Wave 2" : "Wave 1",
+            minutesSinceRequest: ageMinutes,
+            expiresInMinutes: expiresMinutes,
+            matchReasons: rawReasons,
+            matchingRuleVersion: "v3.0",
+            status: mappedOfferStatus,
+          };
+        });
+        setDispatchMetaById(nextMetaMap);
+        setDispatchOffers(mappedOffers);
+
+        // Live Notifications
+        setNotifications(
+          (notifsRes.data || []).map((n) => ({
+            id: n.id,
+            title: n.title,
+            description: n.body,
+            timestamp: formatDateYMD(n.created_at),
+            unread: !n.read,
+            category: n.type.includes("dispatch")
+              ? "dispatch"
+              : n.type.includes("report")
+              ? "report"
+              : n.type.includes("verif")
+              ? "verification"
+              : "booking",
+            targetRoute: n.type.includes("dispatch")
+              ? "dispatch"
+              : n.type.includes("report")
+              ? "reports"
+              : n.type.includes("verif")
+              ? "verification"
+              : "overview",
+          }))
+        );
+
+        // Support Tickets
+        setSupportTickets(
+          (ticketsRes.data || []).map((t) => ({
+            id: t.id,
+            ticketRef: t.ticket_ref,
+            category: t.category,
+            subject: t.subject,
+            description: t.description,
+            priority: t.priority,
+            status: t.status,
+            slaDeadlineAt: t.sla_target_response,
+            resolvedAt: t.resolved_at,
+            createdAt: t.created_at,
+          }))
+        );
+      } catch (err) {
+        console.error("Failed to hydrate mentor workspace:", err);
+        showToast("Unable to sync some workspace records.", "warning");
+      } finally {
+        setIsLoadingWorkspace(false);
+        setIsRefreshing(false);
+      }
+    },
+    [supabase, user, showToast]
+  );
+
+  React.useEffect(() => {
+    void loadWorkspaceData(false);
+  }, [loadWorkspaceData]);
+
+  // Navigation Helper across child views
+  const handleNavigate = React.useCallback(
+    (route: string, recordId?: string) => {
+      if ((VALID_TABS as readonly string[]).includes(route)) {
+        const nextTab = route as MentorTab;
+        setActiveTab(nextTab);
+        if (nextTab === "bookings" || nextTab === "sessions") {
+          if (recordId) setSelectedBookingId(recordId);
+        } else if (nextTab === "reports") {
+          if (recordId) setSelectedReportId(recordId);
+        } else if (nextTab === "dispatch") {
+          if (recordId) setHighlightedOfferId(recordId);
+        }
+      }
+    },
+    []
+  );
+
+  // Action Handlers (100% Real Server Mutations)
+  const handleToggleServiceSetting = async (
+    serviceId: string,
+    key: "activeForBookings" | "directBookingEnabled" | "smartMatchEnabled",
+    nextValue: boolean
+  ) => {
+    try {
+      const res = await fetch("/api/mentor/services/toggle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ serviceCode: serviceId, [key]: nextValue }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Unable to update service toggle.", "danger");
+        return;
+      }
+      showToast(
+        `${serviceId} booking visibility updated successfully.`,
+        "success"
+      );
+      await loadWorkspaceData(true);
+    } catch {
+      showToast("Network error updating service toggle.", "danger");
+    }
+  };
+
+  const handleSaveAvailability = async (
+    slots: WeeklySlot[],
+    prefs?: {
+      isAcceptingDirectBookings?: boolean;
+      isAcceptingSmartMatch?: boolean;
+    }
+  ) => {
+    try {
+      const payloadSlots = slots.map((s) => ({
+        dayOfWeek: DAY_NAME_TO_INT[s.dayOfWeek] ?? 1,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        isActive: s.enabled,
+      }));
+      const res = await fetch("/api/mentor/availability", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slots: payloadSlots,
+          ...prefs,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Failed to save availability.", "danger");
+        return;
+      }
+      showToast("Availability rules saved cleanly.", "success");
+      await loadWorkspaceData(true);
+    } catch {
+      showToast("Network error saving availability.", "danger");
+    }
+  };
+
+  const handleAddException = async (payload: {
+    exceptionDate: string;
+    exceptionType: "blocked" | "override";
+    startTime?: string;
+    endTime?: string;
+    reason?: string;
+  }) => {
+    try {
+      const res = await fetch("/api/mentor/availability", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: data.error || "Failed to add exception." };
+      }
+      showToast(`Saved exception for ${payload.exceptionDate}.`, "success");
+      await loadWorkspaceData(true);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Network error saving exception." };
+    }
+  };
+
+  const handleDeleteException = async (exceptionId: string) => {
+    try {
+      const res = await fetch(
+        `/api/mentor/availability?exceptionId=${encodeURIComponent(exceptionId)}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        showToast("Date exception removed.", "info");
+        await loadWorkspaceData(true);
+      }
+    } catch {
+      showToast("Unable to remove exception.", "danger");
+    }
+  };
+
+  const handleUploadDocument = async (formData: FormData) => {
+    try {
+      const res = await fetch("/api/mentor/verification/documents", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: data.error || "Upload failed." };
+      }
+      showToast("Verification document uploaded cleanly.", "success");
+      await loadWorkspaceData(true);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Network error uploading document." };
+    }
+  };
+
+  const handleSubmitStandingAppeal = async (appealText: string) => {
+    try {
+      const res = await fetch("/api/mentor/standing/appeal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appealText }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: data.error || "Failed to submit appeal." };
+      }
+      showToast("Standing appeal submitted to Trust Desk.", "success");
+      await loadWorkspaceData(true);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Network error submitting standing appeal." };
+    }
+  };
+
   const handleClaimOffer = async (
     offerId: string,
     chosenWindowLabel: string
   ): Promise<"accepted" | "already_claimed"> => {
-    const offer = dispatchOffers.find((o) => o.id === offerId);
-    if (!offer) return "already_claimed";
+    const meta = dispatchMetaById[offerId];
+    if (!meta) return "already_claimed";
 
-    if (offer.simulateContendedClaim) {
-      setDispatchOffers((prev) =>
-        prev.map((o) => (o.id === offerId ? { ...o, status: "Already Claimed" } : o))
-      );
-      addToast(
-        `Atomic Collision: Request ${offer.requestCode} was just claimed by another calibrated mentor. Claim locked.`,
-        "warning"
-      );
+    const chosen =
+      meta.windows.find((w) => w.label === chosenWindowLabel) || meta.windows[0];
+    const svc = getServiceById(meta.serviceId);
+    const startMs = chosen
+      ? new Date(chosen.startIso).getTime()
+      : Date.now() + 24 * 60 * 60 * 1000;
+    const sessionStart = new Date(startMs).toISOString();
+    const sessionEnd = chosen?.endIso
+      ? new Date(chosen.endIso).toISOString()
+      : new Date(startMs + svc.durationMinutes * 60 * 1000).toISOString();
+
+    try {
+      const res = await fetch("/api/smart-match/accept", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestId: meta.requestId,
+          sessionStart,
+          sessionEnd,
+        }),
+      });
+      const data = await res.json();
+      if (res.status === 409 || String(data.error).includes("ALREADY")) {
+        showToast("Offer was already claimed by another mentor.", "warning");
+        await loadWorkspaceData(true);
+        return "already_claimed";
+      }
+      if (!res.ok) {
+        showToast(data.error || "Failed to claim Smart Match offer.", "danger");
+        return "already_claimed";
+      }
+      showToast("Smart Match offer claimed! Session confirmed.", "success");
+      await loadWorkspaceData(true);
+      return "accepted";
+    } catch {
+      showToast("Network error claiming offer.", "danger");
       return "already_claimed";
     }
-
-    // Accept offer
-    setDispatchOffers((prev) =>
-      prev.map((o) => (o.id === offerId ? { ...o, status: "Accepted" } : o))
-    );
-
-    // Create a new committed booking
-    const newBooking: MentorBooking = {
-      id: nextLocalId("BK"),
-      bookingRef: nextLocalId("DX-BK-2026", 1000),
-      serviceId: offer.serviceId,
-      bookingMode: "Smart Match",
-      studentName: offer.studentAlias,
-      studentSegment: offer.studentSegment,
-      targetRole: offer.targetDomain,
-      targetDomain: offer.targetDomain,
-      sessionGoal: offer.goalSummary,
-      scheduledDate: chosenWindowLabel.split("·")[0]?.trim() || "Sat, 08 Nov 2026",
-      scheduledTime: chosenWindowLabel.split("·")[1]?.trim() || "10:30 – 11:30 IST",
-      durationMinutes: 60,
-      status: "Confirmed",
-      paymentStatus: "Verified",
-      joinPermittedByServer: false,
-      meetingProviderLabel: "Join link unlocks 10 min before scheduled start",
-      attendance: {},
-      authorizedDocuments: [
-        {
-          id: nextLocalId("doc"),
-          title: `${offer.studentAlias.split(" ")[0]}_Dossier_Context.pdf`,
-          type: "PDF Dossier",
-          signedUrlExpiresIn: "Generated at session window",
-          summaryPreview: offer.sessionContextNote,
-        },
-      ],
-      readinessContext: {
-        overallScore: 65,
-        rubricVersion: "rubric-v3.0",
-        lastAssessedDate: "3 days ago",
-        coverageLabel: "5 of 8 dimensions assessed",
-        dimensions: [
-          { dimension: "Technical Skills", score: 3, lastUpdated: "3 days ago", note: "Solid DS/Algo" },
-          { dimension: "Interview Skills", score: null, lastUpdated: "Not assessed", note: "Primary focus of today’s session" },
-          { dimension: "Communication", score: 3, lastUpdated: "3 days ago", note: "Clear explanations" },
-        ],
-      },
-      reportStatus: "Awaiting session",
-      timeline: [
-        {
-          timestamp: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) + " IST",
-          event: "Smart Match offer atomically claimed by mentor",
-          actor: "Mentor",
-        },
-        {
-          timestamp: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) + " IST",
-          event: "Booking confirmed & calendar invite queued",
-          actor: "System",
-        },
-      ],
-    };
-
-    setBookings((prev) => [newBooking, ...prev]);
-    setHighlightedBookingId(newBooking.id);
-    addToast(`Offer ${offer.requestCode} claimed successfully! Added to Bookings.`, "success");
-    return "accepted";
   };
 
-  const handleDeclineOffer = (offerId: string) => {
-    setDispatchOffers((prev) =>
-      prev.map((o) => (o.id === offerId ? { ...o, status: "Declined" } : o))
-    );
-    addToast("Dispatch offer declined. Returned to deterministic matching pool.", "neutral");
-  };
-
-  const handleToggleServiceSetting = (
-    serviceId: string,
-    settingKey: "activeForBookings" | "directBookingEnabled" | "smartMatchEnabled"
-  ) => {
-    setServiceApprovals((prev) =>
-      prev.map((s) => (s.serviceId === serviceId ? { ...s, [settingKey]: !s[settingKey] } : s))
-    );
-    addToast("Service catalog preferences updated.", "success");
-  };
-
-  const handleSaveAvailability = async (slots: WeeklySlot[], newExceptions: DateException[]) => {
-    setWeeklySlots(slots);
-    setExceptions(newExceptions);
-    addToast("Weekly IST availability windows saved successfully.", "success");
-
-    if (user?.id) {
-      try {
-        const supabase = createClient();
-        const dayMap: Record<string, number> = {
-          Sunday: 0,
-          Monday: 1,
-          Tuesday: 2,
-          Wednesday: 3,
-          Thursday: 4,
-          Friday: 5,
-          Saturday: 6,
-        };
-        for (const slot of slots) {
-          await supabase.from("mentor_availability_slots").upsert({
-            mentor_id: user.id,
-            day_of_week: dayMap[slot.dayOfWeek] ?? 1,
-            start_time: slot.startTime,
-            end_time: slot.endTime,
-            is_active: slot.enabled,
-          });
-        }
-      } catch (err) {
-        console.warn("Could not sync availability slots to Supabase:", err);
+  const handleDeclineOffer = async (offerId: string) => {
+    const meta = dispatchMetaById[offerId];
+    try {
+      const res = await fetch("/api/smart-match/decline", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dispatchId: meta?.dispatchId || offerId,
+          requestId: meta?.requestId,
+        }),
+      });
+      if (res.ok) {
+        showToast("Dispatch offer declined.", "info");
+        await loadWorkspaceData(true);
       }
+    } catch {
+      showToast("Unable to decline offer.", "danger");
     }
   };
 
-  const handleMentorCancelBooking = (bookingId: string, reason: string) => {
-    setBookings((prev) =>
-      prev.map((b) =>
-        b.id === bookingId
-          ? {
-              ...b,
-              status: "Cancelled",
-              cancellationNote: `Cancelled by mentor (PRD §12.2): ${reason}`,
-              timeline: [
-                ...b.timeline,
-                {
-                  timestamp: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) + " IST",
-                  event: `Mentor cancelled session: ${reason}`,
-                  actor: "Mentor",
-                },
-              ],
-            }
-          : b
-      )
-    );
-    addToast("Session cancelled. Student has been notified with free rebooking credit.", "warning");
-  };
-
-  const handleRecordMentorJoin = (bookingId: string) => {
-    const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) + " IST";
-    setBookings((prev) =>
-      prev.map((b) =>
-        b.id === bookingId
-          ? {
-              ...b,
-              attendance: { ...b.attendance, mentorJoinedAt: timeStr },
-              timeline: [
-                ...b.timeline,
-                { timestamp: timeStr, event: "Mentor entered authorized session vault", actor: "Mentor" },
-              ],
-            }
-          : b
-      )
-    );
-    addToast("Mentor attendance verified by server.", "success");
-  };
-
-  const handleMarkSessionCompleted = (bookingId: string) => {
-    const booking = bookings.find((b) => b.id === bookingId);
-    if (!booking) return;
-
-    const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) + " IST";
-    const service = SERVICES_CATALOGUE.find((s) => s.id === booking.serviceId) || SERVICES_CATALOGUE[0];
-
-    // Update booking
-    setBookings((prev) =>
-      prev.map((b) =>
-        b.id === bookingId
-          ? {
-              ...b,
-              status: "Completed",
-              reportStatus: "Report pending",
-              reportDueInHours: 48,
-              attendance: { ...b.attendance, completedAt: timeStr },
-              timeline: [
-                ...b.timeline,
-                { timestamp: timeStr, event: "Session concluded — 48h report SLA timer started", actor: "System" },
-              ],
-            }
-          : b
-      )
-    );
-
-    // Create session report with 48h timer
-    const newReport: SessionReport = {
-      id: nextLocalId("RPT"),
-      bookingId: booking.id,
-      bookingRef: booking.bookingRef,
-      serviceId: booking.serviceId,
-      studentName: booking.studentName,
-      studentSegment: booking.studentSegment,
-      targetRole: booking.targetRole,
-      sessionDate: `${booking.scheduledDate}, ${booking.scheduledTime}`,
-      status: "Report pending",
-      slaRemainingLabel: "47h 59m left (48h SLA)",
-      assessmentPurpose: service.shortOutcome,
-      summary: `Completed 1:1 ${service.name}. Candidate demonstrated strong engagement; diagnostic rubric in progress.`,
-      rubricScores: service.rubricCriteria.map((c) => ({
-        criterionId: c.id,
-        label: c.label,
-        rating: 3,
-        observation: "Demonstrated clear foundation; fine-tuning recommendations pending.",
-      })),
-      dimensionObservations: service.mappedDimensions.map((d) => ({
-        dimension: d,
-        score: 3,
-        observation: `Evaluated live during ${service.name} loop.`,
-      })),
-      strengths: ["Clear verbal articulation", "Receptive to structured critique"],
-      improvementAreas: ["Dry-run edge cases before implementation"],
-      actionPlan: [
-        {
-          id: nextLocalId("ap"),
-          action: "Review recommended reference material and practice structured constraint checklist.",
-          priority: "High",
-          timeframe: "Next 7 days",
-        },
-      ],
-      suggestedNextSteps: [
-        {
-          recommendedServiceId: "S06",
-          reason: "Reinforce live technical interviewing readiness.",
-        },
-      ],
-      assessmentLimitations: `Reflects single ${service.durationMinutes}-minute simulation under rubric-v3.0. Does not guarantee placement outcomes.`,
-      versions: [],
-    };
-
-    setReports((prev) => [newReport, ...prev]);
-    setHighlightedReportId(newReport.id);
-    addToast(
-      `Session marked Completed! 48-hour SLA report timer has started for ${booking.studentName}.`,
-      "info"
-    );
-  };
-
-  const handleSaveOrSubmitReport = (
+  const handleMentorCancelBooking = async (
     bookingId: string,
-    reportPayload: Partial<SessionReport>,
-    isFinal: boolean
+    reason: string
   ) => {
-    const existing = reports.find((r) => r.bookingId === bookingId);
-    if (!existing) return;
-
-    if (isFinal) {
-      setReports((prev) =>
-        prev.map((r) =>
-          r.bookingId === bookingId
-            ? {
-                ...r,
-                ...reportPayload,
-                status: "Report delivered",
-                slaRemainingLabel: "Delivered within 48h SLA",
-                versions: [
-                  ...r.versions,
-                  {
-                    version: `v${r.versions.length + 1}.0`,
-                    createdAt: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
-                    authorName: profile.displayName,
-                    changeNote: "Delivered to student portal and recorded in immutable escrow audit trail.",
-                  },
-                ],
-              }
-            : r
-        )
-      );
-
-      // Update booking
-      setBookings((prev) =>
-        prev.map((b) => (b.id === bookingId ? { ...b, reportStatus: "Report delivered" } : b))
-      );
-
-      // Add to financial ledger
-      const service = SERVICES_CATALOGUE.find((s) => s.id === existing.serviceId) || SERVICES_CATALOGUE[0];
-      const newLedgerEntry: FinancialLedgerRecord = {
-        id: nextLocalId("FIN"),
-        bookingRef: existing.bookingRef,
-        serviceId: existing.serviceId,
-        studentName: existing.studentName,
-        completedDate: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
-        grossListedPricePaise: service.listPricePaise,
-        studentAppliedDiscountLabel: "None (List Price)",
-        studentPaidPaise: service.listPricePaise,
-        mentorCalculationBasisPaise: service.listPricePaise,
-        adjustmentPaise: 0,
-        verificationStatus: "Provider Webhook Verified",
-        settlementStatus: "Recorded — Awaiting V-01/V-04 Settlement Gate",
-      };
-
-      setLedger((prev) => [newLedgerEntry, ...prev]);
-      addToast("Diagnostic Report delivered! Escrow settlement credit recorded in ledger.", "success");
-    } else {
-      setReports((prev) =>
-        prev.map((r) => (r.bookingId === bookingId ? { ...r, ...reportPayload } : r))
-      );
-      addToast("Report draft saved to local secure cache.", "neutral");
+    try {
+      const res = await fetch("/api/cancellation/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId, reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Failed to cancel booking.", "danger");
+        return;
+      }
+      showToast("Booking cancellation processed under policy.", "warning");
+      await loadWorkspaceData(true);
+    } catch {
+      showToast("Network error cancelling booking.", "danger");
     }
   };
 
-  const handleExportStatementToast = () => {
-    addToast("Exporting non-dilution earnings ledger as CSV...", "info");
-    const headers = "ID,Booking Ref,Service ID,Student,Date,Gross Listed (Paise),Mentor Basis (Paise),Adjustment (Paise),Status\n";
-    const rows = ledger
-      .map(
-        (l) =>
-          `${l.id},${l.bookingRef},${l.serviceId},"${l.studentName}",${l.completedDate},${l.grossListedPricePaise},${l.mentorCalculationBasisPaise},${l.adjustmentPaise},"${l.settlementStatus}"`
-      )
-      .join("\n");
-    const blob = new Blob([headers + rows], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `dreamx-mentor-ledger-${new Date().toISOString().split("T")[0]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    addToast("Earnings statement CSV downloaded successfully.", "success");
+  const handleRecordMentorJoin = async (bookingId: string) => {
+    try {
+      const res = await fetch("/api/attendance/mark", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId, status: "joined" }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        showToast(data.error || "Failed to mark attendance.", "danger");
+        return;
+      }
+      showToast("Session check-in recorded.", "success");
+      await loadWorkspaceData(true);
+    } catch {
+      showToast("Network error marking check-in.", "danger");
+    }
   };
 
-  // Nav Tab Definitions
-  const navTabs = [
+  const handleMarkSessionCompleted = async (bookingId: string) => {
+    try {
+      const res = await fetch("/api/mentor/sessions/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Unable to complete session.", "danger");
+        return;
+      }
+      showToast(
+        "Session marked completed. Submit your 48h deliverable report to release escrow.",
+        "success"
+      );
+      await loadWorkspaceData(true);
+    } catch {
+      showToast("Network error completing session.", "danger");
+    }
+  };
+
+  const handleSaveOrSubmitReport = async (
+    bookingId: string,
+    payload: ReportSavePayload,
+    submitFinal: boolean
+  ) => {
+    try {
+      const res = await fetch("/api/reports/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingId,
+          rubricScores: payload.rubricScores || { "Overall Quality": 4 },
+          summaryNotes: payload.summary,
+          strengths: payload.strengths || [],
+          growthAreas: payload.growthAreas || [],
+          actionItems: payload.actionItems || [],
+          templateKey: payload.templateKey || null,
+          structuredSections: payload.structuredSections || {},
+          isDraft: !submitFinal,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Failed to save session report.", "danger");
+        return;
+      }
+      showToast(
+        submitFinal
+          ? "Final report submitted! 80% net settlement eligible for payout."
+          : "Report draft saved to server.",
+        "success"
+      );
+      await loadWorkspaceData(true);
+    } catch {
+      showToast("Network error saving session report.", "danger");
+    }
+  };
+
+  const handleCreateSupportTicket = async (payload: {
+    category: string;
+    subject: string;
+    description: string;
+    priority: "low" | "normal" | "high" | "urgent";
+  }) => {
+    try {
+      const res = await fetch("/api/support/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: data.error || "Unable to create ticket." };
+      }
+      showToast("Support ticket created successfully.", "success");
+      await loadWorkspaceData(true);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Network error creating ticket." };
+    }
+  };
+
+  const markNotificationRead = async (notifId: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notifId ? { ...n, unread: false } : n))
+    );
+    await supabase
+      .from("notifications")
+      .update({ read: true })
+      .eq("id", notifId);
+  };
+
+  // Live Badge Counters
+  const pendingOffersCount = dispatchOffers.filter(
+    (o) => o.status === "Pending"
+  ).length;
+  const pendingReportsCount = reports.filter(
+    (r) =>
+      r.status === "Report pending" ||
+      r.status === "Revision requested" ||
+      r.status === "Report delayed"
+  ).length;
+  const upcomingBookingsCount = bookings.filter(
+    (b) => b.status === "Confirmed" || b.status === "Ready to Join"
+  ).length;
+  const unreadNotifsCount = notifications.filter((n) => n.unread).length;
+  const openTicketsCount = supportTickets.filter(
+    (t) => t.status !== "resolved" && t.status !== "closed"
+  ).length;
+
+  const navItems: Array<{
+    id: MentorTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }> = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
-    { id: "verification", label: "Verification", icon: ShieldCheck, badge: "3/3 Live" },
-    { id: "services", label: "Services (S01–S10)", icon: Grid },
+    { id: "verification", label: "Verification", icon: ShieldCheck },
+    { id: "services", label: "My Services", icon: Grid },
     { id: "availability", label: "Availability", icon: Calendar },
     {
       id: "dispatch",
-      label: "Dispatch Queue",
+      label: "Smart Match",
       icon: Zap,
-      badge: dispatchOffers.filter((o) => o.status === "Pending").length.toString(),
-      badgeTone: "warning" as const,
+      badge: pendingOffersCount || undefined,
     },
     {
       id: "bookings",
       label: "Bookings",
       icon: CalendarCheck,
-      badge: bookings.filter((b) => b.status === "Ready to Join" || b.status === "Confirmed").length.toString(),
+      badge: upcomingBookingsCount || undefined,
     },
-    { id: "sessions", label: "Session Console", icon: Video },
+    { id: "sessions", label: "Live Console", icon: Video },
     {
       id: "reports",
-      label: "Reports (48h SLA)",
+      label: "Reports (48h)",
       icon: FileCheck2,
-      badge: reports.filter((r) => r.status === "Report pending" || r.status === "Revision requested").length.toString(),
-      badgeTone: "danger" as const,
+      badge: pendingReportsCount || undefined,
     },
-    { id: "earnings", label: "Earnings & Ledger", icon: DollarSign },
-    { id: "advancement", label: "Advancement (25★)", icon: Award },
+    { id: "earnings", label: "Earnings & Escrow", icon: Wallet },
+    { id: "performance", label: "Performance", icon: BarChart3 },
+    { id: "advancement", label: "Advancement", icon: Award },
+    {
+      id: "support",
+      label: "Support Desk",
+      icon: HelpCircle,
+      badge: openTicketsCount || undefined,
+    },
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
+  // Filter lists by optional top search query cleanly
+  const q = searchQuery.trim().toLowerCase();
+  const filteredBookings = q
+    ? bookings.filter(
+        (b) =>
+          b.studentName.toLowerCase().includes(q) ||
+          b.bookingRef.toLowerCase().includes(q) ||
+          b.serviceId.toLowerCase().includes(q)
+      )
+    : bookings;
+
+  const initials = (profile.displayName || "DX")
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  const viewProfileHref = user?.id ? `/mentors/${user.id}` : "/mentors";
+
   return (
-    <div className="min-h-screen relative text-zinc-900 flex flex-col font-sans bg-[#fafafc] selection:bg-[#5145cd] selection:text-white">
-      {/* 1. Ambient Background Canvas */}
-      <FlowingGradientBackground mode={canvasMode} />
-
-      {/* 2. Top Header Navigation */}
-      <header className="sticky top-2 sm:top-3.5 z-40 rounded-2xl border border-white/80 bg-white/90 backdrop-blur-xl px-4 py-2.5 shadow-xs flex items-center justify-between gap-3 mx-2 sm:mx-3.5 max-w-[1600px] sm:w-[calc(100%-1.75rem)] w-[calc(100%-1rem)]">
-        {/* Brand & Mode Controls */}
-        <div className="flex items-center gap-3">
-          <Link href="/mentor" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#5145cd] flex items-center justify-center font-extrabold text-white text-xs shadow-xs">
-              DX
-            </div>
-            <div className="hidden sm:block">
-              <span className="font-extrabold text-sm tracking-tight text-zinc-900">DreamX</span>
-              <span className="text-[11px] font-mono text-zinc-500 ml-1.5 font-semibold">Mentor Portal</span>
-            </div>
-          </Link>
-
-          {/* Canvas Mode Selector */}
-          <div className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-zinc-100 border border-zinc-200/80 text-xs">
-            {(["vibrant", "balanced", "calm", "showcase"] as CanvasMode[]).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setCanvasMode(mode)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize transition-all cursor-pointer ${
-                  canvasMode === mode
-                    ? "bg-white text-[#5145cd] shadow-2xs"
-                    : "text-zinc-600 hover:text-zinc-900"
-                }`}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Center: Global Search */}
-        <div className="hidden md:flex items-center w-64 lg:w-80">
-          <div className="relative w-full">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search services, candidates, ref codes..."
-              className="w-full pl-9 pr-4 py-1.5 rounded-xl bg-zinc-100 border border-zinc-200 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:border-[#5145cd] focus:ring-1 focus:ring-[#5145cd] transition-all"
-            />
-          </div>
-        </div>
-
-        {/* Right Action Ribbon */}
-        <div className="flex items-center gap-2.5">
-          {/* Direct Public Profile Link */}
-          <Link
-            href={`/mentors/${profile.slug}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 shadow-2xs transition-all cursor-pointer"
-          >
-            <User className="w-3.5 h-3.5 text-[#5145cd]" />
-            <span>View Profile</span>
-            <ExternalLink className="w-3 h-3 text-zinc-400" />
-          </Link>
-
-          {/* Policy Guide */}
-          <button
-            type="button"
-            onClick={() => setShowPolicyModal(true)}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200 text-xs font-semibold text-zinc-700 shadow-2xs transition-all cursor-pointer"
-          >
-            <HelpCircle className="w-3.5 h-3.5 text-[#5145cd]" />
-            <span>48h SLA Policy</span>
-          </button>
-
-          {/* Notifications Trigger */}
-          <div className="relative">
+    <div className="min-h-screen w-full bg-[#fafafc] text-[#171717] flex">
+      {/* Left Navigation Sidebar (Crisp White SaaS Panel) */}
+      <aside
+        className={`${
+          sidebarCollapsed ? "w-20" : "w-64"
+        } shrink-0 border-r border-[#e7e7eb] bg-white flex flex-col justify-between transition-all duration-200 hidden md:flex`}
+      >
+        <div>
+          {/* Brand Header */}
+          <div className="h-16 px-4 border-b border-[#e7e7eb] flex items-center justify-between">
+            <Link href="/mentor" className="flex items-center gap-2.5 min-w-0">
+              <div className="h-8 w-8 rounded-lg bg-[#5145cd] flex items-center justify-center text-white font-bold text-xs shrink-0">
+                DX
+              </div>
+              {!sidebarCollapsed && (
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[#171717] tracking-tight truncate">
+                    DreamX Mentor
+                  </div>
+                  <div className="text-[10px] font-medium text-[#66666f] uppercase tracking-wider">
+                    Operating System
+                  </div>
+                </div>
+              )}
+            </Link>
             <button
               type="button"
-              onClick={() => setShowNotifications(!showNotifications)}
-              className="relative p-2 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-700 shadow-2xs transition-all cursor-pointer"
-              aria-label="View notifications"
+              onClick={() => setSidebarCollapsed((c) => !c)}
+              className="rounded-lg p-1.5 text-[#66666f] hover:bg-[#fafafc] hover:text-[#171717]"
+              aria-label="Toggle sidebar"
             >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white" />
+              {sidebarCollapsed ? (
+                <ChevronRight className="h-4 w-4" />
+              ) : (
+                <ChevronLeft className="h-4 w-4" />
+              )}
             </button>
+          </div>
 
-            {/* Notifications Popover */}
-            {showNotifications && (
-              <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-zinc-200 p-4 shadow-2xl space-y-3 z-50">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-100">
-                  <span className="text-xs font-bold text-zinc-900">Notifications &amp; Alerts</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowNotifications(false)}
-                    className="text-zinc-400 hover:text-zinc-700 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+          {/* Nav Menu */}
+          <nav className="p-3 space-y-1" aria-label="Mentor Navigation">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-full flex items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                    isActive
+                      ? "bg-[#eef0ff] text-[#5145cd] font-semibold"
+                      : "text-[#66666f] hover:bg-[#fafafc] hover:text-[#171717]"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        isActive ? "text-[#5145cd]" : "text-zinc-400"
+                      }`}
+                    />
+                    {!sidebarCollapsed && (
+                      <span className="truncate">{item.label}</span>
+                    )}
+                  </span>
+                  {!sidebarCollapsed && item.badge ? (
+                    <span className="rounded-full bg-[#5145cd] px-2 py-0.5 text-[10px] font-bold text-white">
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Bottom Identity Footer */}
+        <div className="p-3 border-t border-[#e7e7eb] space-y-2">
+          <div className="flex items-center gap-2.5 px-2 py-1.5">
+            <div className="h-8 w-8 rounded-full bg-[#eef0ff] text-[#5145cd] border border-indigo-200 flex items-center justify-center text-xs font-bold shrink-0">
+              {initials}
+            </div>
+            {!sidebarCollapsed && (
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-[#171717] truncate">
+                  {profile.displayName}
                 </div>
-
-                <div className="space-y-2 text-xs max-h-80 overflow-y-auto">
-                  {SEED_NOTIFICATIONS.map((n) => (
-                    <div
-                      key={n.id}
-                      onClick={() => {
-                        handleNavigate(n.targetRoute, n.targetRecordId);
-                        setShowNotifications(false);
-                      }}
-                      className="p-2.5 rounded-xl bg-zinc-50 hover:bg-zinc-100 border border-zinc-200/60 cursor-pointer space-y-1 transition-all"
-                    >
-                      <div className="flex items-center justify-between text-[#5145cd] font-bold">
-                        <span className="flex items-center gap-1.5">{n.title}</span>
-                        <span className="text-[10px] font-mono text-zinc-400">{n.timestamp}</span>
-                      </div>
-                      <p className="text-zinc-600 text-[11px] leading-relaxed">{n.description}</p>
-                    </div>
-                  ))}
+                <div className="text-[11px] text-[#66666f] truncate">
+                  {profile.verifiedCompany || profile.currentRoleLabel}
                 </div>
               </div>
             )}
           </div>
-
-          {/* User Profile Pill */}
-          <div className="flex items-center gap-2.5 pl-2 border-l border-zinc-200">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center font-bold text-white text-xs shadow-xs">
-              {profile.displayName ? profile.displayName.slice(0, 2).toUpperCase() : "AV"}
-            </div>
-            <div className="hidden xl:block text-left">
-              <div className="text-xs font-bold text-zinc-900 leading-none">{profile.displayName}</div>
-              <div className="text-[10px] font-mono text-emerald-700 font-semibold mt-0.5">
-                {profile.verifiedCompany ? `✓ Verified at ${profile.verifiedCompany}` : "Accredited Mentor"}
-              </div>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="w-full flex items-center justify-center gap-2 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3 py-2 text-xs font-medium text-[#66666f] hover:text-rose-600 hover:border-rose-200 transition-colors"
+          >
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
+            {!sidebarCollapsed && <span>Sign Out</span>}
+          </button>
         </div>
-      </header>
+      </aside>
 
-      {/* 3. Main Workspace Container */}
-      <div className="flex-1 flex gap-3.5 items-start p-2 sm:p-3.5 max-w-[1600px] w-full mx-auto">
-        {/* Left Sidebar */}
-        <aside
-          aria-label="Mentor primary navigation"
-          className={`hidden lg:flex flex-col sticky top-[76px] rounded-2xl border border-white/80 bg-white/90 backdrop-blur-xl p-2.5 shadow-xs transition-all ${
-            sidebarCollapsed ? "w-[68px]" : "w-64"
-          }`}
-        >
-          {/* Top Nav Items */}
-          <div className="space-y-1">
-            <div className="flex items-center justify-between px-2 pb-2 mb-2 border-b border-zinc-100">
-              {!sidebarCollapsed && (
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  Navigation
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 ml-auto cursor-pointer"
-                title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              >
-                {sidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-              </button>
+      {/* Main Content Shell */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top White Utility Bar */}
+        <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#e7e7eb] px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Mobile Tab Switcher */}
+            <select
+              value={activeTab}
+              onChange={(e) => setActiveTab(e.target.value as MentorTab)}
+              className="md:hidden rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-2.5 py-1.5 text-xs font-semibold text-[#171717]"
+              aria-label="Mobile navigation"
+            >
+              {navItems.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.label}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative hidden sm:block w-64 lg:w-80">
+              <Search className="h-3.5 w-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search bookings, students, refs..."
+                className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] pl-8 pr-3 py-1.5 text-xs text-[#171717] placeholder:text-zinc-400 focus:border-[#5145cd] focus:bg-white focus:outline-none"
+              />
             </div>
-
-            {navTabs.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => handleTabChange(tab.id as MentorTab)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all cursor-pointer ${
-                    isActive
-                      ? "bg-[#5145cd] text-white shadow-xs font-semibold"
-                      : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 font-medium"
-                  } ${sidebarCollapsed ? "justify-center px-0" : ""}`}
-                  title={sidebarCollapsed ? tab.label : undefined}
-                >
-                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-zinc-500"}`} />
-                  {!sidebarCollapsed && (
-                    <span className="flex-1 text-left truncate">{tab.label}</span>
-                  )}
-                  {!sidebarCollapsed && tab.badge && (
-                    <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md font-bold ${
-                        tab.badgeTone === "warning"
-                          ? "bg-amber-100 text-amber-900 border border-amber-200"
-                          : tab.badgeTone === "danger"
-                          ? "bg-rose-100 text-rose-900 border border-rose-200"
-                          : "bg-zinc-100 text-zinc-700"
-                      }`}
-                    >
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
           </div>
 
-          {/* Bottom Sidebar Footer */}
-          <div className="pt-4 mt-4 border-t border-zinc-100 space-y-2">
-            {!sidebarCollapsed ? (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-zinc-600 font-medium">Escrow Guarantee</span>
-                  <span className="text-emerald-800 font-bold">100% Protected</span>
-                </div>
-                <div className="w-full bg-emerald-200 rounded-full h-1.5 overflow-hidden">
-                  <div className="bg-emerald-600 h-full w-full" />
-                </div>
-                <p className="text-[10px] text-zinc-600 leading-snug">
-                  All sessions held in Razorpay Nodal Escrow until 48h rubric deliverable completion.
-                </p>
-              </div>
-            ) : null}
+          <div className="flex items-center gap-2.5">
+            <StatusBadge
+              label={
+                isApplicantMode
+                  ? "Pedigree Verification Pending"
+                  : "Verified Mentor"
+              }
+              tone={isApplicantMode ? "warning" : "success"}
+            />
+
+            <Link
+              href={viewProfileHref}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-zinc-100 transition-colors"
+            >
+              <span>View Profile</span>
+              <ExternalLink className="h-3 w-3 text-[#66666f]" />
+            </Link>
 
             <button
               type="button"
-              onClick={async () => {
-                await logout();
-                router.replace("/mentor/login");
-              }}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-rose-700 hover:bg-rose-50 transition-all cursor-pointer ${
-                sidebarCollapsed ? "justify-center px-0" : ""
-              }`}
-              title="Sign Out"
+              onClick={() => void loadWorkspaceData(true)}
+              disabled={isRefreshing}
+              title="Refresh workspace data"
+              className="rounded-lg border border-[#e7e7eb] bg-white p-2 text-[#66666f] hover:text-[#171717] hover:bg-[#fafafc]"
             >
-              <LogOut className="w-4 h-4 shrink-0" />
-              {!sidebarCollapsed && <span>Sign Out</span>}
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+              />
+            </button>
+
+            {/* Notifications Menu */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowNotifications((v) => !v)}
+                className="relative rounded-lg border border-[#e7e7eb] bg-white p-2 text-[#66666f] hover:text-[#171717] hover:bg-[#fafafc]"
+                aria-label="Notifications"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                {unreadNotifsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 h-4 min-w-[16px] rounded-full bg-[#5145cd] px-1 text-[10px] font-bold text-white flex items-center justify-center">
+                    {unreadNotifsCount}
+                  </span>
+                )}
+              </button>
+
+              {showNotifications && (
+                <div className="absolute right-0 mt-2 w-80 rounded-xl bg-white border border-[#e7e7eb] shadow-lg p-3 z-50 space-y-2">
+                  <div className="flex items-center justify-between pb-2 border-b border-[#e7e7eb]">
+                    <span className="text-xs font-bold text-[#171717]">
+                      Notifications ({notifications.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowNotifications(false)}
+                      className="text-[#66666f] hover:text-[#171717]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-[#66666f]">
+                      No notifications yet.
+                    </p>
+                  ) : (
+                    <div className="max-h-72 overflow-y-auto space-y-1.5">
+                      {notifications.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => {
+                            void markNotificationRead(n.id);
+                            handleNavigate(n.targetRoute);
+                            setShowNotifications(false);
+                          }}
+                          className={`w-full text-left rounded-lg p-2.5 text-xs transition-colors ${
+                            n.unread
+                              ? "bg-[#eef0ff]/70 border border-indigo-200"
+                              : "bg-[#fafafc] hover:bg-zinc-100"
+                          }`}
+                        >
+                          <div className="font-semibold text-[#171717]">
+                            {n.title}
+                          </div>
+                          <div className="text-[11px] text-[#66666f] mt-0.5 line-clamp-2">
+                            {n.description}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setHelpModalOpen(true)}
+              className="hidden sm:inline-flex rounded-lg border border-[#e7e7eb] bg-white p-2 text-[#66666f] hover:text-[#171717]"
+              title="Operating Policy Quick Guide"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
             </button>
           </div>
-        </aside>
+        </header>
 
-        {/* Main Content Area */}
-        <main className="flex-1 min-w-0 pb-16">
-          {activeTab === "overview" && (
-            <OverviewView
-              profile={profile}
-              isApplicantMode={isApplicantMode}
-              trustPillars={trustPillars}
-              serviceApprovals={serviceApprovals}
-              dispatchOffers={dispatchOffers}
-              bookings={bookings}
-              reports={reports}
-              ledger={ledger}
-              onNavigate={handleNavigate}
-            />
-          )}
+        {/* Standing Notice Banner */}
+        {accountStatus !== "active" && (
+          <div className="bg-rose-50 border-b border-rose-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-900">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+              <span>
+                <strong>Account Standing: {accountStatus.toUpperCase()}</strong>
+                {statusReason ? ` — ${statusReason}` : ""}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("verification")}
+              className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+            >
+              View Standing & Appeal
+            </button>
+          </div>
+        )}
 
-          {activeTab === "verification" && (
-            <VerificationView
-              profile={profile}
-              isApplicantMode={isApplicantMode}
-              trustPillars={trustPillars}
-              serviceApprovals={serviceApprovals}
-              onSubmitAdditionalEvidence={(serviceId, evidenceSummary) => {
-                setServiceApprovals((prev) =>
-                  prev.map((s) =>
-                    s.serviceId === serviceId
-                      ? { ...s, status: "Under review", evidenceSummary }
-                      : s
-                  )
-                );
-                addToast("Additional evidence submitted to Trust Reviewers (#VR-12).", "success");
-              }}
-              onRequestNewServiceApproval={(serviceId, evidenceSummary) => {
-                const newApproval: ServiceApproval = {
-                  serviceId,
-                  status: "Under review",
-                  activeForBookings: false,
-                  directBookingEnabled: false,
-                  smartMatchEnabled: false,
-                  submittedAt: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
-                  reviewerNote: "Queued with Service Approval Reviewer. Target SLA: 2–3 business days.",
-                  evidenceSummary,
-                };
-                setServiceApprovals((prev) => [...prev.filter((s) => s.serviceId !== serviceId), newApproval]);
-                addToast(`Service ${serviceId} approval requested! Under review.`, "success");
-              }}
-            />
-          )}
+        {/* Workspace Canvas */}
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+          {isLoadingWorkspace ? (
+            <div className="rounded-xl bg-white border border-[#e7e7eb] p-12 flex flex-col items-center justify-center space-y-3">
+              <div className="h-8 w-8 border-2 border-[#5145cd] border-t-transparent rounded-full animate-spin" />
+              <p className="text-xs font-medium text-[#66666f]">
+                Loading live Mentor Operating System records...
+              </p>
+            </div>
+          ) : (
+            <>
+              {activeTab === "overview" && (
+                <OverviewView
+                  profile={profile}
+                  isApplicantMode={isApplicantMode}
+                  trustPillars={trustPillars}
+                  serviceApprovals={serviceApprovals}
+                  dispatchOffers={dispatchOffers}
+                  bookings={filteredBookings}
+                  reports={reports}
+                  ledger={ledger}
+                  onNavigate={handleNavigate}
+                />
+              )}
 
-          {activeTab === "services" && (
-            <ServicesView
-              isApplicantMode={isApplicantMode}
-              serviceApprovals={serviceApprovals}
-              onToggleServiceSetting={handleToggleServiceSetting}
-              onNavigate={handleNavigate}
-            />
-          )}
+              {activeTab === "verification" && (
+                <VerificationView
+                  profile={profile}
+                  accountStatus={accountStatus}
+                  statusReason={statusReason}
+                  isApplicantMode={isApplicantMode}
+                  trustPillars={trustPillars}
+                  serviceApprovals={serviceApprovals}
+                  documents={verificationDocuments}
+                  verificationEvents={verificationEvents}
+                  standingActions={standingActions}
+                  onUploadDocument={handleUploadDocument}
+                  onSubmitStandingAppeal={handleSubmitStandingAppeal}
+                  onNavigate={handleNavigate}
+                />
+              )}
 
-          {activeTab === "availability" && (
-            <AvailabilityView
-              weeklySlots={weeklySlots}
-              exceptions={exceptions}
-              bookings={bookings}
-              onSaveAvailability={handleSaveAvailability}
-            />
-          )}
+              {activeTab === "services" && (
+                <ServicesView
+                  isApplicantMode={isApplicantMode}
+                  pedigreeApproved={pedigreeApproved}
+                  accountStatus={accountStatus}
+                  hasActiveAvailability={weeklySlots.some((s) => s.enabled)}
+                  serviceApprovals={serviceApprovals}
+                  serviceAssessments={serviceAssessments}
+                  customServices={customServices}
+                  customPricingByCode={customPricingByCode}
+                  onToggleServiceSetting={handleToggleServiceSetting}
+                  onNavigate={handleNavigate}
+                />
+              )}
 
-          {activeTab === "dispatch" && (
-            <DispatchView
-              isApplicantMode={isApplicantMode}
-              offers={dispatchOffers}
-              highlightedOfferId={highlightedOfferId}
-              onClaimOffer={handleClaimOffer}
-              onDeclineOffer={handleDeclineOffer}
-              onNavigate={handleNavigate}
-            />
-          )}
+              {activeTab === "availability" && (
+                <AvailabilityView
+                  weeklySlots={weeklySlots}
+                  exceptions={exceptions}
+                  bookings={filteredBookings}
+                  isAcceptingDirectBookings={isAcceptingDirectBookings}
+                  isAcceptingSmartMatch={isAcceptingSmartMatch}
+                  onSaveAvailability={handleSaveAvailability}
+                  onAddException={handleAddException}
+                  onDeleteException={handleDeleteException}
+                />
+              )}
 
-          {activeTab === "bookings" && (
-            <BookingsView
-              bookings={bookings}
-              initialSelectedBookingId={highlightedBookingId}
-              onNavigate={handleNavigate}
-              onMentorCancelBooking={handleMentorCancelBooking}
-            />
-          )}
+              {activeTab === "dispatch" && (
+                <DispatchView
+                  isApplicantMode={isApplicantMode}
+                  offers={dispatchOffers}
+                  highlightedOfferId={highlightedOfferId}
+                  onClaimOffer={handleClaimOffer}
+                  onDeclineOffer={handleDeclineOffer}
+                  onNavigate={handleNavigate}
+                />
+              )}
 
-          {activeTab === "sessions" && (
-            <SessionConsoleView
-              bookings={bookings}
-              reports={reports}
-              selectedBookingId={highlightedBookingId}
-              mentorName={profile.displayName}
-              onSelectBooking={(id) => setHighlightedBookingId(id)}
-              onRecordMentorJoin={handleRecordMentorJoin}
-              onMarkSessionCompleted={handleMarkSessionCompleted}
-              onSaveOrSubmitReport={handleSaveOrSubmitReport}
-            />
-          )}
+              {activeTab === "bookings" && (
+                <BookingsView
+                  bookings={filteredBookings}
+                  initialSelectedBookingId={selectedBookingId}
+                  onNavigate={handleNavigate}
+                  onMentorCancelBooking={handleMentorCancelBooking}
+                />
+              )}
 
-          {activeTab === "reports" && (
-            <ReportsView
-              reports={reports}
-              mentorName={profile.displayName}
-              initialReportId={highlightedReportId}
-              onOpenBookingInConsole={(bookingId) => {
-                setHighlightedBookingId(bookingId);
-                handleTabChange("sessions");
-              }}
-              onNavigate={handleNavigate}
-            />
-          )}
+              {activeTab === "sessions" && (
+                <SessionConsoleView
+                  bookings={filteredBookings}
+                  reports={reports}
+                  selectedBookingId={selectedBookingId}
+                  mentorName={profile.displayName}
+                  onSelectBooking={setSelectedBookingId}
+                  onRecordMentorJoin={handleRecordMentorJoin}
+                  onMarkSessionCompleted={handleMarkSessionCompleted}
+                  onSaveOrSubmitReport={handleSaveOrSubmitReport}
+                  onNavigateToReport={(reportId) => {
+                    if (reportId) setSelectedReportId(reportId);
+                    setActiveTab("reports");
+                  }}
+                />
+              )}
 
-          {activeTab === "earnings" && (
-            <EarningsView
-              ledger={ledger}
-              onExportStatementToast={handleExportStatementToast}
-            />
-          )}
+              {activeTab === "reports" && (
+                <ReportsView
+                  reports={reports}
+                  mentorName={profile.displayName}
+                  initialReportId={selectedReportId}
+                  onOpenBookingInConsole={(bId) => {
+                    setSelectedBookingId(bId);
+                    setActiveTab("sessions");
+                  }}
+                  onSaveOrSubmitReport={handleSaveOrSubmitReport}
+                  onNavigate={handleNavigate}
+                />
+              )}
 
-          {activeTab === "advancement" && (
-            <AdvancementView
-              profile={profile}
-              serviceApprovals={serviceApprovals}
-            />
-          )}
+              {activeTab === "earnings" && (
+                <EarningsView
+                  ledger={ledger}
+                  onExportStatementToast={(msg) => showToast(msg, "success")}
+                />
+              )}
 
-          {activeTab === "settings" && (
-            <SettingsView
-              mentorProfile={profile}
-              onToast={addToast}
-            />
+              {activeTab === "performance" && (
+                <PerformanceView
+                  profile={profile}
+                  accountStatus={accountStatus}
+                  completedSessionsCount={completedSessionsCount}
+                  totalBookingsCount={bookings.length}
+                  cancellationCount={cancellationCount}
+                  noShowCount={noShowCount}
+                  responseSlaMinutes={responseSlaMinutes}
+                  reviewCount={reviewCount}
+                  averageRating={averageRating}
+                  reports={reports}
+                  serviceAssessments={serviceAssessments}
+                  onNavigate={handleNavigate}
+                />
+              )}
+
+              {activeTab === "advancement" && (
+                <AdvancementView
+                  profile={profile}
+                  serviceApprovals={serviceApprovals}
+                />
+              )}
+
+              {activeTab === "support" && (
+                <SupportView
+                  tickets={supportTickets}
+                  onCreateTicket={handleCreateSupportTicket}
+                />
+              )}
+
+              {activeTab === "settings" && (
+                <SettingsView
+                  mentorProfile={rawMentorProfile}
+                  onToast={(msg, tone) => showToast(msg, tone || "info")}
+                />
+              )}
+            </>
           )}
         </main>
       </div>
 
-      {/* 4. SLA Policy Modal */}
-      {showPolicyModal && (
-        <MentorModal
-          title="DreamX 48-Hour Escrow & Deliverable Policy"
-          open={showPolicyModal}
-          onClose={() => setShowPolicyModal(false)}
-          maxWidthClass="max-w-2xl"
-          footer={
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowPolicyModal(false)}
-                className="px-4 py-2 rounded-xl bg-[#5145cd] text-white text-xs font-bold shadow-xs hover:bg-[#4035b3] transition-all cursor-pointer"
-              >
-                I Understand &amp; Agree
-              </button>
-            </div>
-          }
-        >
-          <div className="space-y-4 text-xs text-zinc-700 leading-relaxed">
-            <div className="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 flex items-start gap-3">
-              <ShieldCheck className="w-5 h-5 text-[#5145cd] shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <div className="font-bold text-zinc-900">Trust Architecture &amp; Payout Release</div>
-                <p className="text-zinc-600">
-                  To protect both mentors and candidates, DreamX operates an institutional 80/20 non-dilution escrow split under PRD §7.3.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <h4 className="font-bold text-zinc-900 uppercase tracking-wider text-[11px]">Key Mentor Obligations</h4>
-              <ul className="space-y-2 list-disc list-inside text-zinc-600 pl-1">
-                <li>
-                  <strong className="text-zinc-800">Session Attendance:</strong> Join via the encrypted Jitsi Vault within 5 minutes of scheduled slot time.
-                </li>
-                <li>
-                  <strong className="text-zinc-800">48-Hour Report SLA:</strong> Every S01–S10 session requires an 11-section structured rubric report submitted within 48 hours of session conclusion.
-                </li>
-                <li>
-                  <strong className="text-zinc-800">Candidate Dispute Window:</strong> Candidates have 48 hours to inspect deliverables. If no dispute is filed, Razorpay Route automatically releases your 80% payout.
-                </li>
-                <li>
-                  <strong className="text-zinc-800">Zero Moonlighting Exposure:</strong> All communications, reminders, and payout advice are delivered exclusively to your private email.
-                </li>
-              </ul>
-            </div>
+      {/* Help Modal */}
+      <MentorModal
+        open={helpModalOpen}
+        onClose={() => setHelpModalOpen(false)}
+        title="DreamX Mentor Operating Policies"
+        subtitle="Key publication, payout non-dilution, and SLA standards"
+      >
+        <div className="space-y-3 text-xs text-[#171717]">
+          <div className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3">
+            <strong>4-Pillar Publication Gate:</strong> Public discovery requires
+            Approved pedigree, Active standing, at least 1 Qualified & Active service,
+            and at least 1 active recurring availability slot.
           </div>
-        </MentorModal>
-      )}
+          <div className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3">
+            <strong>80/20 Non-Dilution Settlement:</strong> Mentors receive 80% of the
+            approved list price (for example, {formatINR(149900)} &rarr;{" "}
+            {formatINR(119920)} net). Candidate Pro/Elite/Bundle discounts are absorbed
+            strictly by DreamX.
+          </div>
+          <div className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3">
+            <strong>48-Hour Deliverable SLA:</strong> Structured session reports must
+            be finalized within 48 hours of session end to release escrow to Eligible for
+            Payout.
+          </div>
+        </div>
+      </MentorModal>
 
-      {/* 5. Floating Toast Container */}
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2 max-w-sm pointer-events-none">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`pointer-events-auto p-3.5 rounded-xl border shadow-xl backdrop-blur-xl text-xs font-medium flex items-center gap-2.5 transition-all animate-in fade-in slide-in-from-bottom-2 ${
-              toast.tone === "success"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl border border-[#e7e7eb] bg-white px-4 py-3 shadow-lg text-xs font-medium text-[#171717]">
+          <CheckCircle2
+            className={`h-4 w-4 shrink-0 ${
+              toast.tone === "danger"
+                ? "text-rose-600"
                 : toast.tone === "warning"
-                ? "bg-amber-50 border-amber-200 text-amber-900"
-                : toast.tone === "danger"
-                ? "bg-rose-50 border-rose-200 text-rose-900"
-                : "bg-white border-zinc-200 text-zinc-900"
+                ? "text-amber-600"
+                : "text-emerald-600"
             }`}
+          />
+          <span>{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="text-zinc-400 hover:text-[#171717] ml-1"
           >
-            {toast.tone === "success" && <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />}
-            {toast.tone === "warning" && <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />}
-            {toast.tone === "danger" && <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />}
-            {toast.tone === "info" && <Sparkles className="w-4 h-4 text-[#5145cd] shrink-0" />}
-            <span className="leading-snug flex-1">{toast.message}</span>
-          </div>
-        ))}
-      </div>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-export default function MentorPortalPage() {
+export default function MentorConsolePage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex items-center justify-center min-h-screen w-full bg-[#fafafc]">
-          <div className="flex flex-col items-center gap-3">
-            <div className="w-10 h-10 border-3 border-[#5145cd] border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs font-semibold text-zinc-600 font-mono">
-              Loading Mentor Delivery Console...
-            </span>
-          </div>
+        <div className="min-h-screen bg-[#fafafc] flex flex-col items-center justify-center p-4">
+          <div className="w-8 h-8 border-3 border-[#5145cd] border-t-transparent rounded-full animate-spin mb-3" />
+          <span className="text-xs font-semibold text-[#66666f] font-mono">
+            Loading Mentor Delivery Console...
+          </span>
         </div>
       }
     >
-      <MentorPortalContent />
+      <MentorConsoleContent />
     </React.Suspense>
   );
 }

@@ -40,9 +40,9 @@ export async function POST(req: NextRequest) {
       "calculate_service_checkout_price",
       {
         p_student_id: user?.id || "00000000-0000-0000-0000-000000000000",
-        p_service_code: (serviceCode as ServiceCode) || null,
+        p_service_code: (serviceCode as ServiceCode) || undefined,
         p_is_bundle: Boolean(isBundle),
-        p_bundle_service_codes: isBundle ? (bundleServiceCodes as ServiceCode[]) : null,
+        p_bundle_service_codes: isBundle ? (bundleServiceCodes as ServiceCode[]) : undefined,
       }
     );
 

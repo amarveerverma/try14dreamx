@@ -49,9 +49,91 @@ export async function POST(req: NextRequest) {
       actionItems = [],
       deliverablePdfUrl = null,
       deliverableSha256 = null,
+      isDraft = false,
+      templateKey = null,
+      structuredSections = {},
     } = body;
 
-    if (!bookingId || !rubricScores || !summaryNotes) {
+    if (!bookingId) {
+      return NextResponse.json(
+        { error: "Missing required field: bookingId." },
+        { status: 400 }
+      );
+    }
+
+    if (isDraft) {
+      const { data: bookingRow, error: bookingErr } = await supabase
+        .from("bookings")
+        .select("id, mentor_id, student_id, service_code, session_end")
+        .eq("id", bookingId)
+        .single();
+
+      if (bookingErr || !bookingRow || bookingRow.mentor_id !== user.id) {
+        return NextResponse.json(
+          { error: "Forbidden or booking not found." },
+          { status: 403 }
+        );
+      }
+
+      const slaDeadline = new Date(
+        new Date(bookingRow.session_end).getTime() + 48 * 60 * 60 * 1000
+      ).toISOString();
+
+      const { data: existingDraft } = await supabase
+        .from("session_reports")
+        .select("id")
+        .eq("booking_id", bookingId)
+        .eq("mentor_id", user.id)
+        .eq("report_status", "draft")
+        .maybeSingle();
+
+      const nowIso = new Date().toISOString();
+      if (existingDraft?.id) {
+        await supabase
+          .from("session_reports")
+          .update({
+            rubric_scores: rubricScores || {},
+            summary_notes: summaryNotes || "",
+            strengths,
+            growth_areas: growthAreas,
+            action_items: actionItems,
+            deliverable_pdf_url: deliverablePdfUrl,
+            template_key: templateKey,
+            structured_sections: structuredSections,
+            draft_saved_at: nowIso,
+            updated_at: nowIso,
+          })
+          .eq("id", existingDraft.id);
+      } else {
+        await supabase.from("session_reports").insert({
+          booking_id: bookingId,
+          mentor_id: user.id,
+          student_id: bookingRow.student_id,
+          service_code: bookingRow.service_code,
+          version: 0,
+          is_latest: false,
+          report_status: "draft",
+          rubric_scores: rubricScores || {},
+          summary_notes: summaryNotes || "",
+          strengths,
+          growth_areas: growthAreas,
+          action_items: actionItems,
+          deliverable_pdf_url: deliverablePdfUrl,
+          template_key: templateKey,
+          structured_sections: structuredSections,
+          sla_deadline_at: slaDeadline,
+          draft_saved_at: nowIso,
+        });
+      }
+
+      return NextResponse.json({
+        success: true,
+        isDraft: true,
+        savedAt: nowIso,
+      });
+    }
+
+    if (!rubricScores || !summaryNotes) {
       return NextResponse.json(
         {
           error:
@@ -79,6 +161,23 @@ export async function POST(req: NextRequest) {
         p_deliverable_sha256: deliverableSha256,
       }
     );
+
+    const parsedResult = result as Record<string, unknown> | null;
+    const reportId =
+      typeof parsedResult?.report_id === "string"
+        ? parsedResult.report_id
+        : null;
+
+    if (!rpcError && reportId && (templateKey || structuredSections)) {
+      await supabase
+        .from("session_reports")
+        .update({
+          report_status: "submitted",
+          template_key: templateKey,
+          structured_sections: structuredSections,
+        })
+        .eq("id", reportId);
+    }
 
     if (rpcError) {
       return NextResponse.json(

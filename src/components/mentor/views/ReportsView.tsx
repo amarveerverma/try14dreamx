@@ -1,412 +1,632 @@
 "use client";
 
 import * as React from "react";
+import { StatusBadge } from "../StatusBadge";
 import {
-  FileCheck,
+  ActionPlanItem,
+  SessionReport,
+  getServiceById,
+  getToneForStatus,
+} from "../types";
+import { ReportSavePayload } from "./SessionConsoleView";
+import {
+  FileCheck2,
   Clock,
-  Printer,
-  CheckCircle2,
-  AlertCircle,
+  Save,
+  Send,
   Plus,
   Trash2,
-  History,
-  Send,
-  Save,
-  BookOpen,
+  Printer,
+  CheckCircle2,
+  Loader2,
+  ExternalLink,
 } from "lucide-react";
-import { SessionReport, getServiceById, ActionPlanItem } from "../types";
-import { StatusBadge } from "../StatusBadge";
-import { MentorModal } from "../MentorModal";
 
 interface ReportsViewProps {
   reports: SessionReport[];
   mentorName: string;
   initialReportId?: string;
   onOpenBookingInConsole: (bookingId: string) => void;
-  onNavigate: (route: string) => void;
+  onSaveOrSubmitReport?: (
+    bookingId: string,
+    payload: ReportSavePayload,
+    submitFinal: boolean
+  ) => Promise<void> | void;
+  onNavigate: (tab: string) => void;
 }
+
+const SERVICE_REPORT_SECTIONS: Record<
+  string,
+  Array<{ key: string; label: string; placeholder: string }>
+> = {
+  S01: [
+    {
+      key: "bulletAudit",
+      label: "Line-by-Line Bullet & Structure Audit",
+      placeholder:
+        "Identify passive bullets, density issues, and top section hierarchy fixes...",
+    },
+    {
+      key: "xyzRewrites",
+      label: "Quantified XYZ Metric Rewrite Samples",
+      placeholder:
+        "Provide 2–3 concrete before -> after bullet rewrites with measurable scope...",
+    },
+  ],
+  S02: [
+    {
+      key: "parserIssues",
+      label: "ATS Parser & Formatting Findings",
+      placeholder:
+        "Tables, columns, header/footer traps, or section heading mismatches...",
+    },
+    {
+      key: "keywordGap",
+      label: "Target JD Keyword Gap Matrix",
+      placeholder:
+        "High-signal technical/role keywords missing vs target Tier-1 JDs...",
+    },
+  ],
+  S03: [
+    {
+      key: "headlineAboutDraft",
+      label: "Recommended Headline & About Section Copy",
+      placeholder:
+        "Draft clear search-indexed headline and outcome-focused About narrative...",
+    },
+    {
+      key: "featuredVisibility",
+      label: "Featured Proof & Recruiter Search Optimization",
+      placeholder:
+        "Pin recommendations, experience descriptions, and recruiter keyword placement...",
+    },
+  ],
+  S05: [
+    {
+      key: "starEvaluation",
+      label: "STAR Story Clarity & Ownership Signals",
+      placeholder:
+        "Assess specificity of S/T/A/R framing, 'I vs We' ownership, and follow-up depth...",
+    },
+    {
+      key: "leadershipGaps",
+      label: "Conflict, Ambiguity & Executive Presence Notes",
+      placeholder:
+        "Highlight strongest stories and stories needing tighter metrics or reflection...",
+    },
+  ],
+  S06: [
+    {
+      key: "decompositionTradeoffs",
+      label: "Problem Decomposition & Tradeoff Reasoning",
+      placeholder:
+        "Evaluate clarifying questions, brute-force-to-optimal path, or HLD tradeoffs...",
+    },
+    {
+      key: "complexityEdgeCases",
+      label: "Time/Space Complexity & Production Edge Cases",
+      placeholder:
+        "Note bug catches, dry-run discipline, concurrency/scale failure modes...",
+    },
+  ],
+  S09: [
+    {
+      key: "baselineGaps",
+      label: "Current Readiness Baseline & Highest-Leverage Gaps",
+      placeholder:
+        "Diagnose skill/project/signal bottlenecks relative to target timeline...",
+    },
+    {
+      key: "milestonePlan",
+      label: "Sequenced 30 / 60 / 90-Day Milestone Roadmap",
+      placeholder:
+        "Week-by-week deliverables, proof-of-work projects, and mock interview cadence...",
+    },
+  ],
+};
 
 export function ReportsView({
   reports,
   mentorName,
   initialReportId,
   onOpenBookingInConsole,
+  onSaveOrSubmitReport,
+  onNavigate,
 }: ReportsViewProps) {
-  const [activeReportId, setActiveReportId] = React.useState<string>(
-    initialReportId || reports[0]?.id || ""
+  const [statusFilter, setStatusFilter] = React.useState<string>("all");
+  const [selectedId, setSelectedId] = React.useState<string | undefined>(
+    initialReportId
   );
-  const [activeFilter, setActiveFilter] = React.useState<"all" | "pending" | "delivered" | "revision">("all");
-  const [fullReaderReport, setFullReaderReport] = React.useState<SessionReport | null>(null);
 
-  const filteredReports = reports.filter((r) => {
-    if (activeFilter === "pending" && r.status !== "Report pending" && r.status !== "Report delayed") {
-      return false;
+  React.useEffect(() => {
+    if (initialReportId) {
+      setSelectedId(initialReportId);
+    } else if (!selectedId && reports.length > 0) {
+      setSelectedId(reports[0].id);
     }
-    if (activeFilter === "delivered" && r.status !== "Report delivered") return false;
-    if (activeFilter === "revision" && r.status !== "Revision requested") return false;
-    return true;
-  });
+  }, [initialReportId, reports, selectedId]);
 
-  const selectedReport = reports.find((r) => r.id === activeReportId) || filteredReports[0];
+  const filteredReports = React.useMemo(() => {
+    if (statusFilter === "all") return reports;
+    return reports.filter((r) =>
+      r.status.toLowerCase().includes(statusFilter.toLowerCase())
+    );
+  }, [reports, statusFilter]);
+
+  const activeReport = React.useMemo(
+    () =>
+      reports.find((r) => r.id === selectedId) ||
+      filteredReports[0] ||
+      reports[0] ||
+      null,
+    [reports, filteredReports, selectedId]
+  );
+
+  const [summary, setSummary] = React.useState("");
+  const [strengthsText, setStrengthsText] = React.useState("");
+  const [growthText, setGrowthText] = React.useState("");
+  const [rubricScores, setRubricScores] = React.useState<Record<string, number>>({});
+  const [structuredSections, setStructuredSections] = React.useState<
+    Record<string, string>
+  >({});
+  const [actionItems, setActionItems] = React.useState<ActionPlanItem[]>([]);
+  const [busyMode, setBusyMode] = React.useState<"draft" | "submit" | null>(null);
+
+  React.useEffect(() => {
+    if (!activeReport) return;
+    setSummary(activeReport.summary || "");
+    setStrengthsText((activeReport.strengths || []).join("\n"));
+    setGrowthText((activeReport.improvementAreas || []).join("\n"));
+
+    const svc = getServiceById(activeReport.serviceId);
+    const initialScores: Record<string, number> = {};
+    for (const crit of svc.rubricCriteria) {
+      const match = activeReport.rubricScores?.find(
+        (rs) => rs.criterionId === crit.id || rs.label === crit.label
+      );
+      initialScores[crit.label] = match ? Number(match.rating) : 4;
+    }
+    setRubricScores(initialScores);
+
+    setActionItems(
+      activeReport.actionPlan && activeReport.actionPlan.length > 0
+        ? activeReport.actionPlan
+        : [
+            {
+              id: `act-${Date.now()}`,
+              action: "",
+              priority: "High",
+              timeframe: "Within 7 days",
+            },
+          ]
+    );
+    setStructuredSections({});
+  }, [activeReport]);
+
+  const handleSave = async (submitFinal: boolean) => {
+    if (!activeReport || !onSaveOrSubmitReport) return;
+    setBusyMode(submitFinal ? "submit" : "draft");
+    try {
+      const strengths = strengthsText
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const growthAreas = growthText
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const cleanActions = actionItems.filter((a) => a.action.trim().length > 0);
+
+      await onSaveOrSubmitReport(
+        activeReport.bookingId,
+        {
+          summary: summary.trim(),
+          strengths,
+          growthAreas,
+          actionItems: cleanActions,
+          rubricScores,
+          templateKey: activeReport.serviceId,
+          structuredSections,
+        },
+        submitFinal
+      );
+    } finally {
+      setBusyMode(null);
+    }
+  };
+
+  if (reports.length === 0) {
+    return (
+      <div className="rounded-xl bg-white border border-[#e7e7eb] p-10 text-center space-y-3">
+        <FileCheck2 className="h-8 w-8 text-zinc-400 mx-auto" />
+        <h3 className="text-sm font-bold text-[#171717]">
+          No Session Reports Yet
+        </h3>
+        <p className="text-xs text-[#66666f] max-w-md mx-auto">
+          Once sessions are booked, structured deliverable workbenches with 48-hour SLA tracking appear here.
+        </p>
+        <button
+          type="button"
+          onClick={() => onNavigate("bookings")}
+          className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-4 py-2 text-xs font-semibold text-[#171717] hover:bg-zinc-100"
+        >
+          View Bookings Queue
+        </button>
+      </div>
+    );
+  }
+
+  const activeService = activeReport
+    ? getServiceById(activeReport.serviceId)
+    : null;
+  const templateFields = activeReport
+    ? SERVICE_REPORT_SECTIONS[activeReport.serviceId] ||
+      SERVICE_REPORT_SECTIONS.S09
+    : [];
 
   return (
-    <div className="space-y-6">
-      {/* 1. Header */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold text-[#5145cd] bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                PRD §11.1–§11.3
-              </span>
-              <span className="text-xs text-zinc-500 font-semibold font-mono">
-                11-Section Service-Specific Reports
-              </span>
-            </div>
-            <h1 className="mt-1 text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
-              Session Deliverables &amp; 48-Hour Report SLA
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-zinc-600 max-w-3xl leading-relaxed">
-              Every completed session must deliver a structured 11-section rubric report within 48 hours. Report submission unlocks escrow settlement.
-            </p>
-          </div>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* Left Queue */}
+      <div className="lg:col-span-4 rounded-xl bg-white border border-[#e7e7eb] p-4 space-y-3 h-fit">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+            Deliverables Queue ({reports.length})
+          </h3>
+          <span className="text-[11px] font-medium text-[#171717]">
+            {mentorName}
+          </span>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[
-              { id: "all", label: `All Reports (${reports.length})` },
-              { id: "pending", label: "Awaiting Report" },
-              { id: "revision", label: "Revision Requested" },
-              { id: "delivered", label: "Delivered" },
-            ].map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setActiveFilter(f.id as typeof activeFilter)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  activeFilter === f.id
-                    ? "bg-[#5145cd] text-white shadow-2xs"
-                    : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200/80"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { id: "all", label: "All" },
+            { id: "pending", label: "Pending" },
+            { id: "delivered", label: "Delivered" },
+            { id: "revision", label: "Revision" },
+          ].map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setStatusFilter(f.id)}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold border ${
+                statusFilter === f.id
+                  ? "bg-[#5145cd] text-white border-[#5145cd]"
+                  : "bg-[#fafafc] text-[#66666f] border-[#e7e7eb]"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+          {filteredReports.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => setSelectedId(r.id)}
+              className={`w-full text-left rounded-lg border p-3 transition-colors ${
+                r.id === activeReport?.id
+                  ? "border-[#5145cd] bg-indigo-50/50"
+                  : "border-[#e7e7eb] bg-[#fafafc] hover:border-zinc-300"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] font-bold text-[#5145cd]">
+                  {r.bookingRef}
+                </span>
+                <StatusBadge label={r.status} tone={getToneForStatus(r.status)} />
+              </div>
+              <div className="mt-1 text-xs font-bold text-[#171717]">
+                {r.studentName}
+              </div>
+              <div className="mt-0.5 flex items-center justify-between text-[11px] text-[#66666f]">
+                <span>{r.serviceId}</span>
+                <span>{r.slaRemainingLabel}</span>
+              </div>
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* 2. Main Content Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left List (5 cols) */}
-        <div className="lg:col-span-5 space-y-3">
-          {filteredReports.length === 0 ? (
-            <div className="p-8 text-center text-xs text-zinc-500 bg-white rounded-2xl border border-zinc-200">
-              No reports in this queue.
-            </div>
-          ) : (
-            filteredReports.map((r) => {
-              const service = getServiceById(r.serviceId);
-              const isSelected = selectedReport?.id === r.id;
-
-              return (
-                <div
-                  key={r.id}
-                  onClick={() => setActiveReportId(r.id)}
-                  className={`p-4 rounded-xl border transition-all cursor-pointer space-y-2 ${
-                    isSelected
-                      ? "bg-white border-[#5145cd] shadow-md ring-2 ring-[#5145cd]/20"
-                      : "bg-white/94 border-zinc-200/80 hover:bg-white hover:border-zinc-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                      {r.id}
-                    </span>
-                    <StatusBadge
-                      label={r.status}
-                      tone={
-                        r.status === "Report delivered"
-                          ? "success"
-                          : r.status === "Revision requested"
-                          ? "warning"
-                          : "info"
-                      }
-                      size="sm"
-                    />
-                  </div>
-
-                  <div>
-                    <h3 className="text-xs font-bold text-zinc-900">{service.name}</h3>
-                    <p className="text-xs text-zinc-600 font-medium">{r.studentName}</p>
-                    <p className="text-[11px] font-mono text-zinc-500 mt-1 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-zinc-400" />
-                      <span>{r.slaRemainingLabel}</span>
-                    </p>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        {/* Right Preview Drawer (7 cols) */}
-        {selectedReport && (
-          <div className="lg:col-span-7 rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-6 shadow-xs space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-100">
-              <div>
-                <span className="font-mono text-xs font-bold text-indigo-700">
-                  {selectedReport.id} · Booking Ref: {selectedReport.bookingRef}
+      {/* Right Structured Editor */}
+      {activeReport && activeService && (
+        <div className="lg:col-span-8 rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[#e7e7eb]">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded bg-[#fafafc] border border-[#e7e7eb] px-2 py-0.5 font-mono text-xs font-bold text-[#171717]">
+                  {activeReport.bookingRef}
                 </span>
-                <h2 className="text-lg font-bold text-zinc-900 mt-0.5">
-                  {getServiceById(selectedReport.serviceId).name}
-                </h2>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFullReaderReport(selectedReport)}
-                  className="px-3.5 py-2 rounded-xl bg-white border border-zinc-300 hover:bg-zinc-50 text-xs font-bold text-zinc-800 transition-all flex items-center gap-1.5"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>Full 11-Section View</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="p-2 rounded-xl border border-zinc-200 text-zinc-600 hover:bg-zinc-50"
-                  title="Print / PDF"
-                >
-                  <Printer className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Revision Notice Banner */}
-            {selectedReport.revisionRequestReason && (
-              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-1">
-                <span className="font-bold flex items-center gap-1.5">
-                  <AlertCircle className="w-4 h-4 text-amber-700" />
-                  Operations Revision Clarification:
+                <StatusBadge
+                  label={activeReport.status}
+                  tone={getToneForStatus(activeReport.status)}
+                />
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">
+                  <Clock className="h-3 w-3" />
+                  {activeReport.slaRemainingLabel}
                 </span>
-                <p className="leading-relaxed">{selectedReport.revisionRequestReason}</p>
               </div>
-            )}
-
-            {/* Executive Summary */}
-            <div className="space-y-1 text-xs">
-              <span className="font-bold text-zinc-900">Executive Summary:</span>
-              <p className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80 text-zinc-700 leading-relaxed">
-                {selectedReport.summary}
+              <h2 className="mt-2 text-base sm:text-lg font-bold text-[#171717]">
+                {activeService.deliverableName} — {activeReport.studentName}
+              </h2>
+              <p className="text-xs text-[#66666f]">
+                Service {activeReport.serviceId} • {activeService.name} • Session{" "}
+                {activeReport.sessionDate}
               </p>
             </div>
 
-            {/* Rubric Dimension Observations */}
-            <div className="space-y-2 text-xs">
-              <span className="font-bold text-zinc-900">Rubric Calibration Scores:</span>
-              <div className="space-y-2">
-                {selectedReport.rubricScores.map((score) => (
-                  <div
-                    key={score.criterionId}
-                    className="p-3 rounded-xl bg-white border border-zinc-200 space-y-1"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-zinc-900">{score.label}</span>
-                      <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-indigo-50 text-[#5145cd] border border-indigo-200">
-                        {score.rating} / 4
-                      </span>
-                    </div>
-                    <p className="text-zinc-600 text-[11px] leading-relaxed">{score.observation}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Strengths & Improvement Areas */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-1.5">
-                <span className="font-bold text-emerald-950 block">Demonstrated Strengths:</span>
-                <ul className="space-y-1 text-emerald-900 list-disc pl-4 text-[11px]">
-                  {selectedReport.strengths.map((str, idx) => (
-                    <li key={idx}>{str}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200 space-y-1.5">
-                <span className="font-bold text-amber-950 block">Priority Growth Areas:</span>
-                <ul className="space-y-1 text-amber-900 list-disc pl-4 text-[11px]">
-                  {selectedReport.improvementAreas.map((imp, idx) => (
-                    <li key={idx}>{imp}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            {/* Action Plan */}
-            <div className="space-y-2 text-xs">
-              <span className="font-bold text-zinc-900">Prioritized Student Action Plan:</span>
-              <div className="space-y-1.5">
-                {selectedReport.actionPlan.map((ap) => (
-                  <div
-                    key={ap.id}
-                    className="p-2.5 rounded-xl bg-zinc-50 border border-zinc-200/80 flex items-center justify-between gap-3 text-[11px]"
-                  >
-                    <span className="text-zinc-800">{ap.action}</span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="px-2 py-0.5 rounded bg-white border border-zinc-300 font-semibold text-zinc-700">
-                        {ap.timeframe}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded font-bold ${
-                          ap.priority === "High"
-                            ? "bg-rose-100 text-rose-900"
-                            : "bg-zinc-200 text-zinc-700"
-                        }`}
-                      >
-                        {ap.priority}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Version Audit Trail */}
-            <div className="pt-3 border-t border-zinc-100 text-xs flex items-center justify-between text-zinc-500">
-              <span className="flex items-center gap-1">
-                <History className="w-3.5 h-3.5" />
-                <span>
-                  Version Trail: {selectedReport.versions.length > 0 ? selectedReport.versions.map((v) => v.version).join(", ") : "v1.0 (Drafting)"}
-                </span>
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => onOpenBookingInConsole(selectedReport.bookingId)}
-                className="text-[#5145cd] font-semibold hover:underline"
+                onClick={() => onOpenBookingInConsole(activeReport.bookingId)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-zinc-100"
               >
-                Open Session in Console →
+                <span>Session Console</span>
+                <ExternalLink className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-zinc-100"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>Print</span>
               </button>
             </div>
           </div>
-        )}
-      </div>
 
-      {/* 11-Section Web View Reader Modal */}
-      <MentorModal
-        open={!!fullReaderReport}
-        onClose={() => setFullReaderReport(null)}
-        title={fullReaderReport ? `Official Report: ${fullReaderReport.id} — ${getServiceById(fullReaderReport.serviceId).name}` : ""}
-        subtitle={fullReaderReport ? `Candidate: ${fullReaderReport.studentName} · Mentor: ${mentorName} · Deliverable SLA Compliant` : ""}
-        maxWidthClass="max-w-3xl"
-        footer={
-          <button
-            type="button"
-            onClick={() => setFullReaderReport(null)}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
-          >
-            Close Reader
-          </button>
-        }
-      >
-        {fullReaderReport && (
-          <div className="space-y-6 text-xs sm:text-sm text-zinc-800">
-            {/* Section 1 & 2 */}
-            <div className="grid grid-cols-2 gap-4 pb-4 border-b border-zinc-200">
-              <div>
-                <span className="text-[11px] font-bold uppercase text-zinc-400 block">1. Target Candidate</span>
-                <p className="font-bold text-zinc-900 mt-0.5">{fullReaderReport.studentName}</p>
-                <p className="text-zinc-600 text-xs">{fullReaderReport.targetRole} ({fullReaderReport.studentSegment})</p>
-              </div>
-              <div>
-                <span className="text-[11px] font-bold uppercase text-zinc-400 block">2. Accredited Mentor</span>
-                <p className="font-bold text-zinc-900 mt-0.5">{mentorName}</p>
-                <p className="text-zinc-600 text-xs">DreamX Senior Verified Practitioner</p>
-              </div>
+          {activeReport.revisionRequestReason && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <span className="font-bold">Revision Requested:</span>{" "}
+              {activeReport.revisionRequestReason}
             </div>
+          )}
 
-            {/* Section 3 & 4 */}
-            <div>
-              <span className="text-[11px] font-bold uppercase text-zinc-400 block">3. Assessment Purpose</span>
-              <p className="mt-1 leading-relaxed text-zinc-700">{fullReaderReport.assessmentPurpose}</p>
-            </div>
-
-            {/* Section 5 */}
-            <div>
-              <span className="text-[11px] font-bold uppercase text-zinc-400 block">4. Executive Summary</span>
-              <p className="mt-1 leading-relaxed text-zinc-700">{fullReaderReport.summary}</p>
-            </div>
-
-            {/* Section 6 */}
-            <div>
-              <span className="text-[11px] font-bold uppercase text-zinc-400 block">5. Rubric Evaluation Scores</span>
-              <div className="mt-2 space-y-2">
-                {fullReaderReport.rubricScores.map((s) => (
-                  <div key={s.criterionId} className="p-3 rounded-lg bg-zinc-50 border border-zinc-200">
-                    <div className="flex items-center justify-between text-xs font-bold text-zinc-900">
-                      <span>{s.label}</span>
-                      <span className="font-mono text-[#5145cd]">{s.rating} / 4</span>
+          {/* Rubric Scores (1-5) */}
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+              1. Service Rubric Evaluation (1–5 Scale)
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {activeService.rubricCriteria.map((crit) => (
+                <div
+                  key={crit.id}
+                  className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3 flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="text-xs font-semibold text-[#171717]">
+                      {crit.label}
                     </div>
-                    <p className="text-xs text-zinc-600 mt-1">{s.observation}</p>
+                    <div className="text-[11px] text-[#66666f]">
+                      {crit.guidance}
+                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Section 7 & 8 */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
-                <span className="font-bold text-emerald-950 text-xs block">6. Key Strengths</span>
-                <ul className="mt-2 space-y-1 text-xs text-emerald-900 list-disc pl-4">
-                  {fullReaderReport.strengths.map((str, i) => (
-                    <li key={i}>{str}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200">
-                <span className="font-bold text-amber-950 text-xs block">7. Priority Improvements</span>
-                <ul className="mt-2 space-y-1 text-xs text-amber-900 list-disc pl-4">
-                  {fullReaderReport.improvementAreas.map((imp, i) => (
-                    <li key={i}>{imp}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            {/* Section 9 */}
-            <div>
-              <span className="text-[11px] font-bold uppercase text-zinc-400 block">8. Prioritized Action Plan</span>
-              <div className="mt-2 space-y-2">
-                {fullReaderReport.actionPlan.map((ap) => (
-                  <div key={ap.id} className="p-2.5 rounded-lg border border-zinc-200 flex items-center justify-between text-xs">
-                    <span>{ap.action}</span>
-                    <span className="font-bold text-[#5145cd]">{ap.timeframe}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Section 10 */}
-            <div>
-              <span className="text-[11px] font-bold uppercase text-zinc-400 block">9. Suggested Follow-Up Service</span>
-              <div className="mt-2 p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-950">
-                {fullReaderReport.suggestedNextSteps.map((s, idx) => (
-                  <div key={idx}>
-                    <strong>Recommended: {getServiceById(s.recommendedServiceId).name}</strong>
-                    <p className="mt-0.5 text-indigo-900">{s.reason}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Section 11 */}
-            <div className="p-3.5 rounded-xl bg-zinc-100 border border-zinc-200 text-[11px] text-zinc-500 leading-relaxed">
-              <strong className="block text-zinc-700 mb-0.5">10. Assessment Limitations &amp; Disclaimers:</strong>
-              {fullReaderReport.assessmentLimitations}
+                  <select
+                    value={rubricScores[crit.label] ?? 4}
+                    onChange={(e) =>
+                      setRubricScores((prev) => ({
+                        ...prev,
+                        [crit.label]: Number(e.target.value),
+                      }))
+                    }
+                    className="rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-1.5 text-xs font-bold text-[#171717]"
+                  >
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <option key={n} value={n}>
+                        {n} / 5
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
             </div>
           </div>
-        )}
-      </MentorModal>
+
+          {/* Service-Specific Template Sections */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+              2. {activeService.name} Deliverable Template
+            </h3>
+            {templateFields.map((tf) => (
+              <div key={tf.key}>
+                <label className="block text-xs font-semibold text-[#171717] mb-1">
+                  {tf.label}
+                </label>
+                <textarea
+                  rows={3}
+                  value={structuredSections[tf.key] || ""}
+                  onChange={(e) =>
+                    setStructuredSections((prev) => ({
+                      ...prev,
+                      [tf.key]: e.target.value,
+                    }))
+                  }
+                  placeholder={tf.placeholder}
+                  className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-2.5 text-xs text-[#171717] focus:border-[#5145cd] focus:bg-white focus:outline-none"
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* Executive Summary */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#66666f] mb-1">
+              3. Executive Summary & Overall Verdict *
+            </label>
+            <textarea
+              rows={4}
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+              placeholder="Clear synthesis of session findings, readiness stance, and highest-priority takeaways..."
+              className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3 text-xs text-[#171717] focus:border-[#5145cd] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          {/* Strengths & Growth Areas */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#171717] mb-1">
+                Key Strengths (one per line)
+              </label>
+              <textarea
+                rows={3}
+                value={strengthsText}
+                onChange={(e) => setStrengthsText(e.target.value)}
+                placeholder="Strong distributed systems intuition&#10;Concise ownership examples"
+                className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-2.5 text-xs text-[#171717]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#171717] mb-1">
+                Priority Growth Areas (one per line)
+              </label>
+              <textarea
+                rows={3}
+                value={growthText}
+                onChange={(e) => setGrowthText(e.target.value)}
+                placeholder="Quantify latency/scale deltas&#10;Strengthen failure-mode handling"
+                className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-2.5 text-xs text-[#171717]"
+              />
+            </div>
+          </div>
+
+          {/* Action Plan Builder */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+                4. Next-Step Action Plan
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setActionItems((prev) => [
+                    ...prev,
+                    {
+                      id: `act-${Date.now()}-${prev.length}`,
+                      action: "",
+                      priority: "Medium",
+                      timeframe: "Within 14 days",
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#5145cd] hover:underline"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Action Item</span>
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {actionItems.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
+                >
+                  <input
+                    type="text"
+                    value={item.action}
+                    placeholder="Specific candidate action step..."
+                    onChange={(e) =>
+                      setActionItems((prev) =>
+                        prev.map((a, i) =>
+                          i === idx ? { ...a, action: e.target.value } : a
+                        )
+                      )
+                    }
+                    className="sm:col-span-6 rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <select
+                    value={item.priority}
+                    onChange={(e) =>
+                      setActionItems((prev) =>
+                        prev.map((a, i) =>
+                          i === idx
+                            ? {
+                                ...a,
+                                priority: e.target.value as "High" | "Medium" | "Low",
+                              }
+                            : a
+                        )
+                      )
+                    }
+                    className="sm:col-span-2 rounded-lg border border-[#e7e7eb] bg-white px-2 py-1.5 text-xs"
+                  >
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={item.timeframe}
+                    onChange={(e) =>
+                      setActionItems((prev) =>
+                        prev.map((a, i) =>
+                          i === idx ? { ...a, timeframe: e.target.value } : a
+                        )
+                      )
+                    }
+                    className="sm:col-span-3 rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActionItems((prev) => prev.filter((_, i) => i !== idx))
+                    }
+                    className="sm:col-span-1 text-zinc-400 hover:text-rose-600 flex justify-center"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Footer Submit Actions */}
+          <div className="pt-4 border-t border-[#e7e7eb] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 text-xs text-[#66666f]">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+              <span>
+                Finalizing within 48h releases your 80% escrow share to Eligible for Payout.
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busyMode !== null || !onSaveOrSubmitReport}
+                onClick={() => handleSave(false)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-4 py-2 text-xs font-semibold text-[#171717] hover:bg-zinc-100 disabled:opacity-50"
+              >
+                {busyMode === "draft" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                <span>Save Draft</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={
+                  busyMode !== null ||
+                  !onSaveOrSubmitReport ||
+                  summary.trim().length < 15
+                }
+                onClick={() => handleSave(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-50"
+              >
+                {busyMode === "submit" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Send className="h-3.5 w-3.5" />
+                )}
+                <span>Submit Final Report</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,21 +1,37 @@
 "use client";
 
 import * as React from "react";
+import { StatusBadge } from "../StatusBadge";
+import {
+  ActionPlanItem,
+  MentorBooking,
+  SessionReport,
+  getServiceById,
+  getToneForStatus,
+} from "../types";
 import {
   Video,
-  CheckCircle2,
-  Clock,
-  Lock,
-  User,
   FileText,
-  AlertCircle,
+  CheckCircle2,
   ExternalLink,
-  ShieldCheck,
-  Send,
   Save,
+  Send,
+  Clock,
+  Loader2,
+  AlertCircle,
+  UserCheck,
+  Sparkles,
 } from "lucide-react";
-import { MentorBooking, SessionReport, getServiceById } from "../types";
-import { StatusBadge } from "../StatusBadge";
+
+export interface ReportSavePayload {
+  summary: string;
+  strengths?: string[];
+  growthAreas?: string[];
+  actionItems?: ActionPlanItem[];
+  rubricScores?: Record<string, number>;
+  templateKey?: string;
+  structuredSections?: Record<string, string>;
+}
 
 interface SessionConsoleViewProps {
   bookings: MentorBooking[];
@@ -23,9 +39,14 @@ interface SessionConsoleViewProps {
   selectedBookingId?: string;
   mentorName: string;
   onSelectBooking: (bookingId: string) => void;
-  onRecordMentorJoin: (bookingId: string) => void;
-  onMarkSessionCompleted: (bookingId: string) => void;
-  onSaveOrSubmitReport: (bookingId: string, reportPayload: Partial<SessionReport>, isFinal: boolean) => void;
+  onRecordMentorJoin: (bookingId: string) => Promise<void> | void;
+  onMarkSessionCompleted: (bookingId: string) => Promise<void> | void;
+  onSaveOrSubmitReport: (
+    bookingId: string,
+    payload: ReportSavePayload,
+    submitFinal: boolean
+  ) => Promise<void> | void;
+  onNavigateToReport?: (reportId?: string) => void;
 }
 
 export function SessionConsoleView({
@@ -37,262 +58,355 @@ export function SessionConsoleView({
   onRecordMentorJoin,
   onMarkSessionCompleted,
   onSaveOrSubmitReport,
+  onNavigateToReport,
 }: SessionConsoleViewProps) {
-  const activeBookings = bookings.filter((b) => b.status !== "Cancelled");
-  const currentBooking =
-    activeBookings.find((b) => b.id === selectedBookingId) || activeBookings[0];
+  const currentBooking = React.useMemo(() => {
+    if (selectedBookingId) {
+      return bookings.find((b) => b.id === selectedBookingId) || bookings[0] || null;
+    }
+    return bookings[0] || null;
+  }, [bookings, selectedBookingId]);
 
-  const service = currentBooking ? getServiceById(currentBooking.serviceId) : null;
-  const currentReport = reports.find((r) => r.bookingId === currentBooking?.id);
+  const currentReport = React.useMemo(() => {
+    if (!currentBooking) return null;
+    return reports.find((r) => r.bookingId === currentBooking.id) || null;
+  }, [currentBooking, reports]);
 
-  // Quick draft states in console
-  const [draftSummary, setDraftSummary] = React.useState(currentReport?.summary || "");
+  const [draftSummary, setDraftSummary] = React.useState(
+    currentReport?.summary || ""
+  );
+  const [joinBusy, setJoinBusy] = React.useState(false);
+  const [completeBusy, setCompleteBusy] = React.useState(false);
+  const [resumeBusy, setResumeBusy] = React.useState(false);
+  const [resumeError, setResumeError] = React.useState<string | null>(null);
+  const [saveBusy, setSaveBusy] = React.useState(false);
 
-  if (!currentBooking || !service) {
+  // Sync draft state whenever active booking/report changes
+  React.useEffect(() => {
+    setDraftSummary(currentReport?.summary || "");
+    setResumeError(null);
+  }, [currentBooking?.id, currentReport?.summary]);
+
+  const handleOpenStudentResume = async () => {
+    if (!currentBooking) return;
+    setResumeBusy(true);
+    setResumeError(null);
+    try {
+      const res = await fetch(
+        `/api/mentor/sessions/resume?bookingId=${encodeURIComponent(
+          currentBooking.id
+        )}`
+      );
+      const data = await res.json();
+      if (!res.ok || !data.signedUrl) {
+        setResumeError(
+          data.error || "Unable to retrieve candidate resume for this session."
+        );
+        return;
+      }
+      window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+    } catch {
+      setResumeError("Network error while fetching signed resume URL.");
+    } finally {
+      setResumeBusy(false);
+    }
+  };
+
+  const handleJoinSession = async () => {
+    if (!currentBooking) return;
+    setJoinBusy(true);
+    try {
+      await onRecordMentorJoin(currentBooking.id);
+      if (currentBooking.meetingUrl) {
+        window.open(currentBooking.meetingUrl, "_blank", "noopener,noreferrer");
+      }
+    } finally {
+      setJoinBusy(false);
+    }
+  };
+
+  const handleCompleteSession = async () => {
+    if (!currentBooking) return;
+    setCompleteBusy(true);
+    try {
+      await onMarkSessionCompleted(currentBooking.id);
+    } finally {
+      setCompleteBusy(false);
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    if (!currentBooking) return;
+    setSaveBusy(true);
+    try {
+      await onSaveOrSubmitReport(
+        currentBooking.id,
+        {
+          summary: draftSummary,
+          templateKey: currentBooking.serviceId,
+        },
+        false
+      );
+    } finally {
+      setSaveBusy(false);
+    }
+  };
+
+  if (bookings.length === 0) {
     return (
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-12 text-center text-xs text-zinc-500 shadow-xs">
-        No active or completed sessions to inspect in the delivery console.
+      <div className="rounded-xl bg-white border border-[#e7e7eb] p-10 text-center space-y-2">
+        <Video className="h-8 w-8 text-zinc-400 mx-auto" />
+        <h3 className="text-sm font-bold text-[#171717]">
+          No Sessions Assigned Yet
+        </h3>
+        <p className="text-xs text-[#66666f] max-w-md mx-auto">
+          Confirmed Direct or Smart Match bookings will appear here with candidate readiness briefs, secure resume access, attendance tracking, and deliverable drafting.
+        </p>
       </div>
     );
   }
 
-  const isCompleted = currentBooking.status === "Completed";
-  const mentorJoined = !!currentBooking.attendance.mentorJoinedAt;
-  const studentJoined = !!currentBooking.attendance.studentJoinedAt;
+  const svc = currentBooking ? getServiceById(currentBooking.serviceId) : null;
 
   return (
-    <div className="space-y-6">
-      {/* 1. Header with Session Switcher */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                {currentBooking.bookingRef}
-              </span>
-              <span className="text-xs text-zinc-500 font-semibold font-mono">
-                SESSION CONSOLE · PRD §12.3
-              </span>
-            </div>
-            <h1 className="mt-1 text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
-              {service.name} · {currentBooking.studentName}
-            </h1>
-            <p className="mt-0.5 text-xs text-zinc-500">
-              Scheduled window: {currentBooking.scheduledDate} · {currentBooking.scheduledTime} (Asia/Kolkata)
-            </p>
-          </div>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* Left Session Selector */}
+      <div className="lg:col-span-4 rounded-xl bg-white border border-[#e7e7eb] p-4 space-y-3 h-fit">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+            Session Workspace ({bookings.length})
+          </h3>
+          <span className="text-[11px] font-medium text-[#171717]">
+            {mentorName}
+          </span>
+        </div>
 
-          {/* Session Switcher Selector */}
-          <div className="flex items-center gap-2 self-start md:self-auto">
-            <span className="text-xs font-bold text-zinc-600 hidden sm:inline">Switch Session:</span>
-            <select
-              value={currentBooking.id}
-              onChange={(e) => onSelectBooking(e.target.value)}
-              className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-900 focus:outline-none focus:border-[#5145cd]"
-            >
-              {activeBookings.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.bookingRef} — {b.studentName} ({b.scheduledDate})
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+          {bookings.map((b) => {
+            const active = b.id === currentBooking?.id;
+            return (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => onSelectBooking(b.id)}
+                className={`w-full text-left rounded-lg border p-3 transition-colors ${
+                  active
+                    ? "border-[#5145cd] bg-indigo-50/50"
+                    : "border-[#e7e7eb] bg-[#fafafc] hover:border-zinc-300"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-bold text-[#5145cd]">
+                    {b.bookingRef}
+                  </span>
+                  <StatusBadge label={b.status} tone={getToneForStatus(b.status)} />
+                </div>
+                <div className="mt-1 text-xs font-bold text-[#171717] truncate">
+                  {b.studentName}
+                </div>
+                <div className="mt-0.5 text-[11px] text-[#66666f] truncate">
+                  {b.serviceId} • {b.scheduledDate} {b.scheduledTime}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* 2. Room Control Deck */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left 7 cols: Live Room Controls & Attendance */}
-        <div className="lg:col-span-7 space-y-5">
-          <section className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-[#5145cd]">
-                  <Video className="w-5 h-5" />
+      {/* Right Active Console */}
+      {currentBooking && svc && (
+        <div className="lg:col-span-8 space-y-5">
+          {/* Header & Live Actions */}
+          <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded bg-[#fafafc] border border-[#e7e7eb] px-2 py-0.5 font-mono text-xs font-bold text-[#171717]">
+                    {currentBooking.bookingRef}
+                  </span>
+                  <StatusBadge
+                    label={currentBooking.status}
+                    tone={getToneForStatus(currentBooking.status)}
+                  />
+                  <StatusBadge
+                    label={currentBooking.bookingMode}
+                    tone="primary"
+                  />
                 </div>
+                <h2 className="mt-2 text-lg font-bold text-[#171717]">
+                  {svc.name} with {currentBooking.studentName}
+                </h2>
+                <p className="text-xs text-[#66666f]">
+                  {currentBooking.scheduledDate} • {currentBooking.scheduledTime} IST (
+                  {currentBooking.durationMinutes} min) • Target:{" "}
+                  {currentBooking.targetRole || currentBooking.targetDomain}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {currentBooking.status !== "Cancelled" &&
+                  currentBooking.status !== "Completed" && (
+                    <button
+                      type="button"
+                      disabled={joinBusy}
+                      onClick={handleJoinSession}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-60"
+                    >
+                      {joinBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Video className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {currentBooking.attendance.mentorJoinedAt
+                          ? "Re-open Meeting Link"
+                          : "Check In & Join Session"}
+                      </span>
+                    </button>
+                  )}
+
+                {currentBooking.status !== "Completed" &&
+                  currentBooking.status !== "Cancelled" && (
+                    <button
+                      type="button"
+                      disabled={completeBusy}
+                      onClick={handleCompleteSession}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60"
+                    >
+                      {completeBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      )}
+                      <span>Mark Completed</span>
+                    </button>
+                  )}
+              </div>
+            </div>
+
+            {/* Attendance Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg bg-[#fafafc] border border-[#e7e7eb] p-3 text-xs">
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-[#5145cd]" />
                 <div>
-                  <h2 className="text-sm font-bold text-zinc-900">Encrypted Delivery Room</h2>
-                  <p className="text-[11px] text-zinc-500">Strictly no meeting recordings stored by default (PRD §12.3)</p>
-                </div>
-              </div>
-              <StatusBadge
-                label={isCompleted ? "Concluded" : currentBooking.status}
-                tone={isCompleted ? "neutral" : "success"}
-                size="sm"
-              />
-            </div>
-
-            {/* Attendance Status Boxes */}
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80 space-y-1">
-                <span className="text-zinc-500 font-medium block">Student Waiting Room:</span>
-                <div className="flex items-center gap-1.5 font-bold text-zinc-900">
-                  <span
-                    className={`h-2.5 w-2.5 rounded-full ${
-                      studentJoined ? "bg-emerald-500 animate-pulse" : "bg-zinc-300"
-                    }`}
-                  />
-                  <span>
-                    {studentJoined ? `Joined (${currentBooking.attendance.studentJoinedAt})` : "Waiting to connect"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80 space-y-1">
-                <span className="text-zinc-500 font-medium block">Mentor Attendance:</span>
-                <div className="flex items-center gap-1.5 font-bold text-zinc-900">
-                  <span
-                    className={`h-2.5 w-2.5 rounded-full ${
-                      mentorJoined ? "bg-emerald-500" : "bg-zinc-300"
-                    }`}
-                  />
-                  <span>
-                    {mentorJoined ? `Checked In (${currentBooking.attendance.mentorJoinedAt})` : "Not checked in"}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Room Launch Actions */}
-            <div className="p-4 rounded-xl bg-indigo-50/60 border border-indigo-200/80 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-indigo-950">Server Room Authorization:</span>
-                <span className="text-[11px] font-mono text-[#5145cd] font-semibold">
-                  {currentBooking.meetingProviderLabel}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {!mentorJoined && !isCompleted && (
-                  <button
-                    type="button"
-                    onClick={() => onRecordMentorJoin(currentBooking.id)}
-                    className="px-4 py-2 rounded-xl bg-[#5145cd] hover:bg-[#4035b3] text-white text-xs font-bold transition-all shadow-md flex items-center gap-1.5"
-                  >
-                    <Video className="w-3.5 h-3.5" />
-                    <span>Join Server Meeting Room</span>
-                  </button>
-                )}
-
-                {mentorJoined && !isCompleted && (
-                  <button
-                    type="button"
-                    onClick={() => onMarkSessionCompleted(currentBooking.id)}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-md flex items-center gap-1.5"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Mark Completed &amp; Start 48h SLA</span>
-                  </button>
-                )}
-
-                {isCompleted && (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>Session Concluded · 48h SLA Report Active</span>
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Candidate Uploaded Private Artifacts */}
-            <div className="space-y-2">
-              <span className="text-xs font-bold text-zinc-900 block">Candidate Uploaded Artifacts:</span>
-              {currentBooking.authorizedDocuments.length === 0 ? (
-                <p className="text-xs text-zinc-400 italic">No artifacts uploaded.</p>
-              ) : (
-                <div className="space-y-2">
-                  {currentBooking.authorizedDocuments.map((doc) => (
-                    <div
-                      key={doc.id}
-                      className="p-3.5 rounded-xl border border-zinc-200 bg-white flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <FileText className="w-4 h-4 text-[#5145cd] shrink-0" />
-                        <div>
-                          <p className="font-semibold text-zinc-900">{doc.title}</p>
-                          <p className="text-[11px] text-zinc-500">{doc.summaryPreview}</p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => alert(`Opening secure private document: ${doc.title}`)}
-                        className="px-3 py-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-700 font-semibold text-[11px] shrink-0 flex items-center gap-1"
-                      >
-                        <ExternalLink className="w-3 h-3 text-zinc-400" />
-                        <span>Inspect Artifact</span>
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
-
-        {/* Right 5 cols: Readiness Context & Quick Report Note */}
-        <div className="lg:col-span-5 space-y-5">
-          {/* Readiness Context Snapshot */}
-          <section className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 shadow-xs space-y-3">
-            <h2 className="text-sm font-bold text-zinc-900">Pre-Session Candidate Readiness</h2>
-            <p className="text-xs text-zinc-500">
-              Coverage: {currentBooking.readinessContext.coverageLabel}
-            </p>
-
-            <div className="space-y-2">
-              {currentBooking.readinessContext.dimensions.map((dim, idx) => (
-                <div
-                  key={idx}
-                  className="p-2.5 rounded-xl bg-zinc-50 border border-zinc-200/80 flex items-center justify-between text-xs"
-                >
-                  <span className="font-semibold text-zinc-800">{dim.dimension}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-zinc-500 text-[11px]">{dim.note}</span>
-                    <span
-                      className={`px-2 py-0.5 rounded font-mono font-bold text-xs ${
-                        dim.score === "N/A"
-                          ? "bg-zinc-200 text-zinc-700"
-                          : dim.score === null
-                          ? "bg-amber-100 text-amber-900"
-                          : "bg-indigo-100 text-[#4035b3]"
-                      }`}
-                    >
-                      {dim.score === null ? "Unassessed" : dim.score}
-                    </span>
+                  <div className="text-[11px] text-[#66666f]">Mentor Check-In</div>
+                  <div className="font-semibold text-[#171717]">
+                    {currentBooking.attendance.mentorJoinedAt || "Not Joined Yet"}
                   </div>
                 </div>
-              ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-emerald-600" />
+                <div>
+                  <div className="text-[11px] text-[#66666f]">Student Check-In</div>
+                  <div className="font-semibold text-[#171717]">
+                    {currentBooking.attendance.studentJoinedAt || "Pending"}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-amber-600" />
+                <div>
+                  <div className="text-[11px] text-[#66666f]">Report SLA</div>
+                  <div className="font-semibold text-[#171717]">
+                    {currentBooking.reportStatus}
+                  </div>
+                </div>
+              </div>
             </div>
-          </section>
+          </div>
 
-          {/* Quick Draft Notes */}
-          <section className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 shadow-xs space-y-3">
-            <h2 className="text-sm font-bold text-zinc-900">Post-Session Diagnostic Observations</h2>
-            <p className="text-xs text-zinc-500">
-              Jot live bullet points during session debrief; syncs automatically with the 48h SLA report.
-            </p>
+          {/* Pre-Session Context & Authorized Student Documents */}
+          <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#171717] flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#5145cd]" />
+                <span>Candidate Brief & Authorized Files</span>
+              </h3>
+
+              <button
+                type="button"
+                disabled={resumeBusy}
+                onClick={handleOpenStudentResume}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-zinc-100 disabled:opacity-60"
+              >
+                {resumeBusy ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FileText className="h-3.5 w-3.5 text-[#5145cd]" />
+                )}
+                <span>View Student Resume</span>
+                <ExternalLink className="h-3 w-3 text-zinc-400" />
+              </button>
+            </div>
+
+            {resumeError && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                <span>{resumeError}</span>
+              </div>
+            )}
+
+            <div className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3.5 text-xs text-[#171717]">
+              <div className="font-semibold text-[#66666f] mb-1">
+                Student Pre-Session Goal & Notes
+              </div>
+              <p className="leading-relaxed">
+                {currentBooking.sessionGoal ||
+                  "No pre-session notes provided by candidate."}
+              </p>
+            </div>
+          </div>
+
+          {/* Live Scratchpad / Quick Report Draft */}
+          <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-[#171717]">
+                  Session Observation Notes & Draft
+                </h3>
+                <p className="text-xs text-[#66666f]">
+                  Autosave or store live working notes here before finalizing the structured 48h deliverable report.
+                </p>
+              </div>
+              {onNavigateToReport && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateToReport(currentReport?.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-[#5145cd] hover:bg-indigo-100"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>Open Structured Report Editor</span>
+                </button>
+              )}
+            </div>
 
             <textarea
-              rows={4}
+              rows={5}
               value={draftSummary}
               onChange={(e) => setDraftSummary(e.target.value)}
-              placeholder="Candidate demonstrated strong algorithmic speed, missed space complexity recursion stack..."
-              className="w-full rounded-xl border border-zinc-300 p-3 text-xs text-zinc-900 focus:outline-none focus:border-[#5145cd]"
+              placeholder={`Capture key observations for ${currentBooking.studentName} (${svc.name})...`}
+              className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3 text-xs text-[#171717] focus:border-[#5145cd] focus:bg-white focus:outline-none"
             />
 
-            <button
-              type="button"
-              onClick={() => {
-                onSaveOrSubmitReport(currentBooking.id, { summary: draftSummary }, false);
-              }}
-              className="w-full py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>Save Observations Draft</span>
-            </button>
-          </section>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={saveBusy}
+                onClick={handleSaveDraft}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#171717] px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-60"
+              >
+                {saveBusy ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                <span>Save Draft Notes to Server</span>
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

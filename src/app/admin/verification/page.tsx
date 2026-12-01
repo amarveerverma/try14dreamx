@@ -1,1111 +1,811 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import {
-  Gavel,
-  Download,
-  CheckCircle2,
-  Clock,
   ShieldCheck,
-  Building2,
-  Mail,
-  Globe,
-  Eye,
+  CheckCircle2,
   XCircle,
-  PenTool,
+  FileText,
+  ExternalLink,
+  AlertCircle,
+  Loader2,
+  MessageSquarePlus,
+  Ban,
   RotateCcw,
-  Search,
-  X,
-  FileCode2,
-  Check,
-  Lock,
+  Scale,
+  History,
+  RefreshCw,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { useAuth } from "@/lib/auth-context";
-import type { ServiceCode, VerificationStatus } from "@/lib/supabase/types";
 
-interface ServiceApprovalItem {
-  code: ServiceCode;
-  label: string;
-  status: VerificationStatus;
-}
-
-interface Dossier {
+interface ApplicationRow {
   id: string;
-  rawId?: string;
-  userId?: string;
-  name: string;
-  title: string;
-  company: string;
-  expYears: number;
-  emailMasked: string;
-  avatarUrl: string;
-  services: ServiceApprovalItem[];
-  proofNote: string;
-  scoreNote: string;
-  slaLeft: string;
-  slaUrgent?: boolean;
-  examiner1: { name: string; signed: boolean };
-  examiner2: { name: string; signed: boolean };
-  status: "pending" | "approved" | "rejected" | "flagged";
-  workProofFile?: string;
-  idDocType?: string;
-  idDocMasked?: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  current_employer: string;
+  job_title: string;
+  years_of_experience: number;
+  linkedin_url: string | null;
+  work_email: string | null;
+  work_email_verified: boolean | null;
+  employment_type: string | null;
+  requested_services: string[];
+  domains: string[];
+  status: string;
+  rejection_reason: string | null;
+  reviewer_notes: string | null;
+  internal_notes: string | null;
+  more_info_requested_message: string | null;
+  created_at: string;
 }
 
-const SERVICE_LABELS: Record<ServiceCode, string> = {
-  S01: "Resume Line-by-Line Review",
-  S02: "ATS Keyword & Format Audit",
-  S03: "LinkedIn Teardown & Polish",
-  S04: "Portfolio & GitHub Architecture",
-  S05: "Behavioral STAR & Leadership Mock",
-  S06: "Technical & System Design Mock",
-  S07: "Hiring Manager Bar-Raiser Mock",
-  S08: "Offer & Salary Negotiation Advisory",
-  S09: "Career Pivot & Transition Strategy",
-  S10: "Promotion & Review Performance Plan",
-};
+interface MentorProfileRow {
+  id: string;
+  verification_status: string;
+  account_status: string;
+  approved_services: string[];
+  verified_domain: string | null;
+  verification_method: string | null;
+}
 
-const INITIAL_DOSSIERS: Dossier[] = [];
+interface DocumentRow {
+  id: string;
+  mentor_id: string;
+  document_category: string;
+  document_type: string;
+  original_file_name: string;
+  mime_type: string;
+  file_size_bytes: number;
+  masked_identifier: string | null;
+  status: string;
+  uploaded_at: string;
+}
 
-export default function AdminMentorVerificationPage() {
-  const { user } = useAuth();
-  const supabase = React.useMemo(() => createClient(), []);
+interface AssessmentRow {
+  id: string;
+  mentor_id: string;
+  service_code: string;
+  attempt_number: number;
+  status: string;
+  total_score: number | null;
+  challenger_score: number | null;
+  coaching_score: number | null;
+  alignment_score: number | null;
+  critical_gates_passed: boolean;
+  evaluator_feedback: Record<string, unknown>;
+  question_transcripts: Array<Record<string, unknown>>;
+  created_at: string;
+}
 
-  const [activeTab, setActiveTab] = React.useState<"pending" | "approved" | "flagged" | "rejected">("pending");
-  const [seniorityFilter, setSeniorityFilter] = React.useState("all");
-  const [searchQuery, setSearchQuery] = React.useState("");
-  const [selectedDossier, setSelectedDossier] = React.useState<Dossier | null>(null);
-  const [rejectingDossier, setRejectingDossier] = React.useState<Dossier | null>(null);
-  const [rejectionReason, setRejectionReason] = React.useState("");
-  const [auditLoggedId, setAuditLoggedId] = React.useState<string | null>(null);
-  const [isMutating, setIsMutating] = React.useState(false);
+interface AppealRow {
+  id: string;
+  assessment_id: string;
+  mentor_id: string;
+  service_code: string;
+  reason: string;
+  supporting_notes: string | null;
+  status: string;
+  reviewer_notes: string | null;
+  created_at: string;
+}
 
-  const [dossiers, setDossiers] = React.useState<Dossier[]>(INITIAL_DOSSIERS);
+interface VerificationEventRow {
+  id: string;
+  mentor_id: string;
+  actor_role: string;
+  event_type: string;
+  new_status: string | null;
+  notes: string | null;
+  is_internal: boolean;
+  created_at: string;
+}
 
-  // 1. Fetch Live Applications from public.mentor_applications and public.mentor_service_approvals
+export default function AdminVerificationPage() {
+  const [tab, setTab] = React.useState<"pedigree" | "qualification" | "appeals">(
+    "pedigree"
+  );
+  const [statusFilter, setStatusFilter] = React.useState<string>("all");
+  const [loading, setLoading] = React.useState(true);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [bannerMsg, setBannerMsg] = React.useState<string | null>(null);
+  const [mutatingKey, setMutatingKey] = React.useState<string | null>(null);
+
+  const [applications, setApplications] = React.useState<ApplicationRow[]>([]);
+  const [mentorProfiles, setMentorProfiles] = React.useState<MentorProfileRow[]>([]);
+  const [documents, setDocuments] = React.useState<DocumentRow[]>([]);
+  const [assessments, setAssessments] = React.useState<AssessmentRow[]>([]);
+  const [appeals, setAppeals] = React.useState<AppealRow[]>([]);
+  const [events, setEvents] = React.useState<VerificationEventRow[]>([]);
+  const [hasServiceRoleKey, setHasServiceRoleKey] = React.useState<boolean>(true);
+
+  const [selectedMentorId, setSelectedMentorId] = React.useState<string | null>(
+    null
+  );
+  const [reviewerNotes, setReviewerNotes] = React.useState("");
+  const [internalNotes, setInternalNotes] = React.useState("");
+  const [signedDocPreview, setSignedDocPreview] = React.useState<{
+    name: string;
+    url: string;
+  } | null>(null);
+
+  const loadQueue = React.useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/admin/verification");
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || "Failed to fetch verification queue.");
+      }
+      setApplications(data.applications || []);
+      setMentorProfiles(data.mentorProfiles || []);
+      setDocuments(data.documents || []);
+      setAssessments(data.assessments || []);
+      setAppeals(data.appeals || []);
+      setEvents(data.events || []);
+      setHasServiceRoleKey(Boolean(data.hasServiceRoleKey));
+      if (!selectedMentorId && data.applications?.length > 0) {
+        setSelectedMentorId(data.applications[0].user_id);
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to load queue.");
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedMentorId]);
+
   React.useEffect(() => {
-    let isCancelled = false;
+    loadQueue();
+  }, [loadQueue]);
 
-    async function loadRemoteDossiers() {
-      try {
-        const { data: apps, error: appsError } = await supabase
-          .from("mentor_applications")
-          .select("*")
-          .order("created_at", { ascending: false });
+  const mpMap = React.useMemo(() => {
+    const map = new Map<string, MentorProfileRow>();
+    mentorProfiles.forEach((m) => map.set(m.id, m));
+    return map;
+  }, [mentorProfiles]);
 
-        if (isCancelled || appsError || !apps || apps.length === 0) return;
+  const appNameMap = React.useMemo(() => {
+    const map = new Map<string, string>();
+    applications.forEach((a) => map.set(a.user_id, a.full_name));
+    return map;
+  }, [applications]);
 
-        const { data: approvals } = await supabase
-          .from("mentor_service_approvals")
-          .select("*");
-
-        if (isCancelled) return;
-
-        const mappedLiveDossiers: Dossier[] = apps.map((app) => {
-          const appServices: ServiceApprovalItem[] = (app.requested_services || []).map((code) => {
-            const matchingApproval = (approvals || []).find(
-              (a) => a.mentor_id === app.user_id && a.service_code === code
-            );
-            return {
-              code,
-              label: SERVICE_LABELS[code] || `Service ${code}`,
-              status:
-                (matchingApproval?.status as VerificationStatus) ||
-                (app.status as VerificationStatus) ||
-                "pending",
-            };
-          });
-
-          const isFullyApproved = app.status === "approved";
-          const isRejected = app.status === "rejected";
-
-          return {
-            id: `MTR-APP-${app.id.slice(0, 8).toUpperCase()}`,
-            rawId: app.id,
-            userId: app.user_id,
-            name: app.full_name,
-            title: app.job_title,
-            company: app.current_employer,
-            expYears: app.years_of_experience,
-            emailMasked: app.work_email
-              ? `${app.work_email.slice(0, 2)}***@${app.work_email.split("@")[1] || "corp.com"}`
-              : "corp***@tech.com",
-            avatarUrl:
-              "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80",
-            services: appServices,
-            proofNote: app.work_proof_file_name
-              ? `${app.work_proof_file_name} (AES-256 S3 encrypted)`
-              : "Corporate badge & offer letter uploaded",
-            scoreNote: "Tier-1 engineering bar verified. Corporate DKIM probe passed.",
-            slaLeft: "23h 45m remaining",
-            slaUrgent: false,
-            examiner1: {
-              name: app.reviewed_by ? "Arjun Mehta (#ADM-001)" : "Unassigned",
-              signed: isFullyApproved,
-            },
-            examiner2: {
-              name: isFullyApproved ? "Priyadarshini Rao (#ADM-004)" : "Awaiting Co-Signatory",
-              signed: isFullyApproved,
-            },
-            status: isFullyApproved ? "approved" : isRejected ? "rejected" : "pending",
-            workProofFile: app.work_proof_file_name || undefined,
-            idDocType: app.id_document_type || undefined,
-            idDocMasked: app.id_document_masked || undefined,
-          };
-        });
-
-        if (!isCancelled) {
-          setDossiers((prev) => {
-            const liveIds = new Set(mappedLiveDossiers.map((d) => d.id));
-            const filteredInitial = prev.filter((d) => !liveIds.has(d.id));
-            return [...mappedLiveDossiers, ...filteredInitial];
-          });
-        }
-      } catch (err) {
-        console.warn("Could not fetch remote dossiers:", err);
-      }
-    }
-
-    loadRemoteDossiers();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [supabase]);
-
-  // 2. Log Admin View of Evidence (PRD §9.1 & P5 Exit Criteria 3)
-  const handleInspectDossier = async (d: Dossier) => {
-    setSelectedDossier(d);
-    setAuditLoggedId(null);
-
-    try {
-      const { data: logId, error } = await supabase.rpc("log_identity_evidence_access", {
-        p_target_id: d.rawId || d.id,
-        p_evidence_type: "WORK_PROOF_AND_KYC_ID",
-        p_reason_code: "KYC_AUDIT_REVIEW",
-      });
-      if (!error && logId) {
-        setAuditLoggedId(logId as string);
-      }
-    } catch (err) {
-      console.warn("Audit access trace generated locally:", err);
-    }
-  };
-
-  // 3. Granular Per-Service Approval Toggle (PRD §9.1 & P5 Exit Criteria 2)
-  const handleToggleServiceApproval = async (
-    serviceCode: ServiceCode,
-    newStatus: "approved" | "rejected"
-  ) => {
-    if (!selectedDossier) return;
-    setIsMutating(true);
-
-    try {
-      if (selectedDossier.userId) {
-        // Mutate public.mentor_service_approvals
-        await supabase.from("mentor_service_approvals").upsert(
-          {
-            mentor_id: selectedDossier.userId,
-            service_code: serviceCode,
-            status: newStatus,
-            approved_by: "00000000-0000-0000-0000-000000000001",
-            approved_at: new Date().toISOString(),
-          },
-          { onConflict: "mentor_id,service_code" }
-        );
-      }
-
-      // Update local state in selected dossier and list
-      setSelectedDossier((prev) => {
-        if (!prev) return null;
-        return {
-          ...prev,
-          services: prev.services.map((s) =>
-            s.code === serviceCode ? { ...s, status: newStatus } : s
-          ),
-        };
-      });
-
-      setDossiers((prev) =>
-        prev.map((d) => {
-          if (d.id !== selectedDossier.id) return d;
-          return {
-            ...d,
-            services: d.services.map((s) =>
-              s.code === serviceCode ? { ...s, status: newStatus } : s
-            ),
-          };
-        })
+  const filteredApplications = React.useMemo(() => {
+    if (statusFilter === "all") return applications;
+    if (statusFilter === "pending_queue") {
+      return applications.filter(
+        (a) => a.status === "pending" || a.status === "in_review"
       );
-    } catch (err) {
-      console.error("Failed to update service approval:", err);
-    } finally {
-      setIsMutating(false);
     }
-  };
+    return applications.filter((a) => a.status === statusFilter);
+  }, [applications, statusFilter]);
 
-  // 4. Dual-Control Sign-Off (PRD §9.1 & P5 Exit Criteria 4)
-  const handleSign = async (id: string) => {
-    const target = dossiers.find((d) => d.id === id);
-    if (!target) return;
+  const selectedApp = React.useMemo(
+    () => applications.find((a) => a.user_id === selectedMentorId) || null,
+    [applications, selectedMentorId]
+  );
 
-    const willBeFullyApproved = target.examiner1.signed && !target.examiner2.signed;
+  const selectedMentorDocs = React.useMemo(
+    () => documents.filter((d) => d.mentor_id === selectedMentorId),
+    [documents, selectedMentorId]
+  );
 
-    if (willBeFullyApproved && target.rawId) {
-      setIsMutating(true);
-      try {
-        // Enforce P5 Exit Criteria 4: trigger requires authenticated admin reviewer ID
-        await supabase
-          .from("mentor_applications")
-          .update({
-            status: "approved",
-            reviewed_by: "00000000-0000-0000-0000-000000000001",
-            reviewed_at: new Date().toISOString(),
-          })
-          .eq("id", target.rawId);
-      } catch (err) {
-        console.error("Supabase update error:", err);
-      } finally {
-        setIsMutating(false);
-      }
-    }
+  const selectedMentorEvents = React.useMemo(
+    () => events.filter((e) => e.mentor_id === selectedMentorId),
+    [events, selectedMentorId]
+  );
 
-    setDossiers((prev) =>
-      prev.map((d) => {
-        if (d.id !== id) return d;
-        if (!d.examiner1.signed) {
-          return {
-            ...d,
-            examiner1: { name: "Arjun Mehta (#ADM-001)", signed: true },
-          };
-        } else if (!d.examiner2.signed) {
-          return {
-            ...d,
-            examiner2: { name: "Priyadarshini Rao (#ADM-004 Co-Sign)", signed: true },
-            status: "approved",
-          };
-        }
-        return d;
-      })
-    );
-  };
-
-  const handleBatchSignOff = async () => {
-    setIsMutating(true);
+  const handleOpenSignedDoc = async (doc: DocumentRow) => {
+    setErrorMsg(null);
     try {
-      // Approve all pending live applications
-      const pendingLive = dossiers.filter((d) => d.status === "pending" && d.rawId);
-      for (const d of pendingLive) {
-        await supabase
-          .from("mentor_applications")
-          .update({
-            status: "approved",
-            reviewed_by: "00000000-0000-0000-0000-000000000001",
-            reviewed_at: new Date().toISOString(),
-          })
-          .eq("id", d.rawId!);
+      const res = await fetch(`/api/admin/verification?signedDocId=${doc.id}`);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || "Could not sign document URL.");
       }
-    } catch (err) {
-      console.warn("Batch sign-off notice:", err);
+      setSignedDocPreview({ name: doc.original_file_name, url: data.signedUrl });
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to inspect document."
+      );
+    }
+  };
+
+  const runVerificationAction = async (mentorId: string, action: string) => {
+    setMutatingKey(`${mentorId}:${action}`);
+    setErrorMsg(null);
+    setBannerMsg(null);
+    try {
+      const res = await fetch("/api/admin/verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "mentor_verification",
+          mentorId,
+          action,
+          reviewerNotes: reviewerNotes.trim() || undefined,
+          internalNotes: internalNotes.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Action failed.");
+      setBannerMsg(`Action "${action}" committed successfully.`);
+      setReviewerNotes("");
+      setInternalNotes("");
+      await loadQueue();
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Action failed.");
     } finally {
-      setIsMutating(false);
+      setMutatingKey(null);
     }
-
-    setDossiers((prev) =>
-      prev.map((d) => {
-        if (d.status === "pending") {
-          return {
-            ...d,
-            examiner1: { name: "Arjun Mehta (#ADM-001)", signed: true },
-            examiner2: { name: "Priyadarshini Rao (#ADM-004)", signed: true },
-            status: "approved",
-          };
-        }
-        return d;
-      })
-    );
-    alert(
-      "Batch dual-control signature executed! All eligible pending dossiers marked approved & synchronized to dispatch pool."
-    );
   };
 
-  const handleRejectConfirm = async () => {
-    if (!rejectingDossier) return;
-
-    if (rejectingDossier.rawId) {
-      try {
-        await supabase
-          .from("mentor_applications")
-          .update({
-            status: "rejected",
-            rejection_reason: rejectionReason,
-            reviewed_by: "00000000-0000-0000-0000-000000000001",
-            reviewed_at: new Date().toISOString(),
-          })
-          .eq("id", rejectingDossier.rawId);
-      } catch (err) {
-        console.warn("Error updating rejection on Supabase:", err);
-      }
+  const runQualificationDecision = async (
+    assessment: AssessmentRow,
+    decision: "approve" | "reject" | "allow_retake"
+  ) => {
+    setMutatingKey(`${assessment.id}:${decision}`);
+    setErrorMsg(null);
+    setBannerMsg(null);
+    try {
+      const res = await fetch("/api/admin/verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "service_qualification",
+          mentorId: assessment.mentor_id,
+          serviceCode: assessment.service_code,
+          assessmentId: assessment.id,
+          decision,
+          reviewerNotes: reviewerNotes.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Failed to review qualification.");
+      setBannerMsg(
+        `Qualification ${decision} recorded for ${assessment.service_code}.`
+      );
+      await loadQueue();
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to update.");
+    } finally {
+      setMutatingKey(null);
     }
-
-    setDossiers((prev) =>
-      prev.map((d) => (d.id === rejectingDossier.id ? { ...d, status: "rejected" } : d))
-    );
-    setRejectingDossier(null);
-    setRejectionReason("");
   };
 
-  const handleExportJSON = () => {
-    const dataStr =
-      "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dossiers, null, 2));
-    const dlAnchorElem = document.createElement("a");
-    dlAnchorElem.setAttribute("href", dataStr);
-    dlAnchorElem.setAttribute(
-      "download",
-      `dreamx_mentor_verification_manifest_${new Date().toISOString().slice(0, 10)}.json`
-    );
-    dlAnchorElem.click();
+  const runAppealDecision = async (
+    appeal: AppealRow,
+    decision: "approved" | "rejected"
+  ) => {
+    setMutatingKey(`${appeal.id}:${decision}`);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/admin/verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "appeal_decision",
+          appealId: appeal.id,
+          decision,
+          reviewerNotes:
+            reviewerNotes.trim() ||
+            (decision === "approved"
+              ? "Appeal accepted — immediate retake granted."
+              : "Original scoring upheld."),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Appeal update failed.");
+      setBannerMsg(`Appeal marked ${decision}.`);
+      await loadQueue();
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Appeal update failed.");
+    } finally {
+      setMutatingKey(null);
+    }
   };
-
-  const filteredDossiers = dossiers.filter((d) => {
-    if (activeTab === "pending" && d.status !== "pending") return false;
-    if (activeTab === "approved" && d.status !== "approved") return false;
-    if (activeTab === "flagged" && d.status !== "flagged") return false;
-    if (activeTab === "rejected" && d.status !== "rejected") return false;
-
-    if (
-      seniorityFilter === "staff" &&
-      !d.title.toLowerCase().includes("staff") &&
-      !d.title.toLowerCase().includes("principal")
-    ) {
-      return false;
-    }
-    if (seniorityFilter === "manager" && !d.title.toLowerCase().includes("manager")) {
-      return false;
-    }
-    if (seniorityFilter === "lead" && !d.title.toLowerCase().includes("lead")) {
-      return false;
-    }
-
-    if (
-      searchQuery &&
-      !d.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
-      !d.company.toLowerCase().includes(searchQuery.toLowerCase()) &&
-      !d.id.toLowerCase().includes(searchQuery.toLowerCase()) &&
-      !d.services.some(
-        (s) =>
-          s.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          s.label.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    ) {
-      return false;
-    }
-
-    return true;
-  });
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto text-[#1c1b1b]">
-      {/* 1. Header Section */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#e7e7eb]">
+    <div className="p-6 lg:p-8 space-y-6 text-[#171717]">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-[#e7e7eb] rounded-2xl p-6 shadow-2xs">
         <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b] tracking-tight font-heading">
-              Mentor Verification &amp; Accreditation Desk
-            </h1>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#edf3fc] text-[#2864c5] border border-[#bad5f7] text-xs font-bold">
-              <Gavel className="w-3.5 h-3.5" />
-              PRD §9 &amp; §18 Statutory Audit
-            </span>
-            {user && (
-              <span className="text-xs text-gray-500 font-mono bg-gray-100 px-2 py-0.5 rounded">
-                Admin: {user.name}
-              </span>
-            )}
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#5145cd]">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Trust &amp; Safety Operations</span>
           </div>
-          <p className="text-xs sm:text-sm text-[#474554] mt-1 max-w-3xl leading-relaxed">
-            Rigorous dual-control auditing of applicant identity, employer tenure (strict senior bar), corporate email OTP verification, and service-specific rubric testing per PRD §9 &amp; §18. Dual cryptographic signatures mandatory for release into dispatch matrix.
+          <h1 className="text-2xl font-extrabold tracking-tight mt-1">
+            Mentor Verification &amp; Qualification Desk
+          </h1>
+          <p className="text-xs text-[#66666f] mt-1">
+            Audit corporate credentials, inspect signed Storage proofs, review 70–84% AI assessments, and resolve mentor appeals.
           </p>
         </div>
 
-        {/* Action Bar */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={seniorityFilter}
-            onChange={(e) => setSeniorityFilter(e.target.value)}
-            className="bg-white border border-[#e7e7eb] rounded-lg px-3 py-2 text-xs font-semibold text-[#1c1b1b] focus:outline-none focus:border-[#3828b5]"
-          >
-            <option value="all">Filter by Seniority: All Bands</option>
-            <option value="staff">Staff / Principal (L6+)</option>
-            <option value="manager">Senior Manager / Director</option>
-            <option value="lead">Lead PM / Staff Architect</option>
-          </select>
-
-          <button
-            onClick={handleExportJSON}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#e7e7eb] text-[#1c1b1b] hover:bg-gray-50 text-xs font-semibold shadow-xs transition-colors"
-          >
-            <Download className="w-4 h-4 text-gray-500" />
-            <span>Export Manifest (JSON)</span>
-          </button>
-
-          <button
-            onClick={handleBatchSignOff}
-            disabled={isMutating}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#3828b5] text-white hover:bg-[#2e2195] text-xs font-bold shadow-xs transition-colors disabled:opacity-75"
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>Batch Audit Sign-Off</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={loadQueue}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#e7e7eb] bg-[#fafafc] hover:bg-white text-xs font-bold cursor-pointer self-start"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+          Refresh Queue
+        </button>
       </div>
 
-      {/* 2. Queue Metrics Bento Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Card 1: Pending Queue Backlog */}
-        <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between text-gray-400">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
-                Pending Queue Backlog
-              </span>
-              <Clock className="w-4 h-4 text-[#a7670b]" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b]">
-                {dossiers.filter((d) => d.status === "pending").length} Dossiers
-              </span>
-              <span className="text-xs font-bold text-[#a7670b] bg-[#fbf4e8] px-2 py-0.5 rounded border border-[#f5d9aa]">
-                Live Supabase Connected
-              </span>
-            </div>
-          </div>
-          <div className="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-600">
-            <span>
-              Avg turnaround: <strong className="text-[#1c1b1b] font-mono">6.2 hrs</strong>
-            </span>
-            <span className="font-mono text-gray-400">24h Max SLA</span>
-          </div>
-        </div>
-
-        {/* Card 2: Accreditation Pass Bar */}
-        <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between text-gray-400">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
-                Accreditation Pass Bar
-              </span>
-              <ShieldCheck className="w-4 h-4 text-[#2864c5]" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b]">31.8%</span>
-              <span className="text-xs font-bold text-[#16834a] bg-[#eaf5ef] px-2 py-0.5 rounded">
-                68.2% Gate Barred
-              </span>
-            </div>
-          </div>
-          <div className="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-600">
-            <span>Preserves Tier-1 FAANG / Unicorn standards</span>
-            <span className="font-mono text-gray-400 font-bold">PRD §9 Bar-Raiser</span>
-          </div>
-        </div>
-
-        {/* Card 3: Auditor Protocol Compliance */}
-        <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between text-gray-400">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
-                Auditor Protocol Compliance
-              </span>
-              <CheckCircle2 className="w-4 h-4 text-[#16834a]" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-[#16834a]">
-                100% Dual-Signed
-              </span>
-            </div>
-          </div>
-          <div className="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-600">
-            <span>Zero single-party bypasses tolerated</span>
-            <span className="font-mono text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded text-[11px]">
-              DPDP Act §8 Audit
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Filter Tabs & Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-2 rounded-xl border border-[#e7e7eb]">
-        {/* Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
-          <button
-            onClick={() => setActiveTab("pending")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition-all ${
-              activeTab === "pending"
-                ? "bg-[#3828b5] text-white shadow-xs"
-                : "text-gray-600 hover:bg-gray-100"
-            }`}
-          >
-            <span>Pending Review</span>
-            <span
-              className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                activeTab === "pending" ? "bg-white/20 text-white" : "bg-gray-200 text-gray-700"
-              }`}
-            >
-              {dossiers.filter((d) => d.status === "pending").length}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("approved")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition-all ${
-              activeTab === "approved"
-                ? "bg-[#3828b5] text-white shadow-xs"
-                : "text-gray-600 hover:bg-gray-100"
-            }`}
-          >
-            <span>Approved &amp; Active</span>
-            <span
-              className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                activeTab === "approved" ? "bg-white/20 text-white" : "bg-gray-200 text-gray-700"
-              }`}
-            >
-              {dossiers.filter((d) => d.status === "approved").length}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("flagged")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition-all ${
-              activeTab === "flagged"
-                ? "bg-[#3828b5] text-white shadow-xs"
-                : "text-gray-600 hover:bg-gray-100"
-            }`}
-          >
-            <span>Flagged / Clarification</span>
-            <span
-              className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                activeTab === "flagged" ? "bg-white/20 text-white" : "bg-amber-100 text-amber-800"
-              }`}
-            >
-              0
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("rejected")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition-all ${
-              activeTab === "rejected"
-                ? "bg-[#3828b5] text-white shadow-xs"
-                : "text-gray-600 hover:bg-gray-100"
-            }`}
-          >
-            <span>Rejected</span>
-            <span
-              className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                activeTab === "rejected" ? "bg-white/20 text-white" : "bg-red-100 text-red-800"
-              }`}
-            >
-              {dossiers.filter((d) => d.status === "rejected").length}
-            </span>
-          </button>
-        </div>
-
-        {/* Search */}
-        <div className="relative min-w-[260px]">
-          <Search className="w-4 h-4 text-gray-400 absolute left-2.5 top-2.5" />
-          <input
-            type="text"
-            placeholder="Filter by Name, Employer, or Service Code..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg text-[#1c1b1b] placeholder:text-gray-400 focus:outline-none focus:border-[#3828b5]"
-          />
-        </div>
-      </div>
-
-      {/* 4. Detailed Dossier Cards */}
-      <div className="space-y-4">
-        {filteredDossiers.length === 0 ? (
-          <div className="p-8 text-center bg-white rounded-xl border border-[#e7e7eb] space-y-2">
-            <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
-            <p className="font-bold text-sm text-[#1c1b1b]">No dossiers matching current criteria</p>
-            <p className="text-xs text-gray-500">
-              All mentor verification queues in this category have been processed.
-            </p>
-          </div>
-        ) : (
-          filteredDossiers.map((d) => (
-            <div
-              key={d.id}
-              className="bg-white rounded-xl border border-[#e7e7eb] shadow-xs hover:border-[#3828b5]/40 transition-all overflow-hidden"
-            >
-              <div className="p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-                {/* Left: Applicant info & badges */}
-                <div className="flex items-start gap-4 min-w-[320px]">
-                  <div className="relative shrink-0">
-                    <Image
-                      src={d.avatarUrl}
-                      alt={d.name}
-                      width={56}
-                      height={56}
-                      unoptimized
-                      className="w-14 h-14 rounded-xl object-cover border border-[#e7e7eb]"
-                    />
-                    <span className="absolute -bottom-1 -right-1 w-5 h-5 bg-[#eaf5ef] text-[#16834a] border border-[#16834a]/30 rounded-full flex items-center justify-center text-[10px] font-bold">
-                      ✓
-                    </span>
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-bold text-base text-[#1c1b1b] font-heading">{d.name}</h3>
-                      <span className="font-mono text-xs text-gray-500 bg-[#f0eded] px-2 py-0.5 rounded border border-[#e7e7eb]">
-                        {d.id}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#edf3fc] text-[#2864c5] border border-[#bad5f7]">
-                        {d.title}
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-[#1c1b1b] font-medium flex items-center gap-1.5">
-                      <Building2 className="w-3.5 h-3.5 text-gray-400" />
-                      <span>{d.company}</span>
-                      <span className="text-gray-300">•</span>
-                      <span className="text-gray-500">{d.expYears} Years Verified Exp</span>
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#16834a] bg-[#eaf5ef] px-2 py-0.5 rounded border border-[#16834a]/20">
-                        <Mail className="w-3 h-3" /> {d.emailMasked} OTP ✓
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[11px] text-gray-600 bg-[#f6f3f2] px-2 py-0.5 rounded border border-[#e7e7eb]">
-                        <Globe className="w-3 h-3 text-[#2864c5]" /> LinkedIn Verified
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Middle: Services applied & Evidence Rubric */}
-                <div className="flex-1 border-t xl:border-t-0 xl:border-l border-gray-100 pt-3 xl:pt-0 xl:pl-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
-                      Requested Service Accreditations (PRD §9.1)
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {d.services.map((svc) => (
-                        <span
-                          key={svc.code}
-                          className={`px-2 py-1 rounded-md text-xs font-semibold flex items-center gap-1 border ${
-                            svc.status === "approved"
-                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                              : svc.status === "rejected"
-                              ? "bg-red-50 text-red-700 border-red-200"
-                              : "bg-[#f0eded] text-[#1c1b1b] border-[#e7e7eb]"
-                          }`}
-                        >
-                          <span className="font-mono text-[#3828b5] font-bold">{svc.code}</span>
-                          <span>{svc.label}</span>
-                          {svc.status === "approved" && (
-                            <span className="text-emerald-700 text-[10px] font-bold">✓</span>
-                          )}
-                        </span>
-                      ))}
-                    </div>
-                    <p className="mt-2 text-[11px] text-gray-500 flex items-center gap-1">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>{d.proofNote}</span>
-                    </p>
-                  </div>
-
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
-                      Dual-Control Signatures (PRD §9.1)
-                    </span>
-                    <div className="space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-gray-700 flex items-center gap-1.5">
-                          {d.examiner1.signed ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[#16834a]" />
-                          ) : (
-                            <Clock className="w-3.5 h-3.5 text-gray-400" />
-                          )}
-                          <span>
-                            <strong>Examiner 1:</strong> {d.examiner1.name}
-                          </span>
-                        </span>
-                        <span
-                          className={`font-mono text-[10px] font-bold ${
-                            d.examiner1.signed ? "text-[#16834a]" : "text-gray-400"
-                          }`}
-                        >
-                          {d.examiner1.signed ? "SIGNED" : "UNASSIGNED"}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-gray-700 flex items-center gap-1.5">
-                          {d.examiner2.signed ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[#16834a]" />
-                          ) : (
-                            <RotateCcw className="w-3.5 h-3.5 text-amber-600 animate-spin" />
-                          )}
-                          <span>
-                            <strong>Examiner 2:</strong> {d.examiner2.name}
-                          </span>
-                        </span>
-                        <span
-                          className={`font-mono text-[10px] font-bold ${
-                            d.examiner2.signed ? "text-[#16834a]" : "text-[#a7670b]"
-                          }`}
-                        >
-                          {d.examiner2.signed ? "SIGNED" : "PENDING CO-SIGN"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right: SLA & Action Buttons */}
-                <div className="flex flex-col sm:flex-row xl:flex-col items-end justify-between gap-3 shrink-0 pt-3 xl:pt-0 border-t xl:border-t-0 border-gray-100">
-                  <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                    <Clock
-                      className={`w-4 h-4 ${
-                        d.slaUrgent ? "text-red-500 animate-pulse" : "text-amber-600"
-                      }`}
-                    />
-                    <span>
-                      Review SLA:{" "}
-                      <strong
-                        className={`font-mono ${
-                          d.slaUrgent ? "text-red-600 font-bold" : "text-[#1c1b1b]"
-                        }`}
-                      >
-                        {d.slaLeft}
-                      </strong>
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <button
-                      onClick={() => handleInspectDossier(d)}
-                      className="px-3 py-1.5 text-xs font-semibold text-gray-700 hover:text-[#1c1b1b] hover:bg-gray-100 rounded-lg border border-[#e7e7eb] transition-colors flex items-center gap-1"
-                    >
-                      <Eye className="w-3.5 h-3.5 text-gray-500" />
-                      <span>Inspect</span>
-                    </button>
-
-                    <button
-                      onClick={() => setRejectingDossier(d)}
-                      className="px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg border border-red-200 transition-colors"
-                    >
-                      Reject
-                    </button>
-
-                    <button
-                      onClick={() => handleSign(d.id)}
-                      disabled={isMutating}
-                      className="px-3.5 py-1.5 text-xs font-bold text-white bg-[#3828b5] hover:bg-[#2e2195] rounded-lg shadow-xs transition-all flex items-center gap-1.5 disabled:opacity-75"
-                    >
-                      <PenTool className="w-3.5 h-3.5" />
-                      <span>
-                        {!d.examiner1.signed
-                          ? "Sign as Examiner 1"
-                          : !d.examiner2.signed
-                          ? "Approve & Co-Sign"
-                          : "Fully Signed"}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      {/* INSPECT DOSSIER MODAL WITH AUDIT LOG & PER-SERVICE APPROVAL (PRD §9.1) */}
-      {selectedDossier && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 space-y-4 max-h-[90vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-              <div className="flex items-center gap-3">
-                <Image
-                  src={selectedDossier.avatarUrl}
-                  alt={selectedDossier.name}
-                  width={40}
-                  height={40}
-                  unoptimized
-                  className="w-10 h-10 rounded-lg object-cover"
-                />
-                <div>
-                  <h3 className="font-bold text-base text-[#1c1b1b] font-heading">
-                    {selectedDossier.name} • {selectedDossier.id}
-                  </h3>
-                  <p className="text-xs text-gray-500">
-                    {selectedDossier.title} @ {selectedDossier.company}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setSelectedDossier(null)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Statutory DPDP Audit Notice (P5 Exit Criteria 3) */}
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2 text-emerald-900">
-                <Lock className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>
-                  <strong>DPDP Act 2023 Article 8 Audit Logged:</strong> Admin inspection event committed to immutable <code className="font-mono bg-white px-1.5 py-0.5 rounded text-emerald-800">public.audit_logs</code>.
-                </span>
-              </div>
-              {auditLoggedId && (
-                <span className="font-mono text-[10px] text-emerald-700 bg-white px-2 py-0.5 rounded border border-emerald-200 shrink-0">
-                  {auditLoggedId.slice(0, 8)}...
-                </span>
-              )}
-            </div>
-
-            {/* Dossier Information Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
-                <span className="text-gray-500 font-bold block text-[10px] uppercase">
-                  Verified Corporate Email
-                </span>
-                <p className="font-mono text-[#1c1b1b] font-semibold">
-                  {selectedDossier.emailMasked}
-                </p>
-                <span className="text-[10px] text-emerald-700">
-                  Domain DNS &amp; OTP token matched.
-                </span>
-              </div>
-
-              <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
-                <span className="text-gray-500 font-bold block text-[10px] uppercase">
-                  Total Experience Bar (PRD §9)
-                </span>
-                <p className="font-bold text-[#1c1b1b]">
-                  {selectedDossier.expYears} Years (Meets Senior Bar)
-                </p>
-                <span className="text-[10px] text-emerald-700">
-                  Tenure &amp; employment credentials verified.
-                </span>
-              </div>
-
-              <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
-                <span className="text-gray-500 font-bold block text-[10px] uppercase">
-                  Employer Proof Document
-                </span>
-                <p className="font-mono text-[#1c1b1b] font-semibold truncate">
-                  {selectedDossier.workProofFile || "Corporate_ID_Redacted.pdf"}
-                </p>
-                <span className="text-[10px] text-[#2864c5]">
-                  Encrypted AES-256 S3 Storage.
-                </span>
-              </div>
-
-              <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
-                <span className="text-gray-500 font-bold block text-[10px] uppercase">
-                  Statutory KYC Identity Document
-                </span>
-                <p className="font-mono text-[#1c1b1b] font-semibold">
-                  {selectedDossier.idDocType?.toUpperCase() || "AADHAAR"}: {selectedDossier.idDocMasked || "•••• •••• 8912"}
-                </p>
-                <span className="text-[10px] text-emerald-700">
-                  DPDP Act masked cold custody.
-                </span>
-              </div>
-            </div>
-
-            {/* Granular Per-Service Approval Toggles (PRD §9.1 & P5 Exit Criteria 2) */}
-            <div className="p-4 bg-white border border-[#e7e7eb] rounded-xl space-y-3">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-2">
-                <div>
-                  <h4 className="font-bold text-xs text-[#1c1b1b]">
-                    Granular Per-Service Rubric Approvals (PRD §9.1)
-                  </h4>
-                  <p className="text-[11px] text-gray-500">
-                    Exit Criteria 2: Approval of one service does not approve another.
-                  </p>
-                </div>
-                <span className="text-[10px] font-bold text-[#3828b5] bg-indigo-50 px-2 py-0.5 rounded">
-                  Dual-Control Desk
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                {selectedDossier.services.map((svc) => (
-                  <div
-                    key={svc.code}
-                    className="p-2.5 rounded-lg bg-gray-50 border border-gray-200 flex items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-[#3828b5] bg-white px-1.5 py-0.5 rounded border border-gray-200 text-[11px]">
-                          {svc.code}
-                        </span>
-                        <span className="font-semibold text-[#1c1b1b]">{svc.label}</span>
-                      </div>
-                      <span className="text-[10px] text-gray-500 block">
-                        Status:{" "}
-                        <strong
-                          className={
-                            svc.status === "approved"
-                              ? "text-emerald-700"
-                              : svc.status === "rejected"
-                              ? "text-red-600"
-                              : "text-amber-700"
-                          }
-                        >
-                          {svc.status.toUpperCase()}
-                        </strong>
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        disabled={isMutating}
-                        onClick={() => handleToggleServiceApproval(svc.code, "approved")}
-                        className={`px-2.5 py-1 rounded text-[11px] font-bold flex items-center gap-1 transition-all ${
-                          svc.status === "approved"
-                            ? "bg-emerald-600 text-white"
-                            : "bg-white border border-gray-200 text-emerald-700 hover:bg-emerald-50"
-                        }`}
-                      >
-                        <Check className="w-3 h-3" />
-                        <span>Approve</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isMutating}
-                        onClick={() => handleToggleServiceApproval(svc.code, "rejected")}
-                        className={`px-2.5 py-1 rounded text-[11px] font-bold flex items-center gap-1 transition-all ${
-                          svc.status === "rejected"
-                            ? "bg-red-600 text-white"
-                            : "bg-white border border-gray-200 text-red-600 hover:bg-red-50"
-                        }`}
-                      >
-                        <X className="w-3 h-3" />
-                        <span>Reject</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Scorecard digest */}
-            <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-lg text-xs space-y-1">
-              <span className="font-bold text-[#3828b5] block">
-                Evidence Artifacts &amp; Test Scorecards
-              </span>
-              <p className="text-[#1c1b1b]">{selectedDossier.scoreNote}</p>
-              <div className="flex items-center gap-2 pt-0.5 font-mono text-[10px] text-gray-600">
-                <FileCode2 className="w-3.5 h-3.5 text-[#3828b5]" />
-                <span>SHA-256 Digest: 0x4f81c9a01948ba281... locked</span>
-              </div>
-            </div>
-
-            {/* Modal Actions */}
-            <div className="flex items-center justify-between pt-3 border-t border-gray-200">
-              <span className="text-xs text-gray-500 font-mono">
-                Dual Signatures Enforced (PRD §9.1)
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setSelectedDossier(null)}
-                  className="px-4 py-2 rounded-lg border border-gray-200 text-gray-700 text-xs font-semibold hover:bg-gray-50"
-                >
-                  Close
-                </button>
-                <button
-                  onClick={() => {
-                    handleSign(selectedDossier.id);
-                    setSelectedDossier(null);
-                  }}
-                  disabled={isMutating}
-                  className="px-4 py-2 rounded-lg bg-[#3828b5] text-white text-xs font-bold hover:bg-[#2e2195] disabled:opacity-75 flex items-center gap-1.5"
-                >
-                  <PenTool className="w-3.5 h-3.5" />
-                  <span>
-                    {!selectedDossier.examiner1.signed
-                      ? "Sign as Examiner 1"
-                      : !selectedDossier.examiner2.signed
-                      ? "Approve & Co-Sign"
-                      : "Signed"}
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
+      {!hasServiceRoleKey && (
+        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>
+            <code>SUPABASE_SERVICE_ROLE_KEY</code> is not set in server env — admin signed URL generation for cross-user private documents requires the service role key.
+          </span>
         </div>
       )}
 
-      {/* REJECTION REASON MODAL */}
-      {rejectingDossier && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-red-200 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-              <div className="flex items-center gap-2 text-red-600 font-bold text-base">
-                <XCircle className="w-5 h-5 text-red-600" />
-                <span>Reject Mentor Application</span>
+      {errorMsg && (
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {bannerMsg && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{bannerMsg}</span>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setTab("pedigree")}
+          className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+            tab === "pedigree"
+              ? "bg-[#5145cd] text-white"
+              : "bg-white border border-[#e7e7eb] text-[#66666f]"
+          }`}
+        >
+          Pedigree Dossiers ({applications.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("qualification")}
+          className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+            tab === "qualification"
+              ? "bg-[#5145cd] text-white"
+              : "bg-white border border-[#e7e7eb] text-[#66666f]"
+          }`}
+        >
+          AI Qualification Queue (
+          {assessments.filter((a) => a.status === "review_required").length}{" "}
+          review)
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("appeals")}
+          className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+            tab === "appeals"
+              ? "bg-[#5145cd] text-white"
+              : "bg-white border border-[#e7e7eb] text-[#66666f]"
+          }`}
+        >
+          Qualification Appeals (
+          {appeals.filter((a) => a.status === "pending").length} open)
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="bg-white border border-[#e7e7eb] rounded-2xl p-12 flex flex-col items-center justify-center">
+          <Loader2 className="w-6 h-6 animate-spin text-[#5145cd] mb-2" />
+          <span className="text-xs text-[#66666f] font-mono">
+            Loading verification records...
+          </span>
+        </div>
+      ) : tab === "pedigree" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Dossier List */}
+          <div className="lg:col-span-5 space-y-3">
+            <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-[#e7e7eb]">
+              {[
+                { key: "all", label: "All" },
+                { key: "pending_queue", label: "Pending / Review" },
+                { key: "approved", label: "Approved" },
+                { key: "rejected", label: "Rejected" },
+              ].map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setStatusFilter(f.key)}
+                  className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
+                    statusFilter === f.key
+                      ? "bg-[#5145cd] text-white"
+                      : "text-[#66666f] hover:text-[#171717]"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            {filteredApplications.length === 0 ? (
+              <div className="bg-white border border-[#e7e7eb] rounded-2xl p-8 text-center text-xs text-[#66666f]">
+                No mentor applications match this filter.
               </div>
-              <button
-                onClick={() => setRejectingDossier(null)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <p className="text-xs text-gray-600 leading-relaxed">
-              Rejecting applicant <strong>{rejectingDossier.name}</strong> ({rejectingDossier.id}).
-              Provide a statutory reason code per PRD §9:
-            </p>
-
-            <select
-              value={rejectionReason}
-              onChange={(e) => setRejectionReason(e.target.value)}
-              className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-xs font-semibold text-gray-800 focus:outline-none focus:border-red-500"
-            >
-              <option value="">Select Statutory Rejection Code</option>
-              <option value="yoe">Tenure under minimum experience requirement (PRD §9.1)</option>
-              <option value="otp">
-                Corporate domain email unverified or personal email supplied
-              </option>
-              <option value="rubric">
-                Failed 8-dimension diagnostic rubric scoring bar (&lt;85%)
-              </option>
-              <option value="policy">
-                Employer moonlight policy non-compliance / conflict of interest
-              </option>
-            </select>
-
-            <div className="flex items-center gap-2 pt-2">
-              <button
-                onClick={() => setRejectingDossier(null)}
-                className="flex-1 py-2 rounded-lg border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                disabled={!rejectionReason || isMutating}
-                onClick={handleRejectConfirm}
-                className="flex-1 py-2 rounded-lg bg-red-600 text-white font-bold hover:bg-red-700 disabled:opacity-50 text-xs shadow-xs"
-              >
-                Confirm Rejection
-              </button>
-            </div>
+            ) : (
+              filteredApplications.map((app) => {
+                const mp = mpMap.get(app.user_id);
+                const selected = selectedMentorId === app.user_id;
+                return (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={() => setSelectedMentorId(app.user_id)}
+                    className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer ${
+                      selected
+                        ? "bg-white border-[#5145cd] shadow-xs"
+                        : "bg-white border-[#e7e7eb] hover:border-[#5145cd]/40"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-sm text-[#171717]">
+                          {app.full_name}
+                        </div>
+                        <div className="text-xs text-[#66666f]">
+                          {app.job_title} • {app.current_employer} ({app.years_of_experience} YoE)
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          app.status === "approved"
+                            ? "bg-emerald-50 text-[#16834a]"
+                            : app.status === "rejected"
+                            ? "bg-red-50 text-red-700"
+                            : "bg-amber-50 text-amber-800"
+                        }`}
+                      >
+                        {app.status}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
+                      <span className="px-2 py-0.5 rounded bg-[#fafafc] border border-[#e7e7eb] font-mono">
+                        {app.employment_type === "employed" ? "Work Email" : "Documentary"}
+                      </span>
+                      {mp?.account_status && mp.account_status !== "active" && (
+                        <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 font-bold uppercase">
+                          Standing: {mp.account_status}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })
+            )}
           </div>
+
+          {/* Detail Inspector */}
+          <div className="lg:col-span-7">
+            {!selectedApp ? (
+              <div className="bg-white border border-[#e7e7eb] rounded-2xl p-10 text-center text-xs text-[#66666f]">
+                Select a mentor dossier from the left queue to inspect credentials and documents.
+              </div>
+            ) : (
+              <div className="bg-white border border-[#e7e7eb] rounded-2xl p-6 space-y-5 shadow-2xs">
+                <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#e7e7eb]">
+                  <div>
+                    <h2 className="text-lg font-extrabold">{selectedApp.full_name}</h2>
+                    <p className="text-xs text-[#66666f]">
+                      {selectedApp.email} • {selectedApp.job_title} @{" "}
+                      {selectedApp.current_employer} ({selectedApp.years_of_experience} YoE)
+                    </p>
+                    {selectedApp.work_email && (
+                      <p className="text-xs mt-1">
+                        Work Email:{" "}
+                        <span className="font-mono font-semibold">
+                          {selectedApp.work_email}
+                        </span>{" "}
+                        ({selectedApp.work_email_verified ? "OTP Verified" : "Unverified"})
+                      </p>
+                    )}
+                    {selectedApp.linkedin_url && (
+                      <a
+                        href={selectedApp.linkedin_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#5145cd] hover:underline mt-1"
+                      >
+                        LinkedIn Profile <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                  <div className="text-right text-xs">
+                    <div className="font-bold">
+                      Standing: {mpMap.get(selectedApp.user_id)?.account_status || "active"}
+                    </div>
+                    <div className="text-[#66666f]">
+                      Services: {selectedApp.requested_services?.join(", ") || "None"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Documents */}
+                <div className="space-y-2">
+                  <div className="text-xs font-bold flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-[#5145cd]" />
+                    Uploaded Verification Documents ({selectedMentorDocs.length})
+                  </div>
+                  {selectedMentorDocs.length === 0 ? (
+                    <p className="text-xs text-[#66666f] bg-[#fafafc] p-3 rounded-xl border border-[#e7e7eb]">
+                      No verification documents uploaded yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {selectedMentorDocs.map((doc) => (
+                        <div
+                          key={doc.id}
+                          className="flex items-center justify-between p-3 rounded-xl bg-[#fafafc] border border-[#e7e7eb] text-xs"
+                        >
+                          <div>
+                            <div className="font-bold">{doc.original_file_name}</div>
+                            <div className="text-[11px] text-[#66666f]">
+                              {doc.document_category} • {Math.round(doc.file_size_bytes / 1024)} KB • Status: {doc.status}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSignedDoc(doc)}
+                            className="px-3 py-1.5 rounded-lg bg-white border border-[#e7e7eb] font-bold text-[#5145cd] hover:bg-[#5145cd]/5 cursor-pointer"
+                          >
+                            Inspect File
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {signedDocPreview && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs flex items-center justify-between">
+                      <span>Signed URL generated for {signedDocPreview.name} (expires in 5m)</span>
+                      <a
+                        href={signedDocPreview.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-bold text-[#5145cd] underline inline-flex items-center gap-1"
+                      >
+                        Open Securely <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                {/* Notes */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold mb-1">
+                      Mentor-Facing Review / More-Info Note
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={reviewerNotes}
+                      onChange={(e) => setReviewerNotes(e.target.value)}
+                      placeholder="Visible to mentor on Verification status card..."
+                      className="w-full p-2.5 rounded-xl bg-[#fafafc] border border-[#e7e7eb] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold mb-1">
+                      Internal Compliance Note (Hidden from Mentor)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={internalNotes}
+                      onChange={(e) => setInternalNotes(e.target.value)}
+                      placeholder="Audit trail note visible only to admins..."
+                      className="w-full p-2.5 rounded-xl bg-[#fafafc] border border-[#e7e7eb] text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={Boolean(mutatingKey)}
+                    onClick={() => runVerificationAction(selectedApp.user_id, "approve")}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#16834a] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Approve Pedigree
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(mutatingKey)}
+                    onClick={() =>
+                      runVerificationAction(selectedApp.user_id, "request_more_info")
+                    }
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <MessageSquarePlus className="w-3.5 h-3.5" /> Request More Info
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(mutatingKey)}
+                    onClick={() => runVerificationAction(selectedApp.user_id, "reject")}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <XCircle className="w-3.5 h-3.5" /> Reject
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(mutatingKey)}
+                    onClick={() => runVerificationAction(selectedApp.user_id, "suspend")}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-red-200 text-red-700 text-xs font-bold cursor-pointer"
+                  >
+                    <Ban className="w-3.5 h-3.5" /> Suspend
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(mutatingKey)}
+                    onClick={() => runVerificationAction(selectedApp.user_id, "reinstate")}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#e7e7eb] text-[#171717] text-xs font-bold cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reinstate
+                  </button>
+                </div>
+
+                {/* Audit Timeline */}
+                <div className="pt-4 border-t border-[#e7e7eb] space-y-2">
+                  <div className="text-xs font-bold flex items-center gap-1.5">
+                    <History className="w-3.5 h-3.5 text-[#5145cd]" />
+                    Verification Audit History
+                  </div>
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                    {selectedMentorEvents.map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="p-2.5 rounded-xl bg-[#fafafc] border border-[#e7e7eb] text-[11px] flex items-center justify-between gap-2"
+                      >
+                        <div>
+                          <span className="font-bold">{ev.event_type}</span>
+                          {ev.is_internal && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 text-[9px] font-bold">
+                              INTERNAL
+                            </span>
+                          )}
+                          {ev.notes && <span className="text-[#66666f]"> — {ev.notes}</span>}
+                        </div>
+                        <span className="text-[#66666f] whitespace-nowrap font-mono text-[10px]">
+                          {new Date(ev.created_at).toLocaleDateString("en-IN")}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : tab === "qualification" ? (
+        <div className="space-y-4">
+          {assessments.length === 0 ? (
+            <div className="bg-white border border-[#e7e7eb] rounded-2xl p-10 text-center text-xs text-[#66666f]">
+              No AI qualification assessments submitted yet.
+            </div>
+          ) : (
+            assessments.map((a) => (
+              <div
+                key={a.id}
+                className="bg-white border border-[#e7e7eb] rounded-2xl p-5 space-y-3 shadow-2xs"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded bg-[#5145cd]/10 text-[#5145cd] font-mono text-xs font-bold">
+                        {a.service_code}
+                      </span>
+                      <span className="font-bold text-sm">
+                        {appNameMap.get(a.mentor_id) || a.mentor_id.slice(0, 8)}
+                      </span>
+                      <span className="text-xs text-[#66666f]">
+                        Attempt #{a.attempt_number}
+                      </span>
+                    </div>
+                    <div className="text-xs text-[#66666f] mt-1">
+                      Total: <strong>{a.total_score ?? 0}%</strong> • Challenger:{" "}
+                      {a.challenger_score ?? 0}/5 • Coaching:{" "}
+                      {a.coaching_score ?? 0}/5 • Alignment:{" "}
+                      {a.alignment_score ?? 0}/5 • Gates:{" "}
+                      {a.critical_gates_passed ? "Passed" : "Failed"}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase ${
+                        a.status === "passed"
+                          ? "bg-emerald-50 text-[#16834a]"
+                          : a.status === "review_required"
+                          ? "bg-amber-50 text-amber-800"
+                          : "bg-red-50 text-red-700"
+                      }`}
+                    >
+                      {a.status}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => runQualificationDecision(a, "approve")}
+                      className="px-3 py-1.5 rounded-lg bg-[#16834a] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => runQualificationDecision(a, "allow_retake")}
+                      className="px-3 py-1.5 rounded-lg bg-[#5145cd] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Allow Retake
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => runQualificationDecision(a, "reject")}
+                      className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {appeals.length === 0 ? (
+            <div className="bg-white border border-[#e7e7eb] rounded-2xl p-10 text-center text-xs text-[#66666f]">
+              No assessment appeals open.
+            </div>
+          ) : (
+            appeals.map((ap) => (
+              <div
+                key={ap.id}
+                className="bg-white border border-[#e7e7eb] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Scale className="w-4 h-4 text-[#5145cd]" />
+                    <span className="font-bold text-sm">
+                      {appNameMap.get(ap.mentor_id) || ap.mentor_id.slice(0, 8)} •{" "}
+                      {ap.service_code}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10px] font-bold uppercase">
+                      {ap.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#171717]">{ap.reason}</p>
+                  {ap.supporting_notes && (
+                    <p className="text-[11px] text-[#66666f]">{ap.supporting_notes}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => runAppealDecision(ap, "approved")}
+                    className="px-3.5 py-2 rounded-xl bg-[#16834a] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Approve Retake
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => runAppealDecision(ap, "rejected")}
+                    className="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-bold cursor-pointer"
+                  >
+                    Uphold Score
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       )}
     </div>

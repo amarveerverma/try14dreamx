@@ -1,21 +1,47 @@
 "use client";
 
 import * as React from "react";
+import { StatusBadge } from "../StatusBadge";
+import { WeeklySlot, DateException, MentorBooking } from "../types";
 import {
-  Globe,
-  Save,
+  Calendar,
+  Clock,
   Plus,
   Trash2,
-  Calendar,
-  Lock,
-  Clock,
-  ShieldCheck,
-  Ban,
+  Save,
+  ChevronLeft,
+  ChevronRight,
+  AlertCircle,
+  CheckCircle2,
+  List,
+  LayoutGrid,
+  Loader2,
 } from "lucide-react";
-import { WeeklySlot, DateException, MentorBooking, getServiceById } from "../types";
-import { StatusBadge } from "../StatusBadge";
 
-const DAYS_OF_WEEK = [
+interface AvailabilityViewProps {
+  weeklySlots: WeeklySlot[];
+  exceptions: DateException[];
+  bookings: MentorBooking[];
+  isAcceptingDirectBookings?: boolean;
+  isAcceptingSmartMatch?: boolean;
+  onSaveAvailability: (
+    slots: WeeklySlot[],
+    prefs?: {
+      isAcceptingDirectBookings?: boolean;
+      isAcceptingSmartMatch?: boolean;
+    }
+  ) => Promise<void> | void;
+  onAddException?: (payload: {
+    exceptionDate: string;
+    exceptionType: "blocked" | "override";
+    startTime?: string;
+    endTime?: string;
+    reason?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteException?: (exceptionId: string) => Promise<void>;
+}
+
+const ORDERED_DAYS = [
   "Monday",
   "Tuesday",
   "Wednesday",
@@ -23,441 +49,695 @@ const DAYS_OF_WEEK = [
   "Friday",
   "Saturday",
   "Sunday",
-];
+] as const;
 
-interface AvailabilityViewProps {
-  weeklySlots: WeeklySlot[];
-  exceptions: DateException[];
-  bookings: MentorBooking[];
-  onSaveAvailability: (slots: WeeklySlot[], exceptions: DateException[]) => void;
+const DAY_NAME_FROM_JS_DAY = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+function parseHours(start: string, end: string): number {
+  const [sh, sm] = start.split(":").map(Number);
+  const [eh, em] = end.split(":").map(Number);
+  if ([sh, sm, eh, em].some((n) => Number.isNaN(n))) return 0;
+  return Math.max(0, (eh * 60 + em - (sh * 60 + sm)) / 60);
+}
+
+function formatDateIso(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 export function AvailabilityView({
-  weeklySlots: initialSlots,
-  exceptions: initialExceptions,
+  weeklySlots,
+  exceptions,
   bookings,
+  isAcceptingDirectBookings = true,
+  isAcceptingSmartMatch = true,
   onSaveAvailability,
+  onAddException,
+  onDeleteException,
 }: AvailabilityViewProps) {
-  const [slots, setSlots] = React.useState<WeeklySlot[]>(initialSlots);
-  const [exceptions, setExceptions] = React.useState<DateException[]>(initialExceptions);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = React.useState(false);
+  const [viewMode, setViewMode] = React.useState<"weekly" | "calendar" | "agenda">(
+    "weekly"
+  );
+  const [slots, setSlots] = React.useState<WeeklySlot[]>(weeklySlots);
+  const [acceptDirect, setAcceptDirect] = React.useState(isAcceptingDirectBookings);
+  const [acceptSmart, setAcceptSmart] = React.useState(isAcceptingSmartMatch);
+  const [isSavingSlots, setIsSavingSlots] = React.useState(false);
 
-  // Add block state
-  const [newDay, setNewDay] = React.useState("Wednesday");
-  const [newStart, setNewStart] = React.useState("19:30");
-  const [newEnd, setNewEnd] = React.useState("21:30");
-  const [slotError, setSlotError] = React.useState<string | null>(null);
+  // New weekly slot inputs
+  const [newDay, setNewDay] = React.useState<string>("Monday");
+  const [newStart, setNewStart] = React.useState("19:00");
+  const [newEnd, setNewEnd] = React.useState("21:00");
 
-  // Add exception state
-  const [excDate, setExcDate] = React.useState("2026-11-20");
-  const [excType, setExcType] = React.useState<"Unavailable" | "Custom Hours">("Unavailable");
-  const [excHours, setExcHours] = React.useState("18:00 – 20:00 IST");
-  const [excReason, setExcReason] = React.useState("");
-  const [excError, setExcError] = React.useState<string | null>(null);
+  // Date exception inputs
+  const [exceptionDate, setExceptionDate] = React.useState("");
+  const [exceptionType, setExceptionType] = React.useState<"blocked" | "override">(
+    "blocked"
+  );
+  const [overrideStart, setOverrideStart] = React.useState("18:00");
+  const [overrideEnd, setOverrideEnd] = React.useState("20:00");
+  const [exceptionReason, setExceptionReason] = React.useState("");
+  const [exceptionError, setExceptionError] = React.useState<string | null>(null);
+  const [isSavingException, setIsSavingException] = React.useState(false);
 
-  const toggleSlot = (id: string) => {
-    setSlots((prev) => prev.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s)));
-    setHasUnsavedChanges(true);
-  };
+  // Month Calendar cursor
+  const [monthCursor, setMonthCursor] = React.useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
 
-  const updateSlotTime = (id: string, field: "startTime" | "endTime", val: string) => {
-    setSlots((prev) => prev.map((s) => (s.id === id ? { ...s, [field]: val } : s)));
-    setHasUnsavedChanges(true);
-  };
+  // Sync live DB props cleanly
+  React.useEffect(() => {
+    setSlots(weeklySlots);
+  }, [weeklySlots]);
 
-  const removeSlot = (id: string) => {
-    setSlots((prev) => prev.filter((s) => s.id !== id));
-    setHasUnsavedChanges(true);
-  };
+  React.useEffect(() => {
+    setAcceptDirect(isAcceptingDirectBookings);
+  }, [isAcceptingDirectBookings]);
 
-  const handleAddSlot = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newStart >= newEnd) {
-      setSlotError("End time must be after start time (24h IST).");
-      return;
-    }
-    const hasOverlap = slots.some(
-      (s) => s.dayOfWeek === newDay && newStart < s.endTime && newEnd > s.startTime
-    );
-    if (hasOverlap) {
-      setSlotError(`Overlaps with an existing ${newDay} window.`);
-      return;
-    }
+  React.useEffect(() => {
+    setAcceptSmart(isAcceptingSmartMatch);
+  }, [isAcceptingSmartMatch]);
 
+  const weeklyHours = React.useMemo(
+    () =>
+      slots
+        .filter((s) => s.enabled)
+        .reduce((acc, s) => acc + parseHours(s.startTime, s.endTime), 0),
+    [slots]
+  );
+
+  const handleAddWeeklySlot = () => {
+    if (newStart >= newEnd) return;
     setSlots((prev) => [
       ...prev,
-      { id: `w-${Date.now()}`, dayOfWeek: newDay, startTime: newStart, endTime: newEnd, enabled: true },
-    ]);
-    setSlotError(null);
-    setHasUnsavedChanges(true);
-  };
-
-  const handleAddException = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!excDate) {
-      setExcError("Please select a valid calendar date.");
-      return;
-    }
-    if (!excReason.trim()) {
-      setExcError("Please enter a short note so you can track this override.");
-      return;
-    }
-
-    setExceptions((prev) => [
-      ...prev,
       {
-        id: `ex-${Date.now()}`,
-        date: excDate,
-        type: excType,
-        customHours: excType === "Custom Hours" ? excHours : undefined,
-        reason: excReason.trim(),
+        id: `slot-${Date.now()}`,
+        dayOfWeek: newDay,
+        startTime: newStart,
+        endTime: newEnd,
+        enabled: true,
       },
     ]);
-    setExcReason("");
-    setExcError(null);
-    setHasUnsavedChanges(true);
   };
 
-  const removeException = (id: string) => {
-    setExceptions((prev) => prev.filter((e) => e.id !== id));
-    setHasUnsavedChanges(true);
+  const handleToggleSlot = (id: string) => {
+    setSlots((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s))
+    );
   };
 
-  const handleSave = () => {
-    const invalid = slots.find((s) => s.startTime >= s.endTime);
-    if (invalid) {
-      setSlotError(`Invalid window on ${invalid.dayOfWeek}: end time must be after start time.`);
+  const handleRemoveSlot = (id: string) => {
+    setSlots((prev) => prev.filter((s) => s.id !== id));
+  };
+
+  const handlePersistWeekly = async () => {
+    setIsSavingSlots(true);
+    try {
+      await onSaveAvailability(slots, {
+        isAcceptingDirectBookings: acceptDirect,
+        isAcceptingSmartMatch: acceptSmart,
+      });
+    } finally {
+      setIsSavingSlots(false);
+    }
+  };
+
+  const handleCreateException = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setExceptionError(null);
+    if (!exceptionDate) {
+      setExceptionError("Select a date for the exception.");
       return;
     }
-    setSlotError(null);
-    onSaveAvailability(slots, exceptions);
-    setHasUnsavedChanges(false);
+    if (!onAddException) return;
+
+    setIsSavingException(true);
+    try {
+      const res = await onAddException({
+        exceptionDate,
+        exceptionType,
+        startTime: exceptionType === "override" ? overrideStart : undefined,
+        endTime: exceptionType === "override" ? overrideEnd : undefined,
+        reason: exceptionReason.trim() || undefined,
+      });
+      if (!res.ok) {
+        setExceptionError(res.error || "Unable to save date exception.");
+      } else {
+        setExceptionDate("");
+        setExceptionReason("");
+      }
+    } finally {
+      setIsSavingException(false);
+    }
   };
 
-  const lockedBookings = bookings.filter(
-    (b) => b.status === "Ready to Join" || b.status === "Confirmed"
-  );
+  // Calendar Grid Computation
+  const calendarDays = React.useMemo(() => {
+    const year = monthCursor.getFullYear();
+    const month = monthCursor.getMonth();
+    const firstDayOfMonth = new Date(year, month, 1);
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const startOffset = (firstDayOfMonth.getDay() + 6) % 7; // Monday = 0
+    const cells: Array<{ date: Date | null; iso: string }> = [];
+
+    for (let i = 0; i < startOffset; i += 1) {
+      cells.push({ date: null, iso: `empty-start-${i}` });
+    }
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const d = new Date(year, month, day);
+      cells.push({ date: d, iso: formatDateIso(d) });
+    }
+    return cells;
+  }, [monthCursor]);
 
   return (
     <div className="space-y-6">
-      {/* 1. Header Bar */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Top Bar */}
+      <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-xs font-semibold text-sky-900">
-                <Globe className="h-3.5 w-3.5" />
-                <span>Operating Timezone: Asia/Kolkata (IST · UTC+05:30)</span>
-              </span>
-              {hasUnsavedChanges ? (
-                <StatusBadge label="Unsaved schedule changes" tone="warning" />
-              ) : (
-                <StatusBadge label="Synced with booking rules" tone="success" />
-              )}
+              <StatusBadge label="Timezone: Asia/Kolkata (IST)" tone="info" />
+              <StatusBadge
+                label={`${weeklyHours.toFixed(1)} hrs / week active`}
+                tone={weeklyHours > 0 ? "success" : "warning"}
+              />
             </div>
-            <h1 className="mt-2 text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
-              Availability &amp; Slot Exceptions
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-zinc-600 max-w-3xl leading-relaxed">
-              Configure recurring weekly IST availability and date-specific exceptions. Confirmed bookings and active checkout holds remain locked server-side to prevent double booking (PRD §10.2 &amp; §10.4).
+            <h2 className="mt-2 text-lg font-bold text-[#171717]">
+              Availability Rules & Session Calendar
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-[#66666f]">
+              Manage recurring weekly windows, date-specific blocks or overrides, and inspect upcoming confirmed bookings.
             </p>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: "weekly", label: "Weekly Slots", icon: Clock },
+                { id: "calendar", label: "Month Calendar", icon: LayoutGrid },
+                { id: "agenda", label: "Agenda & Exceptions", icon: List },
+              ] as const
+            ).map((mode) => {
+              const Icon = mode.icon;
+              const active = viewMode === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setViewMode(mode.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold border transition-colors ${
+                    active
+                      ? "bg-[#5145cd] text-white border-[#5145cd]"
+                      : "bg-[#fafafc] text-[#171717] border-[#e7e7eb] hover:bg-zinc-100"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{mode.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Standing / Global Booking Mode Switches */}
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-[#e7e7eb]">
           <button
             type="button"
-            disabled={!hasUnsavedChanges}
-            onClick={handleSave}
-            className="shrink-0 inline-flex items-center gap-2 rounded-xl bg-[#5145cd] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-45 disabled:cursor-not-allowed transition-colors shadow-xs"
+            onClick={() => setAcceptDirect((v) => !v)}
+            className={`flex items-center justify-between rounded-lg border px-4 py-3 text-left transition-colors ${
+              acceptDirect
+                ? "border-emerald-200 bg-emerald-50/60"
+                : "border-[#e7e7eb] bg-[#fafafc]"
+            }`}
           >
-            <Save className="h-4 w-4" />
-            <span>Save Availability Rules</span>
+            <div>
+              <div className="text-xs font-bold text-[#171717]">
+                Accept Direct Bookings
+              </div>
+              <div className="text-[11px] text-[#66666f]">
+                Allow students to book your calendar windows from your public mentor profile.
+              </div>
+            </div>
+            <CheckCircle2
+              className={`h-5 w-5 shrink-0 ${
+                acceptDirect ? "text-emerald-600" : "text-zinc-300"
+              }`}
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAcceptSmart((v) => !v)}
+            className={`flex items-center justify-between rounded-lg border px-4 py-3 text-left transition-colors ${
+              acceptSmart
+                ? "border-indigo-200 bg-indigo-50/60"
+                : "border-[#e7e7eb] bg-[#fafafc]"
+            }`}
+          >
+            <div>
+              <div className="text-xs font-bold text-[#171717]">
+                Accept Smart Match Dispatch
+              </div>
+              <div className="text-[11px] text-[#66666f]">
+                Receive priority first-to-claim wave alerts when students match your services.
+              </div>
+            </div>
+            <CheckCircle2
+              className={`h-5 w-5 shrink-0 ${
+                acceptSmart ? "text-[#5145cd]" : "text-zinc-300"
+              }`}
+            />
           </button>
         </div>
       </div>
 
-      {/* 2. Main Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left 7 cols: Recurring Weekly Windows */}
-        <div className="lg:col-span-7 space-y-5">
-          <section className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-zinc-200/80 pb-3.5">
+      {/* Mode 1: Recurring Weekly Schedule */}
+      {viewMode === "weekly" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-zinc-900">Weekly Recurring Windows</h2>
-                <p className="text-xs text-zinc-500">Used for Direct Booking calendars and Smart Match eligibility</p>
+                <h3 className="text-sm font-bold text-[#171717]">
+                  Recurring Weekly Windows
+                </h3>
+                <p className="text-xs text-[#66666f]">
+                  Students only see enabled windows after buffer & notice guards.
+                </p>
               </div>
-              <span className="text-xs font-mono text-zinc-500">
-                {slots.filter((s) => s.enabled).length} active blocks
-              </span>
+              <button
+                type="button"
+                disabled={isSavingSlots}
+                onClick={handlePersistWeekly}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-60 transition-colors"
+              >
+                {isSavingSlots ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                <span>Save Schedule to DB</span>
+              </button>
             </div>
 
-            <div className="space-y-3">
-              {DAYS_OF_WEEK.map((day) => {
+            <div className="space-y-2.5">
+              {ORDERED_DAYS.map((day) => {
                 const daySlots = slots.filter((s) => s.dayOfWeek === day);
-
                 return (
                   <div
                     key={day}
-                    className="rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
-                    <div className="w-28 shrink-0">
-                      <span className="text-xs font-bold text-zinc-900">{day}</span>
+                    <div className="w-28 text-xs font-bold text-[#171717]">
+                      {day}
                     </div>
-
-                    {daySlots.length === 0 ? (
-                      <span className="text-xs text-zinc-400 italic flex-1">
-                        No recurring windows configured
-                      </span>
-                    ) : (
-                      <div className="flex-1 flex flex-wrap items-center gap-2">
-                        {daySlots.map((slot) => (
+                    <div className="flex-1 flex flex-wrap gap-2">
+                      {daySlots.length === 0 ? (
+                        <span className="text-xs text-[#66666f]">
+                          No recurring slots configured
+                        </span>
+                      ) : (
+                        daySlots.map((slot) => (
                           <div
                             key={slot.id}
-                            className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${
+                            className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs ${
                               slot.enabled
-                                ? "bg-white border-zinc-300 text-zinc-900 shadow-2xs"
-                                : "bg-zinc-100 border-zinc-200 text-zinc-400"
+                                ? "bg-white border-emerald-300 text-[#171717]"
+                                : "bg-zinc-100 border-zinc-200 text-zinc-500"
                             }`}
                           >
-                            <input
-                              type="checkbox"
-                              checked={slot.enabled}
-                              onChange={() => toggleSlot(slot.id)}
-                              aria-label={`Enable ${day} ${slot.startTime} to ${slot.endTime}`}
-                              className="h-3.5 w-3.5 accent-[#5145cd] rounded cursor-pointer"
-                            />
-                            <input
-                              type="time"
-                              value={slot.startTime}
-                              onChange={(e) => updateSlotTime(slot.id, "startTime", e.target.value)}
-                              aria-label={`${day} start time`}
-                              className="bg-transparent font-mono text-xs focus:outline-none"
-                            />
-                            <span className="text-zinc-400">–</span>
-                            <input
-                              type="time"
-                              value={slot.endTime}
-                              onChange={(e) => updateSlotTime(slot.id, "endTime", e.target.value)}
-                              aria-label={`${day} end time`}
-                              className="bg-transparent font-mono text-xs focus:outline-none"
-                            />
                             <button
                               type="button"
-                              onClick={() => removeSlot(slot.id)}
-                              aria-label={`Remove ${day} window`}
-                              className="text-zinc-400 hover:text-rose-600 transition-colors"
+                              onClick={() => handleToggleSlot(slot.id)}
+                              className="font-mono font-semibold hover:text-[#5145cd]"
+                              title="Toggle active/paused"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              {slot.startTime}–{slot.endTime}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSlot(slot.id)}
+                              className="text-zinc-400 hover:text-rose-600"
+                              title="Remove slot"
+                            >
+                              <Trash2 className="h-3 w-3" />
                             </button>
                           </div>
-                        ))}
-                      </div>
-                    )}
+                        ))
+                      )}
+                    </div>
                   </div>
                 );
               })}
             </div>
+          </div>
 
-            {/* Add Block Form */}
-            <form
-              onSubmit={handleAddSlot}
-              className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 p-3.5 space-y-2.5"
-            >
-              <span className="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
-                <Plus className="h-3.5 w-3.5 text-[#5145cd]" />
-                <span>Add Recurring Weekly Window (IST)</span>
-              </span>
+          {/* Add Slot & Quick Block Card */}
+          <div className="space-y-5">
+            <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-4">
+              <h3 className="text-sm font-bold text-[#171717]">
+                Add Weekly Slot Window
+              </h3>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#66666f] mb-1">
+                    Day of Week
+                  </label>
+                  <select
+                    value={newDay}
+                    onChange={(e) => setNewDay(e.target.value)}
+                    className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs text-[#171717]"
+                  >
+                    {ORDERED_DAYS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <select
-                  value={newDay}
-                  onChange={(e) => setNewDay(e.target.value)}
-                  aria-label="Day of week"
-                  className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-900"
-                >
-                  {DAYS_OF_WEEK.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-
-                <input
-                  type="time"
-                  value={newStart}
-                  onChange={(e) => setNewStart(e.target.value)}
-                  aria-label="Start time"
-                  className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-mono text-zinc-900"
-                />
-                <span className="text-xs text-zinc-500">to</span>
-                <input
-                  type="time"
-                  value={newEnd}
-                  onChange={(e) => setNewEnd(e.target.value)}
-                  aria-label="End time"
-                  className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-mono text-zinc-900"
-                />
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-medium text-[#66666f] mb-1">
+                      Start (IST)
+                    </label>
+                    <input
+                      type="time"
+                      value={newStart}
+                      onChange={(e) => setNewStart(e.target.value)}
+                      className="w-full rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-2 text-xs text-[#171717]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#66666f] mb-1">
+                      End (IST)
+                    </label>
+                    <input
+                      type="time"
+                      value={newEnd}
+                      onChange={(e) => setNewEnd(e.target.value)}
+                      className="w-full rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-2 text-xs text-[#171717]"
+                    />
+                  </div>
+                </div>
 
                 <button
-                  type="submit"
-                  className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
+                  type="button"
+                  onClick={handleAddWeeklySlot}
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3 py-2 text-xs font-semibold text-[#171717] hover:bg-zinc-100"
                 >
-                  Add Block
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Window (Remember to Save)</span>
                 </button>
               </div>
-
-              {slotError && <p className="text-xs font-medium text-rose-600">{slotError}</p>}
-            </form>
-          </section>
-        </div>
-
-        {/* Right 5 cols: Exceptions & Protected Bookings */}
-        <div className="lg:col-span-5 space-y-5">
-          {/* Section: Date-Specific Exceptions */}
-          <section className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 shadow-xs space-y-4">
-            <div className="border-b border-zinc-200/80 pb-3">
-              <h2 className="text-base font-bold text-zinc-900">Date-Specific Exceptions &amp; Blackouts</h2>
-              <p className="text-xs text-zinc-500">Override recurring rules for holidays, travel, or extra open slots</p>
             </div>
 
-            <div className="space-y-2.5">
-              {exceptions.length === 0 ? (
-                <p className="text-xs text-zinc-500 py-2">No date-specific overrides active.</p>
-              ) : (
-                exceptions.map((exc) => (
-                  <div
-                    key={exc.id}
-                    className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 flex items-start justify-between gap-2"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-zinc-900">{exc.date}</span>
-                        <StatusBadge
-                          label={exc.type === "Unavailable" ? "Unavailable" : exc.customHours || "Custom"}
-                          tone={exc.type === "Unavailable" ? "danger" : "info"}
-                          size="sm"
-                        />
-                      </div>
-                      <p className="text-xs text-zinc-600">{exc.reason}</p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => removeException(exc.id)}
-                      aria-label={`Remove exception on ${exc.date}`}
-                      className="text-zinc-400 hover:text-rose-600 p-1"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {/* Add Date Exception Form */}
+            {/* Date Exception Form */}
             <form
-              onSubmit={handleAddException}
-              className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 p-3.5 space-y-2.5"
+              onSubmit={handleCreateException}
+              className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-3"
             >
-              <span className="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
-                {excType === "Unavailable" ? (
-                  <Ban className="h-3.5 w-3.5 text-rose-600" />
-                ) : (
-                  <Calendar className="h-3.5 w-3.5 text-[#5145cd]" />
-                )}
-                <span>Add Date Override</span>
-              </span>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <h3 className="text-sm font-bold text-[#171717]">
+                Block Date / Override Hours
+              </h3>
+              <div>
+                <label className="block text-xs font-medium text-[#66666f] mb-1">
+                  Date
+                </label>
                 <input
                   type="date"
-                  value={excDate}
-                  onChange={(e) => setExcDate(e.target.value)}
-                  aria-label="Override date"
-                  className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-mono text-zinc-900"
+                  value={exceptionDate}
+                  onChange={(e) => setExceptionDate(e.target.value)}
+                  className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs text-[#171717]"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#66666f] mb-1">
+                  Action Type
+                </label>
                 <select
-                  value={excType}
-                  onChange={(e) => setExcType(e.target.value as typeof excType)}
-                  aria-label="Override type"
-                  className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-900"
+                  value={exceptionType}
+                  onChange={(e) =>
+                    setExceptionType(
+                      e.target.value === "override" ? "override" : "blocked"
+                    )
+                  }
+                  className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs text-[#171717]"
                 >
-                  <option value="Unavailable">Unavailable All Day</option>
-                  <option value="Custom Hours">Custom IST Hours</option>
+                  <option value="blocked">Block Full Day</option>
+                  <option value="override">Custom Hours Override</option>
                 </select>
               </div>
 
-              {excType === "Custom Hours" && (
-                <input
-                  type="text"
-                  value={excHours}
-                  onChange={(e) => setExcHours(e.target.value)}
-                  placeholder="e.g. 15:00 – 18:00 IST"
-                  aria-label="Custom IST hours"
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-900"
-                />
+              {exceptionType === "override" && (
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="time"
+                    value={overrideStart}
+                    onChange={(e) => setOverrideStart(e.target.value)}
+                    className="rounded-lg border border-[#e7e7eb] px-2.5 py-2 text-xs"
+                  />
+                  <input
+                    type="time"
+                    value={overrideEnd}
+                    onChange={(e) => setOverrideEnd(e.target.value)}
+                    className="rounded-lg border border-[#e7e7eb] px-2.5 py-2 text-xs"
+                  />
+                </div>
               )}
 
-              <input
-                type="text"
-                value={excReason}
-                onChange={(e) => {
-                  setExcReason(e.target.value);
-                  if (excError) setExcError(null);
-                }}
-                placeholder="Reason (e.g. Personal travel / Weekend mock marathon)"
-                aria-label="Exception reason"
-                className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-900"
-              />
+              <div>
+                <label className="block text-xs font-medium text-[#66666f] mb-1">
+                  Reason (optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g., Release freeze / Travel"
+                  value={exceptionReason}
+                  onChange={(e) => setExceptionReason(e.target.value)}
+                  className="w-full rounded-lg border border-[#e7e7eb] px-3 py-2 text-xs"
+                />
+              </div>
 
-              {excError && <p className="text-xs font-medium text-rose-600">{excError}</p>}
+              {exceptionError && (
+                <div className="flex items-start gap-1.5 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-[11px] text-rose-800">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <span>{exceptionError}</span>
+                </div>
+              )}
 
               <button
                 type="submit"
-                className="w-full rounded-lg bg-zinc-900 px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
+                disabled={isSavingException || !onAddException}
+                className="w-full rounded-lg bg-[#171717] px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-60"
               >
-                Add Date Exception
+                {isSavingException ? "Checking Conflicts..." : "Save Date Exception"}
               </button>
             </form>
-          </section>
-
-          {/* Section: Committed Bookings (Protected) */}
-          <section className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-zinc-900 flex items-center gap-1.5">
-                <Lock className="h-4 w-4 text-[#5145cd]" />
-                <span>Committed Bookings (Protected)</span>
-              </h2>
-              <span className="text-xs text-zinc-500 font-mono">{lockedBookings.length} locked</span>
-            </div>
-
-            <p className="text-xs text-zinc-500">
-              Editing recurring availability affects future open slots only; confirmed student bookings remain protected.
-            </p>
-
-            <div className="space-y-2">
-              {lockedBookings.map((b) => (
-                <div
-                  key={b.id}
-                  className="rounded-lg border border-indigo-100 bg-indigo-50/40 px-3 py-2 text-xs flex items-center justify-between gap-2"
-                >
-                  <div>
-                    <p className="font-semibold text-zinc-900">
-                      {getServiceById(b.serviceId).name} · {b.studentName}
-                    </p>
-                    <p className="text-zinc-600 flex items-center gap-1 mt-0.5 font-mono text-[11px]">
-                      <Clock className="h-3 w-3 text-zinc-400" />
-                      <span>
-                        {b.scheduledDate} · {b.scheduledTime}
-                      </span>
-                    </p>
-                  </div>
-                  <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                </div>
-              ))}
-            </div>
-          </section>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* Mode 2: Interactive Month Calendar */}
+      {viewMode === "calendar" && (
+        <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-[#171717] flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-[#5145cd]" />
+              <span>
+                {monthCursor.toLocaleDateString("en-IN", {
+                  month: "long",
+                  year: "numeric",
+                })}
+              </span>
+            </h3>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setMonthCursor(
+                    (d) => new Date(d.getFullYear(), d.getMonth() - 1, 1)
+                  )
+                }
+                className="rounded-lg border border-[#e7e7eb] p-1.5 hover:bg-zinc-100"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setMonthCursor(
+                    (d) => new Date(d.getFullYear(), d.getMonth() + 1, 1)
+                  )
+                }
+                className="rounded-lg border border-[#e7e7eb] p-1.5 hover:bg-zinc-100"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-7 gap-2 text-center text-[11px] font-semibold text-[#66666f]">
+            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+              <div key={d} className="py-1">
+                {d}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-2">
+            {calendarDays.map((cell) => {
+              if (!cell.date) {
+                return <div key={cell.iso} className="min-h-[82px]" />;
+              }
+              const dayName = DAY_NAME_FROM_JS_DAY[cell.date.getDay()];
+              const hasRecurring = slots.some(
+                (s) => s.enabled && s.dayOfWeek === dayName
+              );
+              const dayExceptions = exceptions.filter((e) => e.date === cell.iso);
+              const dayBookings = bookings.filter((b) =>
+                b.scheduledDate.startsWith(cell.iso)
+              );
+              const isBlocked = dayExceptions.some((e) => e.type === "Unavailable");
+
+              return (
+                <div
+                  key={cell.iso}
+                  onClick={() => {
+                    setExceptionDate(cell.iso);
+                    setViewMode("weekly");
+                  }}
+                  className={`min-h-[84px] rounded-lg border p-2 cursor-pointer transition-colors ${
+                    isBlocked
+                      ? "border-rose-200 bg-rose-50/70"
+                      : dayBookings.length > 0
+                      ? "border-indigo-200 bg-indigo-50/50"
+                      : hasRecurring
+                      ? "border-emerald-200 bg-emerald-50/35"
+                      : "border-[#e7e7eb] bg-[#fafafc]"
+                  }`}
+                >
+                  <div className="text-xs font-bold text-[#171717]">
+                    {cell.date.getDate()}
+                  </div>
+                  <div className="mt-1 space-y-1">
+                    {isBlocked && (
+                      <div className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-800 truncate">
+                        Blocked
+                      </div>
+                    )}
+                    {!isBlocked && hasRecurring && (
+                      <div className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 truncate">
+                        Open Slots
+                      </div>
+                    )}
+                    {dayBookings.map((b) => (
+                      <div
+                        key={b.id}
+                        className="rounded bg-[#5145cd] px-1.5 py-0.5 text-[10px] font-semibold text-white truncate"
+                      >
+                        {b.scheduledTime} {b.serviceId}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Mode 3: Agenda & Exceptions List */}
+      {viewMode === "agenda" && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-3">
+            <h3 className="text-sm font-bold text-[#171717]">
+              Date Exceptions ({exceptions.length})
+            </h3>
+            {exceptions.length === 0 ? (
+              <p className="text-xs text-[#66666f]">
+                No blocked dates or custom hour overrides scheduled.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {exceptions.map((ex) => (
+                  <div
+                    key={ex.id}
+                    className="flex items-center justify-between rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3.5 py-2.5"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-[#171717]">
+                          {ex.date}
+                        </span>
+                        <StatusBadge
+                          label={ex.type}
+                          tone={ex.type === "Unavailable" ? "danger" : "info"}
+                        />
+                      </div>
+                      <p className="mt-1 text-xs text-[#66666f]">
+                        {ex.customHours ? `Hours: ${ex.customHours} • ` : ""}
+                        {ex.reason || "No note"}
+                      </p>
+                    </div>
+                    {onDeleteException && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteException(ex.id)}
+                        className="rounded p-1.5 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
+                        title="Delete exception"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-3">
+            <h3 className="text-sm font-bold text-[#171717]">
+              Upcoming Confirmed Bookings ({bookings.length})
+            </h3>
+            {bookings.length === 0 ? (
+              <p className="text-xs text-[#66666f]">
+                No upcoming sessions booked yet.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {bookings.slice(0, 10).map((b) => (
+                  <div
+                    key={b.id}
+                    className="flex items-center justify-between rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3.5 py-2.5"
+                  >
+                    <div>
+                      <div className="text-xs font-bold text-[#171717]">
+                        {b.studentName} • {b.serviceId}
+                      </div>
+                      <div className="text-[11px] text-[#66666f]">
+                        {b.scheduledDate} • {b.scheduledTime} ({b.durationMinutes} min)
+                      </div>
+                    </div>
+                    <StatusBadge label={b.status} tone="info" />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

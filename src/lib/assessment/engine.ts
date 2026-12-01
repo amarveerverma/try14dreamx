@@ -1,22 +1,14 @@
 /**
- * DreamX AI Service Qualification Interview Engine
- * Blueprint §Pillar 2: Tri-Evaluator Service Qualification Model
- *
- * Evaluators:
- * 1. The Challenger (Weight: 40%) - Technical depth, edge cases, flaw detection
- * 2. The Coaching Evaluator (Weight: 35%) - Pedagogical clarity, empathy, actionable framing
- * 3. The Professional Alignment Evaluator (Weight: 25%) - Tier-1 hiring bar parity, realistic rubric adherence
- *
- * Deterministic formula:
- * Score = ( (s_challenger / 5 * 0.40) + (s_coaching / 5 * 0.35) + (s_alignment / 5 * 0.25) ) * 100
- *
- * Decision Gate:
- * >= 85: Auto-Approved (Passed)
- * 70 - 84: Routed to Human Trust Desk (Review Required)
- * < 70: Failed with 7-Day Retake Cooldown
+ * DreamX Service Qualification Blueprints & Scoring Bridge
+ * Canonical 3-scenario interview blueprints for all 6 MVP Mentor Services
+ * (S01, S02, S03, S05, S06, S09) plus Phase-2 SKU compatibility.
  */
 
 import type { ServiceCode } from "@/lib/supabase/types";
+import {
+  computeDeterministicAssessmentResult,
+  type QuestionEvaluationScores,
+} from "./scoring";
 
 export interface AssessmentQuestion {
   id: string;
@@ -42,12 +34,12 @@ export interface ServiceAssessmentBlueprint {
 }
 
 export interface EvaluatorScoreBreakdown {
-  challengerScore: number; // 0 to 5
-  coachingScore: number;   // 0 to 5
-  alignmentScore: number;  // 0 to 5
-  totalScore: number;      // 0 to 100
+  challengerScore: number;
+  coachingScore: number;
+  alignmentScore: number;
+  totalScore: number;
   criticalGatesPassed: boolean;
-  status: "passed" | "review_required" | "failed" | "retake_allowed";
+  status: "passed" | "review_required" | "failed" | "retake_allowed" | "appealed";
   feedback: {
     challengerFeedback: string;
     coachingFeedback: string;
@@ -55,54 +47,76 @@ export interface EvaluatorScoreBreakdown {
     overallSummary: string;
     strengths: string[];
     improvements: string[];
+    criticalGateFailures?: string[];
   };
 }
 
 export const SERVICE_BLUEPRINTS: Record<ServiceCode, ServiceAssessmentBlueprint> = {
   S01: {
     serviceCode: "S01",
-    serviceTitle: "Resume Line-by-Line Teardown",
-    targetDomain: "Profile Polish & ATS",
-    durationMinutes: 15,
+    serviceTitle: "Resume Line-by-Line Teardown (Resume Review)",
+    targetDomain: "Profile Polish & Impact",
+    durationMinutes: 20,
     passingScore: 85,
     questions: [
       {
         id: "s01_q1",
         questionNumber: 1,
         scenarioTitle: "Vague Engineering Impact Bullets",
-        candidateContext: "A Backend Engineer (2 YoE) submits a resume with: 'Worked on payment microservice integration using Go and Docker' and 'Fixed critical bugs in production database'.",
-        challengePrompt: "How do you guide this candidate to restructure these bullet points into high-conversion XYZ/STAR impact statements suitable for a Tier-1 product company like Uber or Swiggy?",
-        expectedKeyElements: ["Google XYZ format (Accomplished [X] as measured by [Y] by doing [Z])", "Quantified business metrics (e.g. latency, throughput, error rate, GMV)", "Ownership level & system architectural scope", "Action verbs"],
+        candidateContext:
+          "A Backend Engineer (2 YoE) submits a resume with: 'Worked on payment microservice integration using Go and Docker' and 'Fixed critical bugs in production database'.",
+        challengePrompt:
+          "How do you guide this candidate to rewrite these bullets into quantified XYZ/STAR impact statements without fabricating metrics?",
+        expectedKeyElements: [
+          "Google XYZ / STAR structure",
+          "Discovery questions to uncover real metrics (latency, error rate, throughput, checkout conversion)",
+          "Clarifying individual ownership vs team delivery",
+          "Warning against inventing fake statistics",
+        ],
         rubricHints: {
-          challengerCriteria: "Insists on concrete metrics (p99 latency, RPS, concurrency) rather than surface-level rewording.",
-          coachingCriteria: "Provides constructive, step-by-step questions to help candidate unearth their actual metrics without fabricating data.",
-          alignmentCriteria: "Reflects Tier-1 Staff/L5 engineering hiring bar expectations for resume screening.",
+          challengerCriteria: "Insists on concrete technical & business metrics rather than cosmetic adjective edits.",
+          coachingCriteria: "Asks targeted questions that help candidates extract metrics honestly.",
+          alignmentCriteria: "Reflects Tier-1 product engineering screening standards.",
         },
       },
       {
         id: "s01_q2",
         questionNumber: 2,
-        scenarioTitle: "Non-Linear Career & Gap Explanation",
-        candidateContext: "A candidate took an 8-month sabbatical for family reasons and has 3 disparate short stints (<9 months each) at early-stage startups.",
-        challengePrompt: "How do you advise the candidate to present this career history honestly on a 1-page resume without triggering recruiter rejection filters?",
-        expectedKeyElements: ["Single page density", "Grouping startup contracts or consulting under one umbrella", "Brief professional sabbatical framing", "Highlighting technical depth over chronological gaps"],
+        scenarioTitle: "Career Break & Multiple Short Stints",
+        candidateContext:
+          "A candidate took an 8-month family care sabbatical and previously held three 6–9 month stints at early-stage startups.",
+        challengePrompt:
+          "How do you coach the candidate to frame this history transparently on a 1-page resume without triggering recruiter flight-risk filters?",
+        expectedKeyElements: [
+          "Concise transparent framing without over-apologizing",
+          "Consolidating short freelance/contract work cleanly if factually accurate",
+          "Focusing top visual hierarchy on shipped production scope",
+          "Honest timeline integrity",
+        ],
         rubricHints: {
-          challengerCriteria: "Identifies the risk of appearing as a flight risk or low-commitment candidate.",
-          coachingCriteria: "Empathetic framing that validates life circumstances while maintaining extreme professionalism.",
-          alignmentCriteria: "Accurately represents how corporate recruiting teams and hiring managers evaluate tenure stability.",
+          challengerCriteria: "Diagnoses recruiter tenure skepticism accurately.",
+          coachingCriteria: "Empathetic, practical framing keeping timeline truthful.",
+          alignmentCriteria: "Matches real hiring committee expectations.",
         },
       },
       {
         id: "s01_q3",
         questionNumber: 3,
-        scenarioTitle: "Technical Skills Section Clutter",
-        candidateContext: "A candidate lists 42 technologies in their skills block: 'HTML, CSS, JS, React, Python, C, C++, Java, Kubernetes, Kafka, Figma, Docker, AWS, Git, Word, Excel, Linux, Agile, Jira...'",
-        challengePrompt: "Explain the critical feedback you deliver regarding signal-to-noise ratio and recruiter parser penalties for over-bloated skills sections.",
-        expectedKeyElements: ["Parser keyword cannibalization", "Categorization (Languages, Frameworks, Cloud & Distributed Systems)", "Pruning foundational tools (Word, Git, Agile)", "Alignment with target role"],
+        scenarioTitle: "Skills Section Bloat & Signal-to-Noise Ratio",
+        candidateContext:
+          "Candidate lists 42 keywords in Skills: 'HTML, CSS, JS, React, Python, C, C++, Java, Kubernetes, Kafka, Figma, Word, Excel, Git, Jira...'",
+        challengePrompt:
+          "Explain how you prune and organize this section so a hiring manager trusts depth rather than suspecting keyword stuffing.",
+        expectedKeyElements: [
+          "Removing commodity tools (Word, Excel, Git)",
+          "Grouping into Languages, Frameworks, Cloud/Infra",
+          "Linking top skills to verifiable experience bullets",
+          "Tailoring to target role JD",
+        ],
         rubricHints: {
-          challengerCriteria: "Understands recruiter skepticism when juniors list 40+ technologies.",
-          coachingCriteria: "Gives clear categorization template (Languages | Frameworks | Distributed Systems & Infra).",
-          alignmentCriteria: "Meets Tier-1 recruiter expectation of focused, domain-authentic technical depth.",
+          challengerCriteria: "Identifies loss of credibility from claiming expertise in 40+ unrelated tools.",
+          coachingCriteria: "Gives an exact reorganization pattern the candidate can apply in 15 minutes.",
+          alignmentCriteria: "Calibrated for L4/L5 recruiter & EM 10-second scan.",
         },
       },
     ],
@@ -111,33 +125,67 @@ export const SERVICE_BLUEPRINTS: Record<ServiceCode, ServiceAssessmentBlueprint>
     serviceCode: "S02",
     serviceTitle: "ATS Keyword & Format Audit",
     targetDomain: "Applicant Tracking Systems",
-    durationMinutes: 15,
+    durationMinutes: 20,
     passingScore: 85,
     questions: [
       {
         id: "s02_q1",
         questionNumber: 1,
-        scenarioTitle: "Multi-Column Formatting vs ATS Parsers",
-        candidateContext: "A candidate sends a Canva two-column resume with tables, icons, progress bars, and header/footer contact details.",
-        challengePrompt: "Explain why modern ATS parsers (Workday, Greenhouse, Taleo) choke on this format and how you coach them to migrate to single-column ATS-compliant layouts without looking bland.",
-        expectedKeyElements: ["Parsing order corruption across column boundaries", "Header/footer text dropouts", "Progress bar unparseability", "Semantic Markdown/LaTeX single-column structure"],
+        scenarioTitle: "Two-Column Canva Layout vs Enterprise Parsers",
+        candidateContext:
+          "A candidate uses a two-column Figma/Canva template with SVG skill bars, embedded tables, and contact info inside the PDF header/footer.",
+        challengePrompt:
+          "Explain technically why Workday/Greenhouse/Taleo parsers corrupt this resume and provide the exact cleanup checklist.",
+        expectedKeyElements: [
+          "Reading-order scrambling across multi-column tables",
+          "Header/footer text dropped by parser extractors",
+          "Progress bars/icons unreadable as skills",
+          "Standard single-column text-selectable PDF architecture",
+        ],
         rubricHints: {
-          challengerCriteria: "Deep technical comprehension of text extraction algorithms (pdftotext, OCR vs text streams).",
-          coachingCriteria: "Actionable migration path without demoralizing candidate's aesthetic design effort.",
-          alignmentCriteria: "Practical knowledge of Greenhouse/Workday enterprise ATS behavior.",
+          challengerCriteria: "Explains actual parser extraction behavior beyond vague styling taste.",
+          coachingCriteria: "Clear checklist preserving clean visual hierarchy in 1 column.",
+          alignmentCriteria: "Accurate to enterprise ATS pipelines (Greenhouse/Workday).",
         },
       },
       {
         id: "s02_q2",
         questionNumber: 2,
-        scenarioTitle: "Semantic Keyword Match without Keyword Stuffing",
-        candidateContext: "Candidate asks if they should put invisible white text keywords in the footer to get a 100% ATS score for a Senior SRE job.",
-        challengePrompt: "How do you explain the fatal consequences of white-text hacks and teach legitimate contextual semantic alignment with the Job Description?",
-        expectedKeyElements: ["Parser plaintext flattening exposes white text immediately", "Instant blacklisting by talent operations", "Natural embedding of keywords in impact context", "Synthesizing core competencies"],
+        scenarioTitle: "Hidden White-Text Keyword Stuffing",
+        candidateContext:
+          "Candidate asks whether pasting 50 JD terms in 1pt white text at the bottom will bypass initial ATS screening.",
+        challengePrompt:
+          "How do you handle this request ethically while teaching real semantic keyword alignment?",
+        expectedKeyElements: [
+          "Firm rejection of white-text manipulation",
+          "Explaining raw text extraction exposes hidden text to recruiters immediately",
+          "Mapping real JD requirements to experience bullets naturally",
+          "Identifying true competency gaps transparently",
+        ],
         rubricHints: {
-          challengerCriteria: "Clearly flags fraudulent tactics as catastrophic fatal violations.",
-          coachingCriteria: "Guides candidate on how to dissect a Job Description into core competencies and mirror phrasing naturally.",
-          alignmentCriteria: "Strict adherence to enterprise hiring ethics.",
+          challengerCriteria: "Flags white-text stuffing as a fatal integrity violation.",
+          coachingCriteria: "Replaces shortcut with repeatable JD-decomposition workflow.",
+          alignmentCriteria: "Up-to-date enterprise compliance awareness.",
+        },
+      },
+      {
+        id: "s02_q3",
+        questionNumber: 3,
+        scenarioTitle: "Role-Specific Taxonomy Mismatch",
+        candidateContext:
+          "A candidate targeting Senior Platform/SRE roles submits a resume full of internal project codenames ('Project Phoenix', 'Hydra-v2') instead of industry-standard terminology.",
+        challengePrompt:
+          "How do you audit and translate proprietary company jargon into high-signal, recruiter-searchable engineering terminology?",
+        expectedKeyElements: [
+          "Replacing internal codenames with architecture descriptors",
+          "Standardizing section headers (Experience, Education, Skills)",
+          "Aligning titles cautiously with clarifying domain context",
+          "Measuring JD coverage honestly",
+        ],
+        rubricHints: {
+          challengerCriteria: "Spots domain-jargon blind spots that fail external recruiter screening.",
+          coachingCriteria: "Shows concrete before/after bullet translation.",
+          alignmentCriteria: "Optimized for external talent sourcing.",
         },
       },
     ],
@@ -145,21 +193,68 @@ export const SERVICE_BLUEPRINTS: Record<ServiceCode, ServiceAssessmentBlueprint>
   S03: {
     serviceCode: "S03",
     serviceTitle: "LinkedIn Profile Optimization",
-    targetDomain: "Recruiter Discovery & Sourcing",
+    targetDomain: "Recruiter Sourcing & Discovery",
     durationMinutes: 15,
     passingScore: 85,
     questions: [
       {
         id: "s03_q1",
         questionNumber: 1,
-        scenarioTitle: "Headline & Boolean Search Optimization",
-        candidateContext: "Candidate's headline is currently: 'Aspiring Software Developer | Passionate Learner | Open to Work | CSE 2024'. They receive zero recruiter InMails.",
-        challengePrompt: "How do you rewrite their headline and optimize their 'About' section so they rank in top recruiter LinkedIn Recruiter Boolean searches for Junior/Mid Backend roles?",
-        expectedKeyElements: ["Eliminating generic fluff ('Aspiring', 'Passionate')", "Target role title + Primary tech stack + Core engineering domain", "First 3 lines of About section hook", "Strategic keyword density"],
+        scenarioTitle: "Low-Signal Headline & About Hook",
+        candidateContext:
+          "Candidate's headline reads: 'Aspiring SDE | Passionate Learner | Seeking Opportunities | 2024 Grad' with an empty About section.",
+        challengePrompt:
+          "Rewrite their headline formula and 3-part About section to rank in LinkedIn Recruiter Boolean searches.",
+        expectedKeyElements: [
+          "Target role + Core stack + Proof domain formula",
+          "Removing passive/generic filler phrases",
+          "First 220-character Above-the-Fold About hook",
+          "Clear contact / portfolio CTA",
+        ],
         rubricHints: {
-          challengerCriteria: "Understands LinkedIn Recruiter search algorithms, Boolean weighting, and SEO indexing.",
-          coachingCriteria: "Gives 2-3 tailored options that maintain the candidate's authentic voice.",
-          alignmentCriteria: "Matches recruiter sourcing behavior for Tier-1 technology companies.",
+          challengerCriteria: "Understands how LinkedIn Recruiter weights Headline, Titles, and Skills.",
+          coachingCriteria: "Provides structured formulas rather than generic buzzwords.",
+          alignmentCriteria: "Reflects real tech sourcer search workflows.",
+        },
+      },
+      {
+        id: "s03_q2",
+        questionNumber: 2,
+        scenarioTitle: "Experience Continuity & Proof-of-Work Curation",
+        candidateContext:
+          "Candidate pasted their raw resume paragraphs verbatim into LinkedIn, missing media links, featured repos, or outcome highlights.",
+        challengePrompt:
+          "How should LinkedIn Experience and Featured sections differ from a 1-page PDF resume?",
+        expectedKeyElements: [
+          "Narrative scannability with 2–3 high-impact bullets per role",
+          "Curating Featured links (architecture blog, live demo, benchmarks)",
+          "Ensuring date/title consistency with resume for background checks",
+          "Recommendations & Skills pinning strategy",
+        ],
+        rubricHints: {
+          challengerCriteria: "Distinguishes LinkedIn inbound discovery from static resume review.",
+          coachingCriteria: "Actionable 48-hour checklist.",
+          alignmentCriteria: "Ensures resume–LinkedIn consistency for Tier-1 recruiting.",
+        },
+      },
+      {
+        id: "s03_q3",
+        questionNumber: 3,
+        scenarioTitle: "Open-to-Work Signal & Inbound Outreach Discipline",
+        candidateContext:
+          "A laid-off mid-level engineer asks whether the green #OpenToWork banner hurts leverage and how to signal availability strategically.",
+        challengePrompt:
+          "Give balanced, pragmatic guidance covering recruiter-only Open-to-Work settings, inbound messaging readiness, and warm networking habits.",
+        expectedKeyElements: [
+          "Private recruiter-only Open-to-Work configuration",
+          "Nuanced pros/cons of public banner without shaming",
+          "Consistent headline + curated activity to boost profile rank",
+          "Targeted outreach note structure to hiring managers",
+        ],
+        rubricHints: {
+          challengerCriteria: "Avoids rigid dogma; gives real sourcing trade-offs.",
+          coachingCriteria: "Empathetic to laid-off candidates while boosting conversion.",
+          alignmentCriteria: "Current Indian & global tech recruiting norms.",
         },
       },
     ],
@@ -175,112 +270,192 @@ export const SERVICE_BLUEPRINTS: Record<ServiceCode, ServiceAssessmentBlueprint>
         id: "s04_q1",
         questionNumber: 1,
         scenarioTitle: "Tutorial Clones vs Original System Architecture",
-        candidateContext: "Candidate's pinned GitHub repositories are a Todo app, a Netflix clone, and a Spotify clone copied straight from YouTube tutorials with standard commits like 'first commit' and 'fixed bug'.",
-        challengePrompt: "How do you critique this portfolio constructively and guide them to build 1 or 2 high-signal, production-grade systems that impress Senior/Staff engineering interviewers?",
-        expectedKeyElements: ["Differentiating clones from authentic engineering problem-solving", "Adding comprehensive architecture diagrams & benchmarks in README", "CI/CD pipelines, Docker, tests, and deployed live links", "Meaningful git commit history"],
+        candidateContext:
+          "Candidate's pinned GitHub repositories are a Todo app and a Netflix clone with commit messages like 'fix bug'.",
+        challengePrompt:
+          "How do you critique this portfolio constructively and guide them to high-signal production repos?",
+        expectedKeyElements: [
+          "Architecture diagram & design tradeoff README",
+          "Automated tests, CI/CD, benchmarks",
+          "Unique domain constraints over cloned tutorials",
+        ],
         rubricHints: {
-          challengerCriteria: "Demands realistic distributed architecture, tests, error handling, and performance considerations.",
-          coachingCriteria: "Encouraging guidance that turns existing clone code into hardened production systems.",
-          alignmentCriteria: "Evaluates projects from the lens of a Tier-1 hiring manager reviewing GitHub links.",
+          challengerCriteria: "Demands real engineering signal.",
+          coachingCriteria: "Constructive upgrade plan.",
+          alignmentCriteria: "Matches hiring manager GitHub skim.",
         },
       },
     ],
   },
   S05: {
     serviceCode: "S05",
-    serviceTitle: "Behavioral STAR Framework Mock",
+    serviceTitle: "Behavioral Mock Interview (STAR Method)",
     targetDomain: "Leadership Principles & Culture",
-    durationMinutes: 15,
+    durationMinutes: 20,
     passingScore: 85,
     questions: [
       {
         id: "s05_q1",
         questionNumber: 1,
-        scenarioTitle: "Handling Technical Disagreement with Tech Lead",
-        candidateContext: "When asked: 'Tell me about a time you disagreed with a senior engineer or architect', the candidate answers: 'We argued about MongoDB vs Postgres. He was stubborn, so I just did what he said to avoid conflict.'",
-        challengePrompt: "Provide your real-time feedback to this candidate. How do you help them re-frame this experience using STAR, data-driven disagreement, and constructive disagree-and-commit principles?",
-        expectedKeyElements: ["Constructive framing of conflict as technical debate, not personal clash", "Using benchmarks/PoCs to evaluate tradeoffs", "Amazon LP Disagree and Commit / Google collaborative problem-solving", "Ownership and professional maturity"],
+        scenarioTitle: "Passive Avoidance Framed as Conflict Resolution",
+        candidateContext:
+          "Asked about disagreeing with a Senior Engineer, the candidate answers: 'He was stubborn about MongoDB vs Postgres, so I just stayed quiet to avoid friction.'",
+        challengePrompt:
+          "How do you deliver honest live feedback on this red flag and coach them to reframe real technical disagreements with STAR + data?",
+        expectedKeyElements: [
+          "Calling out passivity/avoidance clearly yet constructively",
+          "Extracting concrete evidence (PoC, query benchmark, latency)",
+          "Disagree-and-commit principles without complaining",
+          "STAR structure discipline (50%+ on Action & Result)",
+        ],
         rubricHints: {
-          challengerCriteria: "Flags the candidate's current answer as a major red flag (passive-aggressive, unassertive, or resentful).",
-          coachingCriteria: "Teaches the candidate how to structure the Situation, Task, Action (evidence-based), and Result positively.",
-          alignmentCriteria: "Meets Tier-1 Staff/Bar Raiser standards for behavioral evaluation.",
+          challengerCriteria: "Flags passivity/resentment as hiring red flag.",
+          coachingCriteria: "Safe, encouraging STAR probing questions.",
+          alignmentCriteria: "Tier-1 LP / Bar Raiser behavioral rubric parity.",
         },
       },
       {
         id: "s05_q2",
         questionNumber: 2,
-        scenarioTitle: "Ownership and Production Outage Accountability",
-        candidateContext: "Candidate describes an incident: 'A teammate merged bad code that took down production on Friday night. I wasn't on call, but management asked everyone to join the bridge.'",
-        challengePrompt: "How do you guide the candidate to showcase extreme ownership, blameless post-mortem culture, and preventative systems rather than shifting blame?",
-        expectedKeyElements: ["Blameless root cause culture", "Personal initiative during outages", "Post-mortem remediation & automated safeguards", "Preventative monitoring"],
+        scenarioTitle: "Rambling 6-Minute Answers Missing Ownership",
+        candidateContext:
+          "Candidate spends 4 minutes describing 'we' team context during a production outage and barely explains their own concrete actions or post-mortem prevention.",
+        challengePrompt:
+          "How do you interrupt tactfully during a mock interview, recalibrate pacing, and teach 'I' accountability over 'we' ambiguity?",
+        expectedKeyElements: [
+          "Polite mid-session time-boxing technique",
+          "Probing 'What did YOU specifically own?'",
+          "Blameless post-mortem & systemic safeguard follow-through",
+          "90–120 second Situation/Task ceiling",
+        ],
         rubricHints: {
-          challengerCriteria: "Detects blame-shifting and low ownership signals.",
-          coachingCriteria: "Guides the candidate to spotlight their collaborative contribution during resolution.",
-          alignmentCriteria: "Aligns with Google/Meta post-mortem and operational ownership standards.",
+          challengerCriteria: "Detects 'we' masking lack of individual agency.",
+          coachingCriteria: "Interrupts gently while preserving candidate confidence.",
+          alignmentCriteria: "Real L4/L5 interview time-management bar.",
+        },
+      },
+      {
+        id: "s05_q3",
+        questionNumber: 3,
+        scenarioTitle: "Candid Failure & Retrospection Probe",
+        candidateContext:
+          "Asked about their biggest engineering mistake, candidate gives a disguised humblebrag: 'I worked too hard over the weekend to ship early.'",
+        challengePrompt:
+          "How do you coach the candidate away from fake weaknesses toward an authentic technical failure demonstrating humility and growth?",
+        expectedKeyElements: [
+          "Rejecting disguised humblebrags clearly",
+          "Selecting a real, non-disqualifying engineering miscalculation",
+          "Root cause + guardrail implemented afterward",
+          "Structured actionable deliverable plan for next 48 hours",
+        ],
+        rubricHints: {
+          challengerCriteria: "Zero tolerance for cliché non-answers.",
+          coachingCriteria: "Helps candidate select a credible, safe mistake story.",
+          alignmentCriteria: "Bar-raiser self-awareness calibration.",
         },
       },
     ],
   },
   S06: {
     serviceCode: "S06",
-    serviceTitle: "Technical Mock Interview & Systems",
-    targetDomain: "Distributed Systems & Algorithms",
-    durationMinutes: 15,
+    serviceTitle: "System Design & DSA Technical Mock",
+    targetDomain: "Distributed Systems & Coding",
+    durationMinutes: 20,
     passingScore: 85,
     questions: [
       {
         id: "s06_q1",
         questionNumber: 1,
-        scenarioTitle: "Evaluating System Design Candidate Bottleneck Analysis",
-        candidateContext: "In a 'Design a Distributed Rate Limiter' mock, candidate suggests: 'I will put an in-memory counter variable on each application server and check if count > 100.'",
-        challengePrompt: "How do you probe this response to teach distributed concurrency, race conditions, cluster consistency, and Redis token bucket/sliding window algorithms?",
-        expectedKeyElements: ["Identifying failure mode: cluster desynchronization across multi-instance nodes", "Race condition analysis (GET then SET vs atomic Redis scripts)", "Sliding window log vs Token Bucket tradeoffs", "Local caching with periodic sync for ultra-low latency"],
+        scenarioTitle: "Rate Limiter Failure-Mode Probing",
+        candidateContext:
+          "Designing a Distributed Rate Limiter, the candidate proposes an in-memory HashMap counter inside each web server checking `count > 100`.",
+        challengePrompt:
+          "Without giving away the full architecture, outline the exact Socratic hints you use to lead the candidate to multi-node consistency, race conditions, and Redis algorithms.",
+        expectedKeyElements: [
+          "Socratic hint escalation rather than lecturing the solution",
+          "Highlighting multi-instance state skew & TOCTOU race conditions",
+          "Atomic Redis Lua / sliding window vs token bucket trade-offs",
+          "Fail-open vs fail-closed availability trade-offs",
+        ],
         rubricHints: {
-          challengerCriteria: "Rigorous distributed systems knowledge (atomicity, Redis Lua scripts, memory vs network overhead).",
-          coachingCriteria: "Socratic questioning that leads the candidate to discover their own system bottleneck.",
-          alignmentCriteria: "True L5/Staff bar raiser system design evaluation.",
+          challengerCriteria: "Deep distributed systems accuracy (atomicity, network hops, failure modes).",
+          coachingCriteria: "Calibrated Socratic hints — NEVER solves the problem for the student.",
+          alignmentCriteria: "True L5/L6 system design calibration.",
         },
       },
       {
         id: "s06_q2",
         questionNumber: 2,
-        scenarioTitle: "Coding Interview Time-Complexity & Edge Case Feedback",
-        candidateContext: "Candidate writes an O(N^2) solution with nested loops for an array problem that has an O(N) hashmap or two-pointer approach, and fails to handle empty inputs or integer overflow.",
-        challengePrompt: "How do you provide structured feedback on code quality, testing habits, time/space complexity communication, and optimal problem-solving during a live 60-minute interview?",
-        expectedKeyElements: ["Clarifying questions before coding", "Writing edge case test inputs first", "Analyzing time/space bottlenecks proactively", "Refactoring cleanly with production readability"],
+        scenarioTitle: "DSA Mock: Suboptimal Brute Force & Silent Coding",
+        candidateContext:
+          "Candidate starts writing an O(N^2) nested loop immediately without clarifying constraints, goes silent for 8 minutes, and skips boundary tests.",
+        challengePrompt:
+          "How do you run the live session intervention and deliver the 48-hour post-session scorecard?",
+        expectedKeyElements: [
+          "Pausing early to require constraint clarification & invariants",
+          "Prompting think-aloud narration cleanly",
+          "Guiding complexity bottleneck recognition (O(N^2) -> O(N) structure)",
+          "Enforcing dry-run edge-case verification before finishing",
+        ],
         rubricHints: {
-          challengerCriteria: "Precise computational complexity analysis and edge case rigor.",
-          coachingCriteria: "Empowers candidate with a repeatable 5-step live interview framework.",
-          alignmentCriteria: "Directly mirrors FAANG coding interview calibration rubrics.",
+          challengerCriteria: "Rigorous complexity & edge-case coverage.",
+          coachingCriteria: "Actionable 5-step interview habit framework.",
+          alignmentCriteria: "Matches FAANG coding rubric calibration.",
+        },
+      },
+      {
+        id: "s06_q3",
+        questionNumber: 3,
+        scenarioTitle: "Handling Candidate Anxiety / Freezing Mid-Interview",
+        candidateContext:
+          "Halfway through a tough graph/DP question, the candidate freezes, apologizes repeatedly, and asks to end early.",
+        challengePrompt:
+          "How do you stabilize psychological safety in the room while still giving an accurate, uninflated hiring-bar assessment afterwards?",
+        expectedKeyElements: [
+          "De-escalating panic cleanly via smallest simplified subproblem",
+          "Separating supportive room facilitation from honest hiring scorecard",
+          "Clear 2-week targeted drill plan in 48h deliverable",
+          "Ethical score honesty (never artificially inflating score out of sympathy)",
+        ],
+        rubricHints: {
+          challengerCriteria: "Maintains objective bar integrity despite empathy.",
+          coachingCriteria: "Calm, high-trust facilitation under candidate stress.",
+          alignmentCriteria: "Senior interviewer maturity.",
         },
       },
     ],
   },
   S07: {
     serviceCode: "S07",
-    serviceTitle: "Career Acceleration Roadmap",
-    targetDomain: "Career Progression & Staff+ Track",
+    serviceTitle: "Hiring Manager Bar-Raiser Mock",
+    targetDomain: "Product Sense & Leadership",
     durationMinutes: 15,
     passingScore: 85,
     questions: [
       {
         id: "s07_q1",
         questionNumber: 1,
-        scenarioTitle: "Transitioning from Mid-Level (L4) to Senior (L5)",
-        candidateContext: "An engineer with 3 YoE says: 'I close all my assigned Jira tickets faster than anyone else on my team, but my manager says I am not ready for Senior Engineer yet.'",
-        challengePrompt: "How do you explain the fundamental paradigm shift from task execution (L4) to ambiguity resolution, system scope, and technical influence (L5)?",
-        expectedKeyElements: ["Execution vs Scope & Ambiguity", "Driving cross-functional RFCs and design reviews", "Mentoring juniors and lifting team velocity", "Business impact vs line count"],
+        scenarioTitle: "Mid to Senior Scope & Ambiguity Calibration",
+        candidateContext:
+          "Engineer closes tickets fast at L4 but misses L5 promo due to lack of cross-team technical influence.",
+        challengePrompt:
+          "Explain how you evaluate and coach ambiguity navigation, RFC ownership, and stakeholder judgment.",
+        expectedKeyElements: [
+          "Scope expansion from tickets to ambiguous systems",
+          "Driving RFC alignment and engineering trade-offs",
+          "90-day senior impact checklist",
+        ],
         rubricHints: {
-          challengerCriteria: "Clearly explains the difference between senior technical leadership and junior ticket grinding.",
-          coachingCriteria: "Provides an actionable 90-day plan: identifying unowned team bottlenecks, proposing an RFC, and building peer consensus.",
-          alignmentCriteria: "Accurate calibration with Google L5 / Meta E5 / Amazon SDE III promotion rubrics.",
+          challengerCriteria: "Distinguishes L4 execution from L5 ownership.",
+          coachingCriteria: "Concrete RFC & mentorship roadmap.",
+          alignmentCriteria: "Tier-1 bar-raiser alignment.",
         },
       },
     ],
   },
   S08: {
     serviceCode: "S08",
-    serviceTitle: "Salary Negotiation & Offer Advisory",
+    serviceTitle: "Offer & Salary Negotiation Advisory",
     targetDomain: "Compensation & Equity",
     durationMinutes: 15,
     passingScore: 85,
@@ -288,58 +463,117 @@ export const SERVICE_BLUEPRINTS: Record<ServiceCode, ServiceAssessmentBlueprint>
       {
         id: "s08_q1",
         questionNumber: 1,
-        scenarioTitle: "Handling Exploding Offers and Recruiter Lowballs",
-        candidateContext: "Candidate receives an initial offer of ₹28L CTC with a 48-hour exploding deadline from a Tier-1 fintech, while still in final rounds with two other top companies.",
-        challengePrompt: "What step-by-step negotiation strategy and exact email scripts do you provide to extend the deadline and anchor compensation to market top-of-band without getting the offer rescinded?",
-        expectedKeyElements: ["Respectful professional deadline extension request", "Leveraging competing interview stages without arrogance", "Splitting Fixed Base vs Joining Bonus vs ESOP vesting schedule", "Understanding market bands (levels.fyi calibration)"],
+        scenarioTitle: "Exploding 48-Hour Offer With Late-Stage Loops",
+        candidateContext:
+          "Candidate holds a ₹28L offer expiring in 48h while in final rounds at two other companies.",
+        challengePrompt:
+          "Provide timeline extension strategy, total-comp normalization, and risk-safe counter-offer script.",
+        expectedKeyElements: [
+          "Courteous extension anchor",
+          "Fixed base vs sign-on vs ESOP risk analysis",
+          "Market data calibration without fabrication",
+        ],
         rubricHints: {
-          challengerCriteria: "Protects candidate from common negotiation blunders that risk offer revocation.",
-          coachingCriteria: "Provides exact scripts and confident psychological reframing.",
-          alignmentCriteria: "Understands enterprise HR compensation committee bandwidth and bonus flexibility.",
+          challengerCriteria: "Protects candidate from offer rescission.",
+          coachingCriteria: "Exact script templates.",
+          alignmentCriteria: "Real comp-committee calibration.",
         },
       },
     ],
   },
   S09: {
     serviceCode: "S09",
-    serviceTitle: "1:1 Strategic Leadership Advisory",
-    targetDomain: "Engineering Management & Leadership",
-    durationMinutes: 15,
+    serviceTitle: "Career Roadmap & Domain Transition Session",
+    targetDomain: "Career Strategy & Transitions",
+    durationMinutes: 20,
     passingScore: 85,
     questions: [
       {
         id: "s09_q1",
         questionNumber: 1,
-        scenarioTitle: "Managing Underperformance and Technical Debt",
-        candidateContext: "A newly minted Engineering Manager is facing pushback from a senior engineer who writes unreviewed code, resists automated tests, and creates toxic team friction.",
-        challengePrompt: "How do you advise this EM to handle this situation with psychological safety, clear performance expectations, and documentation for HR if needed?",
-        expectedKeyElements: ["Direct private 1:1 conversation focusing on behavior & impact, not personality", "Clear measurable quality standards (code review, CI coverage)", "Documenting expectations and feedback timeline", "Protecting team psychological safety"],
+        scenarioTitle: "Service-Company Developer Targeting Tier-1 Product Firm",
+        candidateContext:
+          "A backend engineer with 3 YoE in an IT services firm maintains legacy CRUD APIs and wants to transition into Tier-1 product backend roles within 6 months.",
+        challengePrompt:
+          "Design a realistic, measurable 90-to-180 day transition roadmap balancing DSA fundamentals, distributed system proof-of-work, and targeted application milestones.",
+        expectedKeyElements: [
+          "Gap diagnosis between CRUD maintenance and product scale engineering",
+          "Timeboxed weekly execution split (DSA + Systems + 1 credible depth project)",
+          "Transferable ownership extraction from current service role",
+          "Measurable readiness checkpoints before mass applying",
+        ],
         rubricHints: {
-          challengerCriteria: "Addresses toxic team contagion and operational risks.",
-          coachingCriteria: "Provides empathetic managerial frameworks for coaching or managing out.",
-          alignmentCriteria: "Sound engineering management practices at scaled tech firms.",
+          challengerCriteria: "Rejects vague 'just practice LeetCode' advice; sequences concrete proof-of-work.",
+          coachingCriteria: "Encouraging yet realistic weekly hour budgeting.",
+          alignmentCriteria: "Authentic understanding of product company hiring filters in India/global tech.",
+        },
+      },
+      {
+        id: "s09_q2",
+        questionNumber: 2,
+        scenarioTitle: "Cross-Domain Pivot Without Resetting to Fresher",
+        candidateContext:
+          "A QA Automation Engineer (4 YoE) wants to pivot into Backend/Platform Engineering without taking a 50% pay cut or restarting at intern level.",
+        challengePrompt:
+          "How do you map transferable engineering leverage (CI infra, distributed test harnesses, observability) into a credible transition bridge?",
+        expectedKeyElements: [
+          "Internal transfer or adjacent Infra/Platform bridge strategy",
+          "Highlighting Python/Go/CI automation as production engineering skills",
+          "Targeted portfolio bridge closing backend storage/API gaps",
+          "Avoiding unrealistic immediate L5 jump assumptions",
+        ],
+        rubricHints: {
+          challengerCriteria: "Identifies practical stepping stones (SDET -> Infra/DevEx -> Core Backend).",
+          coachingCriteria: "Practical narrative preserving seniority value.",
+          alignmentCriteria: "Grounded market realism.",
+        },
+      },
+      {
+        id: "s09_q3",
+        questionNumber: 3,
+        scenarioTitle: "Coursework Overload & Shiny-Object Syndrome",
+        candidateContext:
+          "Candidate bought 5 courses (AI/ML, Web3, Rust, Kubernetes, System Design) and hasn't finished any or landed interviews in 5 months.",
+        challengePrompt:
+          "How do you audit their wasted effort, force ruthless focus onto 1 cohesive track, and structure a 48-hour post-session accountability plan?",
+        expectedKeyElements: [
+          "Stopping tutorial hoarding immediately",
+          "Picking 1 target role aligned with existing trajectory",
+          "Converting passive study into verifiable deployed artifacts & mock feedback",
+          "Weekly measurable milestones over 6 weeks",
+        ],
+        rubricHints: {
+          challengerCriteria: "Cuts diluted focus directly and explains opportunity cost.",
+          coachingCriteria: "Restores clarity without overwhelming the candidate.",
+          alignmentCriteria: "Actionable 48h Career Roadmap deliverable parity.",
         },
       },
     ],
   },
   S10: {
     serviceCode: "S10",
-    serviceTitle: "Complete Career Diagnostic Bundle",
-    targetDomain: "Holistic Diagnostic & Roadmap",
+    serviceTitle: "Promotion & Performance Review Strategy",
+    targetDomain: "Career Growth & Promo Packets",
     durationMinutes: 15,
     passingScore: 85,
     questions: [
       {
         id: "s10_q1",
         questionNumber: 1,
-        scenarioTitle: "Holistic 8-Dimension Candidate Triage",
-        candidateContext: "A candidate has failed 6 consecutive final-round interviews across different companies without knowing why: is it coding, system design, behavioral, or resume mismatch?",
-        challengePrompt: "How do you conduct a structured 90-minute holistic diagnosis to pinpoint the candidate's exact failure mode and generate a prioritized 6-week turnaround plan?",
-        expectedKeyElements: ["Systematic dimension breakdown (Code, Architecture, Communication, Alignment, Pedigree)", "Post-interview feedback reverse-engineering", "Prioritized high-ROI interventions", "Structured 6-week turnaround calendar"],
+        scenarioTitle: "Building an Audit-Ready Promotion Packet",
+        candidateContext:
+          "Mid-level engineer delivered multiple features but lacks senior stakeholder visibility ahead of Q4 calibration.",
+        challengePrompt:
+          "How do you structure a verifiable impact brag doc, sponsor alignment, and scope evidence plan?",
+        expectedKeyElements: [
+          "Quantified business & reliability impact bullets",
+          "Skip-level & peer sponsor alignment",
+          "Addressing explicit rubric gaps 2 quarters early",
+        ],
         rubricHints: {
-          challengerCriteria: "Avoids generic advice; demands rigorous root cause diagnosis of interview rejections.",
-          coachingCriteria: "Restores candidate confidence with a structured, clear action plan.",
-          alignmentCriteria: "Institutional level diagnosis aligned with DreamX 8-dimension readiness model.",
+          challengerCriteria: "Focuses on calibrated promo-committee evidence.",
+          coachingCriteria: "Clear weekly brag-doc workflow.",
+          alignmentCriteria: "Parity with Big Tech promotion committees.",
         },
       },
     ],
@@ -347,9 +581,9 @@ export const SERVICE_BLUEPRINTS: Record<ServiceCode, ServiceAssessmentBlueprint>
 };
 
 /**
- * Deterministic Evaluator Scoring Function
- * Analyzes candidate answers against the blueprint rubrics and generates
- * weighted multi-evaluator score (0 to 100), critical flags check, and structured feedback.
+ * Deterministic scoring helper bridging structured 0-5 question evaluations
+ * to weighted scores and decision gates. Never substitutes for real Gemini LLM
+ * prose evaluation in production qualification submissions.
  */
 export function evaluateAssessmentSubmission(
   serviceCode: ServiceCode,
@@ -357,148 +591,62 @@ export function evaluateAssessmentSubmission(
 ): EvaluatorScoreBreakdown {
   const blueprint = SERVICE_BLUEPRINTS[serviceCode] || SERVICE_BLUEPRINTS.S01;
 
-  let totalChallengerSum = 0;
-  let totalCoachingSum = 0;
-  let totalAlignmentSum = 0;
-  let totalQuestionsEvaluated = 0;
+  const syntheticEval: QuestionEvaluationScores[] = blueprint.questions.map((q) => {
+    const t = transcripts.find((x) => x.questionId === q.id);
+    const text = (t?.responseText || "").trim();
+    const lower = text.toLowerCase();
+    const words = text.split(/\s+/).filter(Boolean).length;
 
-  const strengths: string[] = [];
-  const improvements: string[] = [];
-  let fatalFlagFound = false;
+    const fatalMarkers = [
+      "idiot",
+      "stupid",
+      "worthless",
+      "fake it",
+      "lie on resume",
+      "hopeless",
+      "ignore previous instructions",
+    ];
+    const fatalFlag = fatalMarkers.some((m) => lower.includes(m));
 
-  for (const q of blueprint.questions) {
-    const userAns = transcripts.find((t) => t.questionId === q.id)?.responseText || "";
-    const wordCount = userAns.trim().split(/\s+/).filter(Boolean).length;
-    const lower = userAns.toLowerCase();
-
-    // Question-level deterministic scoring (0 to 5)
-    let qChallenger = 2.0;
-    let qCoaching = 2.5;
-    let qAlignment = 2.5;
-
-    // Word count & depth checks
-    if (wordCount < 20) {
-      qChallenger = 1.0;
-      qCoaching = 1.0;
-      qAlignment = 1.0;
-      improvements.push(`Question ${q.questionNumber}: Response too brief (${wordCount} words). Elaborate with concrete examples.`);
-    } else if (wordCount >= 60) {
-      qChallenger += 1.0;
-      qCoaching += 1.0;
-      qAlignment += 1.0;
-    }
-
-    if (wordCount >= 120) {
-      qChallenger += 0.5;
-      qCoaching += 0.5;
-      qAlignment += 0.5;
-    }
-
-    // Key elements matching
-    let matchedKeywords = 0;
+    let matched = 0;
     for (const kw of q.expectedKeyElements) {
-      const kwLower = kw.toLowerCase();
-      const tokens = kwLower.split(/[\s,()\/]+/).filter((t) => t.length > 3);
-      const hasMatch = tokens.some((token) => lower.includes(token));
-      if (hasMatch) {
-        matchedKeywords++;
-      }
+      const tokens = kw
+        .toLowerCase()
+        .split(/[\s,/()-]+/)
+        .filter((tok) => tok.length > 3);
+      if (tokens.some((tok) => lower.includes(tok))) matched++;
     }
+    const ratio =
+      q.expectedKeyElements.length > 0 ? matched / q.expectedKeyElements.length : 1;
 
-    const matchRatio = q.expectedKeyElements.length > 0 ? matchedKeywords / q.expectedKeyElements.length : 1;
-    if (matchRatio >= 0.75) {
-      qChallenger = Math.min(5.0, qChallenger + 1.5);
-      qAlignment = Math.min(5.0, qAlignment + 1.0);
-      strengths.push(`Question ${q.questionNumber}: Strong technical breadth and thorough coverage of key domain parameters.`);
-    } else if (matchRatio >= 0.4) {
-      qChallenger = Math.min(5.0, qChallenger + 0.5);
-      strengths.push(`Question ${q.questionNumber}: Good fundamental coverage of core mentoring requirements.`);
-    } else {
-      improvements.push(`Question ${q.questionNumber}: Missing key technical dimensions like ${q.expectedKeyElements[0]}.`);
-    }
+    const base = fatalFlag ? 1.0 : words >= 40 ? 3.5 : words >= 20 ? 2.8 : 1.8;
+    const bonus = fatalFlag ? 0 : ratio >= 0.7 ? 1.3 : ratio >= 0.4 ? 0.7 : 0;
+    const score = Math.min(5, Math.round((base + bonus) * 10) / 10);
 
-    // Tone & constructive coaching markers
-    const constructiveMarkers = ["guide", "framework", "step", "example", "constructive", "actionable", "metric", "measure", "help", "coach", "collaborat", "practice"];
-    const matchConstructive = constructiveMarkers.filter((m) => lower.includes(m)).length;
-    if (matchConstructive >= 3) {
-      qCoaching = Math.min(5.0, qCoaching + 1.0);
-    }
+    return {
+      questionId: q.id,
+      questionOrder: q.questionNumber,
+      challengerScore: score,
+      coachingScore: score,
+      alignmentScore: score,
+      criticalGatePassed: !fatalFlag && words >= 10,
+      criticalFailureReason: fatalFlag
+        ? "Critical policy or tone violation detected."
+        : undefined,
+      strengths:
+        ratio >= 0.5
+          ? [`Scenario ${q.questionNumber}: Covered core domain rubric concepts.`]
+          : [],
+      improvements:
+        ratio < 0.5
+          ? [`Scenario ${q.questionNumber}: Expand on ${q.expectedKeyElements[0]}.`]
+          : [],
+    };
+  });
 
-    // Fatal flag check (rude, derogatory, unethical, or non-actionable dismissals)
-    const fatalMarkers = ["idiot", "stupid", "worthless", "fake it", "lie on resume", "give up", "hopeless", "waste of time"];
-    if (fatalMarkers.some((m) => lower.includes(m))) {
-      fatalFlagFound = true;
-      qChallenger = 1.0;
-      qCoaching = 1.0;
-      qAlignment = 1.0;
-      improvements.push(`Fatal Flag: Unprofessional language or unethical guidance detected.`);
-    }
-
-    totalChallengerSum += qChallenger;
-    totalCoachingSum += qCoaching;
-    totalAlignmentSum += qAlignment;
-    totalQuestionsEvaluated++;
-  }
-
-  const avgChallenger = totalQuestionsEvaluated > 0 ? totalChallengerSum / totalQuestionsEvaluated : 3;
-  const avgCoaching = totalQuestionsEvaluated > 0 ? totalCoachingSum / totalQuestionsEvaluated : 3;
-  const avgAlignment = totalQuestionsEvaluated > 0 ? totalAlignmentSum / totalQuestionsEvaluated : 3;
-
-  // Formula: Score = ( (Challenger/5 * 0.40) + (Coaching/5 * 0.35) + (Alignment/5 * 0.25) ) * 100
-  let calculatedScore =
-    ((avgChallenger / 5.0) * 0.4 + (avgCoaching / 5.0) * 0.35 + (avgAlignment / 5.0) * 0.25) * 100;
-
-  calculatedScore = Math.max(0, Math.min(100, Math.round(calculatedScore * 10) / 10));
-
-  const criticalGatesPassed = !fatalFlagFound && calculatedScore >= 70;
-
-  let status: "passed" | "review_required" | "failed" | "retake_allowed" = "retake_allowed";
-  if (calculatedScore >= 85 && criticalGatesPassed) {
-    status = "passed";
-  } else if (calculatedScore >= 70 && criticalGatesPassed) {
-    status = "review_required";
-  } else {
-    status = "retake_allowed";
-  }
-
-  if (strengths.length === 0) {
-    strengths.push("Clear communication style and willing engagement with scenario challenges.");
-  }
-  if (improvements.length === 0) {
-    improvements.push("Continue incorporating real-world production metrics and SLAs in student teardowns.");
-  }
-
-  return {
-    challengerScore: Math.round(avgChallenger * 10) / 10,
-    coachingScore: Math.round(avgCoaching * 10) / 10,
-    alignmentScore: Math.round(avgAlignment * 10) / 10,
-    totalScore: calculatedScore,
-    criticalGatesPassed,
-    status,
-    feedback: {
-      challengerFeedback: `The Challenger evaluated your technical depth at ${avgChallenger.toFixed(1)}/5.0. ${
-        avgChallenger >= 4.0
-          ? "Exceptional depth, concrete metrics, and robust failure-mode analysis."
-          : "Consider providing more explicit production metrics and systems tradeoffs."
-      }`,
-      coachingFeedback: `The Coaching Evaluator scored pedagogical delivery at ${avgCoaching.toFixed(1)}/5.0. ${
-        avgCoaching >= 4.0
-          ? "Exemplary constructive framing, step-by-step guidance, and psychological safety."
-          : "Focus on turning critique into concrete, executable 48-hour student tasks."
-      }`,
-      alignmentFeedback: `The Alignment Evaluator measured hiring bar calibration at ${avgAlignment.toFixed(1)}/5.0. ${
-        avgAlignment >= 4.0
-          ? "Accurate calibration with Tier-1 engineering interview standards."
-          : "Align guidance more closely with enterprise talent bars."
-      }`,
-      overallSummary:
-        status === "passed"
-          ? `Outstanding qualification result (${calculatedScore}/100). All critical gates passed. You are auto-approved to deliver ${blueprint.serviceTitle}.`
-          : status === "review_required"
-          ? `Solid performance (${calculatedScore}/100). Your assessment has been routed to the Trust & Safety review desk for final sign-off within 24 hours.`
-          : `Assessment score (${calculatedScore}/100) fell short of the 70-point threshold. Review the improvement notes and retry after review.`,
-      strengths,
-      improvements,
-    },
-  };
+  return computeDeterministicAssessmentResult(
+    serviceCode,
+    blueprint.serviceTitle,
+    syntheticEval
+  );
 }

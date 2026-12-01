@@ -39,33 +39,18 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // 2. Fetch Calling User's Profile
+    // 2. Fetch Calling User's Authoritative Role & Standing
     const { data: profile } = await supabase
       .from("profiles")
-      .select("id, role, email, full_name")
+      .select("id, role, email, full_name, account_status")
       .eq("id", user.id)
       .maybeSingle();
 
-    const isPlatformOwner =
-      user.email?.toLowerCase().includes("amarveer") ||
-      user.email?.toLowerCase() === "vermaamarveer0@gmail.com" ||
-      user.email?.toLowerCase() === "admin@dreamx.in";
-
-    const isAdmin = profile?.role === "admin" || isPlatformOwner;
-
-    if (!isAdmin) {
+    if (profile?.role !== "admin" || profile?.account_status !== "active") {
       return NextResponse.json(
-        { error: "Forbidden: Super Administrator privileges required." },
+        { error: "Forbidden: Active Super Administrator privileges required." },
         { status: 403 }
       );
-    }
-
-    // If platform owner is not marked as admin in DB, auto-promote them
-    if (isPlatformOwner && profile?.role !== "admin") {
-      await supabase
-        .from("profiles")
-        .update({ role: "admin" })
-        .eq("id", user.id);
     }
 
     // 3. Fetch Real Live System Metrics

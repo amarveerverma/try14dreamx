@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
         p_admin_id: user.id,
         p_substantiated: substantiated,
         p_ruling_notes: rulingNotes,
-        p_custom_refund_paise: customRefundPaise ? Number(customRefundPaise) : null,
+        p_custom_refund_paise: customRefundPaise ? Number(customRefundPaise) : undefined,
       }
     );
 
