@@ -7,7 +7,12 @@ export default function BookingsRedirectPage() {
   const router = useRouter();
 
   React.useEffect(() => {
-    router.replace("/dashboard?tab=bookings");
+    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const orderId = params?.get("order_id");
+    const target = orderId
+      ? `/dashboard?tab=bookings&order_id=${encodeURIComponent(orderId)}`
+      : "/dashboard?tab=bookings";
+    router.replace(target);
   }, [router]);
 
   return (

@@ -19,6 +19,12 @@ import {
   ArrowLeft,
   Clock,
   Loader2,
+  MapPin,
+  Languages,
+  Globe,
+  FileText,
+  Upload,
+  CreditCard,
 } from "lucide-react";
 
 export interface PublicServiceItem {
@@ -29,7 +35,7 @@ export interface PublicServiceItem {
   pricePaise: number;
   isCustomPriced: boolean;
   deliverable: string;
-  isActiveForBookings: boolean;
+  isActiveForBookings?: boolean;
 }
 
 export interface PublicSlotDay {
@@ -40,6 +46,7 @@ export interface PublicSlotDay {
 
 export interface HydratedMentorProfile {
   id: string;
+  slug?: string;
   name: string;
   avatarUrl: string | null;
   employer: string;
@@ -47,10 +54,15 @@ export interface HydratedMentorProfile {
   headline: string | null;
   bio: string | null;
   linkedinUrl: string | null;
+  portfolioUrl?: string | null;
+  location?: string | null;
+  languages?: string[];
+  specialization?: string | null;
+  skills?: string[];
   experienceYears: number;
   domains: string[];
   verificationStatus: string;
-  accountStatus: string;
+  accountStatus?: string;
   isAdvanced: boolean;
   slaComplianceRate: number;
   completedSessionsCount: number;
@@ -82,6 +94,17 @@ export interface HydratedMentorProfile {
   }>;
 }
 
+interface HeldBookingOrder {
+  bookingId: string;
+  bookingRef: string;
+  amountPaise: number;
+  holdExpiresAt?: string;
+  provider: string;
+  orderId: string;
+  paymentSessionId?: string;
+  checkoutUrl?: string;
+}
+
 export function MentorProfileView({
   mentor,
 }: {
@@ -97,10 +120,69 @@ export function MentorProfileView({
   );
   const [notes, setNotes] = React.useState("");
   const [claiming, setClaiming] = React.useState(false);
+  const [confirming, setConfirming] = React.useState(false);
+  const [heldOrder, setHeldOrder] = React.useState<HeldBookingOrder | null>(null);
+  const [confirmedRef, setConfirmedRef] = React.useState<string | null>(null);
+  const [attachResume, setAttachResume] = React.useState(true);
+  const [savedResumeUrl, setSavedResumeUrl] = React.useState<string | null>(null);
+  const [savedResumeName, setSavedResumeName] = React.useState<string | null>(null);
+  const [uploadingResume, setUploadingResume] = React.useState(false);
   const [claimMsg, setClaimMsg] = React.useState<{
     type: "error" | "success";
     text: string;
   } | null>(null);
+
+  React.useEffect(() => {
+    if (!isAuthenticated || !user || user.id === mentor.id) return;
+    let active = true;
+    fetch("/api/student/resume")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d?.success) return;
+        if (d.resumeUrl) {
+          setSavedResumeUrl(d.resumeUrl);
+          setSavedResumeName(d.resumeFileName || "Saved Resume");
+        }
+      })
+      .catch(() => {
+        // Optional resume prefill should not block viewing profile
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, user, mentor.id]);
+
+  const handleUploadInlineResume = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setClaimMsg(null);
+    setUploadingResume(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/student/resume", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || "Failed to upload resume.");
+      }
+      setSavedResumeUrl(data.resumeUrl);
+      setSavedResumeName(data.resumeFileName || file.name);
+      setAttachResume(true);
+    } catch (err: unknown) {
+      setClaimMsg({
+        type: "error",
+        text: err instanceof Error ? err.message : "Could not upload resume.",
+      });
+    } finally {
+      setUploadingResume(false);
+      e.target.value = "";
+    }
+  };
 
   const selectedService = mentor.services[selectedServiceIdx] || null;
   const selectedDay = mentor.upcomingDays[selectedDayIdx] || null;
@@ -115,8 +197,16 @@ export function MentorProfileView({
 
   const handleBookSession = async () => {
     setClaimMsg(null);
+    setConfirmedRef(null);
     if (!isAuthenticated || !user) {
-      router.push(`/login?returnUrl=/mentors/${mentor.id}`);
+      router.push(`/login?returnUrl=/mentors/${mentor.slug || mentor.id}`);
+      return;
+    }
+    if (user.id === mentor.id) {
+      setClaimMsg({
+        type: "error",
+        text: "You cannot book a session with your own mentor profile.",
+      });
       return;
     }
     if (!mentor.isPublished) {
@@ -154,6 +244,8 @@ export function MentorProfileView({
           sessionStart: startIso,
           sessionEnd: endIso,
           preSessionNotes: notes.trim() || undefined,
+          resumeUrl:
+            attachResume && savedResumeUrl ? savedResumeUrl : undefined,
         }),
       });
       const data = await res.json();
@@ -161,9 +253,21 @@ export function MentorProfileView({
         throw new Error(data?.error || "Could not hold booking slot.");
       }
 
+      const bookingRef = data.bookingRef || data.booking_ref || data.bookingId;
+      const order: HeldBookingOrder = {
+        bookingId: data.bookingId,
+        bookingRef,
+        amountPaise: Number(data.amountPaise || selectedService.pricePaise),
+        holdExpiresAt: data.holdExpiresAt,
+        provider: data.paymentOrder?.provider || "cashfree",
+        orderId: data.paymentOrder?.orderId || bookingRef,
+        paymentSessionId: data.paymentOrder?.paymentSessionId,
+        checkoutUrl: data.paymentOrder?.checkoutUrl,
+      };
+      setHeldOrder(order);
       setClaimMsg({
         type: "success",
-        text: `Slot held (Ref: ${data.booking_ref}). Complete checkout in your Student Dashboard -> Bookings.`,
+        text: `Slot held for 10 minutes (Ref: ${bookingRef}). Complete payment below to lock your session.`,
       });
     } catch (err: unknown) {
       setClaimMsg({
@@ -172,6 +276,40 @@ export function MentorProfileView({
       });
     } finally {
       setClaiming(false);
+    }
+  };
+
+  const handleConfirmTestCheckout = async () => {
+    if (!heldOrder) return;
+    setClaimMsg(null);
+    setConfirming(true);
+    try {
+      const res = await fetch("/api/checkout/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingId: heldOrder.bookingId,
+          orderId: heldOrder.orderId,
+          paymentReference: `test_pay_${heldOrder.orderId}_${Date.now()}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || "Could not confirm booking payment.");
+      }
+      setConfirmedRef(heldOrder.bookingRef);
+      setHeldOrder(null);
+      setClaimMsg({
+        type: "success",
+        text: `Booking confirmed! Reference: ${heldOrder.bookingRef}. You can now manage this session in your Student Dashboard.`,
+      });
+    } catch (err: unknown) {
+      setClaimMsg({
+        type: "error",
+        text: err instanceof Error ? err.message : "Payment confirmation failed.",
+      });
+    } finally {
+      setConfirming(false);
     }
   };
 
@@ -241,15 +379,44 @@ export function MentorProfileView({
                   <p className="text-sm font-medium text-[#66666f]">
                     {mentor.jobTitle} @ {mentor.employer} • {mentor.experienceYears}+ YoE
                   </p>
-                  {mentor.linkedinUrl && (
-                    <a
-                      href={mentor.linkedinUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#5145cd] hover:underline"
-                    >
-                      LinkedIn <ExternalLink className="w-3 h-3" />
-                    </a>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    {mentor.location && (
+                      <span className="inline-flex items-center gap-1 text-xs text-[#66666f]">
+                        <MapPin className="w-3.5 h-3.5 text-[#5145cd]" />
+                        {mentor.location}
+                      </span>
+                    )}
+                    {mentor.languages && mentor.languages.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-xs text-[#66666f]">
+                        <Languages className="w-3.5 h-3.5 text-[#5145cd]" />
+                        {mentor.languages.join(", ")}
+                      </span>
+                    )}
+                    {mentor.linkedinUrl && (
+                      <a
+                        href={mentor.linkedinUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#5145cd] hover:underline"
+                      >
+                        LinkedIn <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                    {mentor.portfolioUrl && (
+                      <a
+                        href={mentor.portfolioUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#5145cd] hover:underline"
+                      >
+                        <Globe className="w-3 h-3" /> Portfolio <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                  {mentor.specialization && (
+                    <div className="text-xs font-semibold text-[#5145cd] pt-0.5">
+                      Focus: {mentor.specialization}
+                    </div>
                   )}
                 </div>
               </div>
@@ -313,6 +480,24 @@ export function MentorProfileView({
                       {dom}
                     </span>
                   ))}
+                </div>
+              )}
+
+              {mentor.skills && mentor.skills.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#66666f]">
+                    Skills &amp; Technical Focus
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {mentor.skills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="px-2.5 py-1 rounded-lg bg-[#5145cd]/6 border border-[#5145cd]/15 text-xs font-semibold text-[#5145cd]"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -518,6 +703,49 @@ export function MentorProfileView({
                 />
               </div>
 
+              {isAuthenticated && user && user.id !== mentor.id && (
+                <div className="p-3.5 rounded-2xl bg-[#fafafc] border border-[#e7e7eb] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#171717]">
+                      <FileText className="w-3.5 h-3.5 text-[#5145cd]" />
+                      Candidate Resume (Optional)
+                    </div>
+                    <label className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5145cd] hover:underline cursor-pointer">
+                      {uploadingResume ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Upload className="w-3 h-3" />
+                      )}
+                      {savedResumeUrl ? "Replace File" : "Upload PDF/DOCX"}
+                      <input
+                        type="file"
+                        accept=".pdf,.doc,.docx"
+                        onChange={handleUploadInlineResume}
+                        disabled={uploadingResume}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                  {savedResumeUrl ? (
+                    <label className="flex items-center gap-2 text-xs text-[#66666f] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={attachResume}
+                        onChange={(e) => setAttachResume(e.target.checked)}
+                        className="rounded border-[#e7e7eb]"
+                      />
+                      <span>
+                        Share <strong className="text-[#171717]">{savedResumeName || "Saved Resume"}</strong> with mentor for this booking
+                      </span>
+                    </label>
+                  ) : (
+                    <p className="text-[11px] text-[#66666f]">
+                      No saved resume on profile yet. Upload above or manage in Settings.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {claimMsg && (
                 <div
                   className={`p-3 rounded-xl text-xs border ${
@@ -530,10 +758,69 @@ export function MentorProfileView({
                 </div>
               )}
 
+              {heldOrder && (
+                <div className="p-4 rounded-2xl bg-[#5145cd]/6 border border-[#5145cd]/25 space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-extrabold text-[#5145cd]">
+                      Held Order • {heldOrder.bookingRef}
+                    </span>
+                    <span className="font-extrabold text-[#171717]">
+                      ₹{Math.round(heldOrder.amountPaise / 100)}
+                    </span>
+                  </div>
+                  {heldOrder.provider === "test_mode" ? (
+                    <button
+                      type="button"
+                      disabled={confirming}
+                      onClick={handleConfirmTestCheckout}
+                      className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      {confirming ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" /> Confirming Payment...
+                        </>
+                      ) : (
+                        <>
+                          <CreditCard className="w-4 h-4" /> Complete Checkout &amp; Confirm Booking
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    <div className="space-y-2">
+                      {heldOrder.checkoutUrl ? (
+                        <a
+                          href={heldOrder.checkoutUrl}
+                          className="w-full py-2.5 rounded-xl bg-[#5145cd] hover:bg-[#4336be] text-white text-xs font-bold inline-flex items-center justify-center gap-2"
+                        >
+                          <CreditCard className="w-4 h-4" /> Proceed to Cashfree Checkout
+                        </a>
+                      ) : (
+                        <Link
+                          href={`/dashboard/bookings?order_id=${encodeURIComponent(heldOrder.orderId)}`}
+                          className="w-full py-2.5 rounded-xl bg-[#5145cd] hover:bg-[#4336be] text-white text-xs font-bold inline-flex items-center justify-center gap-2"
+                        >
+                          <CreditCard className="w-4 h-4" /> Continue Checkout in Dashboard
+                        </Link>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {confirmedRef && (
+                <Link
+                  href="/dashboard?tab=bookings"
+                  className="w-full py-2.5 rounded-xl bg-[#171717] hover:bg-black text-white text-xs font-bold inline-flex items-center justify-center gap-2"
+                >
+                  Go to My Bookings ({confirmedRef})
+                </Link>
+              )}
+
               <button
                 type="button"
                 disabled={
                   claiming ||
+                  confirming ||
                   !mentor.isPublished ||
                   !selectedService ||
                   !selectedSlot
@@ -547,7 +834,8 @@ export function MentorProfileView({
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="w-4 h-4" /> Reserve Slot &amp; Proceed
+                    <CheckCircle2 className="w-4 h-4" />{" "}
+                    {heldOrder ? "Hold New Slot" : "Reserve Slot & Proceed"}
                   </>
                 )}
               </button>

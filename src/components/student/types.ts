@@ -38,16 +38,32 @@ export interface ReadinessHistoryEntry {
   rubricVersion: string;
 }
 
+export interface StudentEducation {
+  degree?: string;
+  institution?: string;
+  fieldOfStudy?: string;
+  graduationYear?: string;
+}
+
 export interface StudentProfileData {
   firstName: string;
   lastName: string;
   email: string;
+  phone?: string;
+  location?: string;
   segment: CandidateSegment;
   targetRole: string;
   targetDomain: string;
+  targetCompanyTier?: string;
+  targetCtcLakhs?: number | null;
   collegeOrCompany?: string;
+  education?: StudentEducation;
+  careerGoals?: string[];
+  skills?: string[];
+  interests?: string[];
   interviewTimeline: string;
   primaryChallenge: string;
+  resumeUrl?: string | null;
   resumeFileName?: string | null;
   resumeUploadedAt?: string | null;
   linkedinUrl?: string;
@@ -67,6 +83,10 @@ export interface StudentProfileData {
     email: boolean;
     whatsapp: boolean;
     sms: boolean;
+  };
+  privacySettings?: {
+    share_resume_with_booked_mentors?: boolean;
+    profile_visibility?: string;
   };
 }
 
@@ -106,10 +126,17 @@ export interface StudentBooking {
   discountPaise: number;
   finalPaidPaise: number;
   paymentStatus:
+    | "Payment Pending"
     | "Payment Verified"
     | "Refund Initiated"
     | "Refund Completed"
     | "Dispute Under Review";
+  mentorId?: string;
+  rawStatus?: string;
+  isHeld?: boolean;
+  holdExpiresAt?: string;
+  sessionStartIso?: string;
+  hasReviewed?: boolean;
   hoursUntilSession?: number;
   joinPermittedByServer: boolean;
   meetingUrl?: string;
@@ -127,6 +154,20 @@ export interface StudentBooking {
     status: string;
   };
   timeline: BookingTimelineEntry[];
+}
+
+export interface CareerJourneyTask {
+  id: string;
+  title: string;
+  description?: string | null;
+  category: string;
+  sourceType: string;
+  sourceBookingId?: string | null;
+  sourceReportId?: string | null;
+  serviceCode?: string | null;
+  status: "proposed" | "accepted" | "in_progress" | "completed" | "dismissed";
+  priority: "high" | "medium" | "low";
+  createdAt: string;
 }
 
 export interface StudentRubricScore {

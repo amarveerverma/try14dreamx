@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Search,
   Layers,
@@ -11,7 +12,13 @@ import {
   Info,
   ShieldCheck,
   X,
+  ExternalLink,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import {
+  type PublicDirectoryMentor,
+  mapDirectoryMentorToPreview,
+} from "@/lib/mentors/directory-client";
 import { StudentModal } from "../ui/StudentModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
 import {
@@ -21,7 +28,6 @@ import {
   getServiceById,
   formatPaise,
   calculateBundlePricing,
-  SEED_AVAILABLE_MENTORS,
 } from "../types";
 
 export interface StudentServicesViewProps {
@@ -51,10 +57,35 @@ export function StudentServicesView({
   const [mentorDomain, setMentorDomain] = React.useState<string>("All");
   const [mentorService, setMentorService] = React.useState<string>("All");
 
+  const [availableMentors, setAvailableMentors] = React.useState<MentorPreview[]>([]);
+  const [loadingMentors, setLoadingMentors] = React.useState<boolean>(true);
+  const [bundleError, setBundleError] = React.useState<string | null>(null);
+
   const [activeServiceModal, setActiveServiceModal] = React.useState<ServiceDefinition | null>(null);
   const [activeMentorModal, setActiveMentorModal] = React.useState<MentorPreview | null>(null);
   const [showClearConfirm, setShowClearConfirm] = React.useState<boolean>(false);
   const [isCheckingOutBundle, setIsCheckingOutBundle] = React.useState<boolean>(false);
+
+  React.useEffect(() => {
+    let active = true;
+    const loadDirectory = async () => {
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase.rpc("get_public_mentor_directory");
+        if (!active || error || !Array.isArray(data)) return;
+        const mapped = (data as unknown as PublicDirectoryMentor[]).map((row) =>
+          mapDirectoryMentorToPreview(row)
+        );
+        setAvailableMentors(mapped);
+      } finally {
+        if (active) setLoadingMentors(false);
+      }
+    };
+    void loadDirectory();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   React.useEffect(() => {
     if (initialFocusId === "bundle") {
@@ -62,14 +93,16 @@ export function StudentServicesView({
     } else if (initialFocusId && initialFocusId.startsWith("mentor:")) {
       const slug = initialFocusId.slice(7);
       setActiveTab("mentors");
-      const foundMentor = SEED_AVAILABLE_MENTORS.find((m) => m.slug === slug);
+      const foundMentor = availableMentors.find(
+        (m) => m.slug === slug || m.id === slug
+      );
       if (foundMentor) setActiveMentorModal(foundMentor);
     } else if (initialFocusId && initialFocusId.startsWith("S")) {
       setActiveTab("catalogue");
       const foundService = SERVICES_CATALOGUE.find((s) => s.id === initialFocusId);
       if (foundService) setActiveServiceModal(foundService);
     }
-  }, [initialFocusId]);
+  }, [initialFocusId, availableMentors]);
 
   const filteredServices = SERVICES_CATALOGUE.filter((s) => {
     if (selectedCategory !== "All" && s.category !== selectedCategory) return false;
@@ -85,7 +118,7 @@ export function StudentServicesView({
     return true;
   });
 
-  const filteredMentors = SEED_AVAILABLE_MENTORS.filter((m) => {
+  const filteredMentors = availableMentors.filter((m) => {
     if (mentorDomain !== "All" && !m.domains.includes(mentorDomain)) return false;
     if (mentorService !== "All" && !m.approvedServiceIds.includes(mentorService)) return false;
     if (searchQuery.trim()) {
@@ -110,11 +143,45 @@ export function StudentServicesView({
   );
 
   const handleCheckoutBundle = async () => {
-    if (bundleServiceIds.length !== 3 || isCheckingOutBundle) return;
+    if (bundleServiceIds.length !== 3 || isCheckingOutBundle || bundleSubtotal <= 0) return;
+    setBundleError(null);
     setIsCheckingOutBundle(true);
-    await new Promise((r) => setTimeout(r, 700));
-    setIsCheckingOutBundle(false);
-    onPurchaseBundle(bundleServiceIds, bundlePricing.payablePaise, bundlePricing.appliedLabel);
+    try {
+      const responses = await Promise.all(
+        bundleServiceIds.map(async (sid) => {
+          const svc = getServiceById(sid);
+          const itemAmountPaise = Math.max(
+            100,
+            Math.round((svc.listPricePaise * bundlePricing.payablePaise) / bundleSubtotal)
+          );
+          const res = await fetch("/api/smart-match/request", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              serviceCode: sid,
+              amountPaise: itemAmountPaise,
+              preferredWindows: [],
+              preSessionNotes: `Custom 3-Service Bundle (${bundlePricing.appliedLabel})`,
+              isBundle: true,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data?.error || `Failed to create Smart Match request for ${sid}.`);
+          }
+          return data;
+        })
+      );
+      if (responses.length === 3) {
+        onPurchaseBundle(bundleServiceIds, bundlePricing.payablePaise, bundlePricing.appliedLabel);
+      }
+    } catch (err: unknown) {
+      setBundleError(
+        err instanceof Error ? err.message : "Could not complete 3-service bundle checkout."
+      );
+    } finally {
+      setIsCheckingOutBundle(false);
+    }
   };
 
   return (
@@ -157,7 +224,7 @@ export function StudentServicesView({
               }`}
             >
               <Users className="h-3.5 w-3.5" />
-              Find Mentors ({SEED_AVAILABLE_MENTORS.length})
+              Find Mentors ({availableMentors.length})
             </button>
             <button
               type="button"
@@ -346,7 +413,14 @@ export function StudentServicesView({
 
       {/* Tab 2: Verified Mentors Directory */}
       {activeTab === "mentors" &&
-        (filteredMentors.length === 0 ? (
+        (loadingMentors ? (
+          <div className="rounded-2xl border border-white/80 bg-white/94 p-10 text-center space-y-2">
+            <Loader2 className="h-6 w-6 text-[#5145cd] animate-spin mx-auto" />
+            <p className="text-sm font-semibold text-zinc-800">
+              Loading accredited mentors...
+            </p>
+          </div>
+        ) : filteredMentors.length === 0 ? (
           <div className="rounded-2xl border border-white/80 bg-white/94 p-10 text-center space-y-2">
             <p className="text-sm font-semibold text-zinc-800">
               No verified mentors match your domain or service filter
@@ -562,6 +636,12 @@ export function StudentServicesView({
               </p>
             </div>
 
+            {bundleError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-medium">
+                {bundleError}
+              </div>
+            )}
+
             <button
               type="button"
               disabled={bundleServiceIds.length !== 3 || isCheckingOutBundle}
@@ -672,13 +752,21 @@ export function StudentServicesView({
         subtitle={activeMentorModal ? `/mentors/${activeMentorModal.slug}` : ""}
         footer={
           activeMentorModal && (
-            <button
-              type="button"
-              onClick={() => setActiveMentorModal(null)}
-              className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white"
-            >
-              Close Profile
-            </button>
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/mentors/${activeMentorModal.slug}`}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
+              >
+                Open Full Profile <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setActiveMentorModal(null)}
+                className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white"
+              >
+                Close Profile
+              </button>
+            </div>
           )
         }
       >

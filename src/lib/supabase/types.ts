@@ -1,36 +1,34 @@
-// DreamX Supabase Database Types (Synchronized with live project obmpcruljkghvanozber)
-
 export type Json =
   | string
   | number
   | boolean
   | null
   | { [key: string]: Json | undefined }
-  | Json[];
+  | Json[]
 
-export type UserRole = 'student' | 'mentor' | 'admin';
-export type CandidateSegment = 'student' | 'fresh_graduate' | 'early_career' | 'career_switcher';
-export type VerificationStatus = 'pending' | 'in_review' | 'approved' | 'rejected';
-export type AssessmentStatus = 'in_progress' | 'passed' | 'review_required' | 'failed' | 'retake_allowed' | 'appealed';
-export type AdvancementStatus = 'pending' | 'under_review' | 'approved' | 'partially_approved' | 'rejected';
-export type AccountStandingStatus = 'active' | 'restricted' | 'suspended' | 'under_review';
-export type ServiceCode = 'S01' | 'S02' | 'S03' | 'S04' | 'S05' | 'S06' | 'S07' | 'S08' | 'S09' | 'S10';
-export type BookingStatus = 'draft' | 'held' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled' | 'refunded';
-export type PaymentStatus = 'unpaid' | 'authorized' | 'captured' | 'refunded' | 'failed';
-export type RefundStatus = 'initiated' | 'processing' | 'completed' | 'failed';
-export type SettlementStatus = 'accrued' | 'in_escrow' | 'eligible_for_payout' | 'processing' | 'settled' | 'on_hold' | 'forfeited';
-export type SmartMatchStatus = 'pending' | 'wave_1' | 'wave_2' | 'matched' | 'timeout_fallback' | 'cancelled' | 'refunded';
-export type DispatchOfferStatus = 'dispatched' | 'accepted' | 'declined' | 'missed' | 'expired';
-export type AttendanceStatus = 'joined' | 'completed' | 'no_show' | 'dropped_early';
-export type MembershipPlan = 'free' | 'pro' | 'elite';
-export type BillingCycle = 'monthly' | 'yearly';
-export type SubscriptionStatus = 'active' | 'past_due' | 'cancelled' | 'expired';
-export type BundleStatus = 'active' | 'partially_redeemed' | 'fully_redeemed' | 'expired' | 'cancelled';
-export type DisputeStatus = 'opened' | 'under_review' | 'evidence_pending' | 'resolved_refund' | 'resolved_rejected' | 'cancelled';
-export type TicketStatus = 'open' | 'in_progress' | 'waiting_on_user' | 'resolved' | 'closed';
-export type TicketPriority = 'low' | 'normal' | 'high' | 'urgent';
-export type ApprovalStatus = 'pending' | 'first_approved' | 'fully_approved' | 'rejected';
-export type AdminSubrole = 'super_admin' | 'ops_agent' | 'reviewer' | 'finance_controller';
+export type UserRole = "student" | "mentor" | "admin";
+export type CandidateSegment = "student" | "fresh_graduate" | "early_career" | "career_switcher";
+export type VerificationStatus = "pending" | "in_review" | "approved" | "rejected";
+export type AssessmentStatus = "in_progress" | "passed" | "review_required" | "failed" | "retake_allowed" | "appealed";
+export type AdvancementStatus = "pending" | "under_review" | "approved" | "partially_approved" | "rejected";
+export type AccountStandingStatus = "active" | "restricted" | "suspended" | "under_review";
+export type ServiceCode = "S01" | "S02" | "S03" | "S04" | "S05" | "S06" | "S07" | "S08" | "S09" | "S10";
+export type BookingStatus = "draft" | "held" | "confirmed" | "in_progress" | "completed" | "cancelled" | "refunded";
+export type PaymentStatus = "unpaid" | "authorized" | "captured" | "refunded" | "failed";
+export type RefundStatus = "initiated" | "processing" | "completed" | "failed";
+export type SettlementStatus = "accrued" | "in_escrow" | "eligible_for_payout" | "processing" | "settled" | "on_hold" | "forfeited";
+export type SmartMatchStatus = "pending" | "wave_1" | "wave_2" | "matched" | "timeout_fallback" | "cancelled" | "refunded";
+export type DispatchOfferStatus = "dispatched" | "accepted" | "declined" | "missed" | "expired";
+export type AttendanceStatus = "joined" | "completed" | "no_show" | "dropped_early";
+export type MembershipPlan = "free" | "pro" | "elite";
+export type BillingCycle = "monthly" | "yearly";
+export type SubscriptionStatus = "active" | "past_due" | "cancelled" | "expired";
+export type BundleStatus = "active" | "partially_redeemed" | "fully_redeemed" | "expired" | "cancelled";
+export type DisputeStatus = "opened" | "under_review" | "evidence_pending" | "resolved_refund" | "resolved_rejected" | "cancelled";
+export type TicketStatus = "open" | "in_progress" | "waiting_on_user" | "resolved" | "closed";
+export type TicketPriority = "low" | "normal" | "high" | "urgent";
+export type ApprovalStatus = "pending" | "first_approved" | "fully_approved" | "rejected";
+export type AdminSubrole = "super_admin" | "ops_agent" | "reviewer" | "finance_controller";
 
 export type Database = {
   // Allows to automatically instantiate createClient with right options
@@ -49,9 +47,10 @@ export type Database = {
           event_type: string
           id: string
           mentor_id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           notes: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           actor_role: string
@@ -60,7 +59,7 @@ export type Database = {
           event_type: string
           id?: string
           mentor_id: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           notes?: string | null
         }
         Update: {
@@ -71,7 +70,7 @@ export type Database = {
           event_type?: string
           id?: string
           mentor_id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           notes?: string | null
         }
         Relationships: [
@@ -110,6 +109,7 @@ export type Database = {
           required_min_reviews: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           max_price_paise?: number
@@ -149,6 +149,7 @@ export type Database = {
           supporting_notes: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assessment_id: string
           created_at?: string
@@ -204,7 +205,7 @@ export type Database = {
       assessment_blueprints: {
         Row: {
           created_at: string
-          evaluator_weights: Json
+          evaluator_weights: NonNullable<Json>
           id: string
           is_active: boolean
           passing_score: number
@@ -215,9 +216,10 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          evaluator_weights?: Json
+          evaluator_weights?: NonNullable<Json>
           id?: string
           is_active?: boolean
           passing_score?: number
@@ -230,7 +232,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          evaluator_weights?: Json
+          evaluator_weights?: NonNullable<Json>
           id?: string
           is_active?: boolean
           passing_score?: number
@@ -257,7 +259,7 @@ export type Database = {
           assessment_id: string
           challenger_score: number
           coaching_score: number
-          competency_scores: Json
+          competency_scores: NonNullable<Json>
           created_at: string
           critical_gate_passed: boolean
           follow_up_question: string | null
@@ -265,14 +267,15 @@ export type Database = {
           model_name: string | null
           question_key: string
           question_order: number
-          raw_model_json: Json
+          raw_model_json: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           alignment_score: number
           assessment_id: string
           challenger_score: number
           coaching_score: number
-          competency_scores?: Json
+          competency_scores?: NonNullable<Json>
           created_at?: string
           critical_gate_passed?: boolean
           follow_up_question?: string | null
@@ -280,14 +283,14 @@ export type Database = {
           model_name?: string | null
           question_key: string
           question_order: number
-          raw_model_json?: Json
+          raw_model_json?: NonNullable<Json>
         }
         Update: {
           alignment_score?: number
           assessment_id?: string
           challenger_score?: number
           coaching_score?: number
-          competency_scores?: Json
+          competency_scores?: NonNullable<Json>
           created_at?: string
           critical_gate_passed?: boolean
           follow_up_question?: string | null
@@ -295,7 +298,7 @@ export type Database = {
           model_name?: string | null
           question_key?: string
           question_order?: number
-          raw_model_json?: Json
+          raw_model_json?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -319,10 +322,11 @@ export type Database = {
           is_active: boolean
           question_key: string
           question_order: number
-          rubric_dimensions: Json
+          rubric_dimensions: NonNullable<Json>
           scenario_title: string
           service_code: Database["public"]["Enums"]["service_code"]
         }
+        ComputedFields: never
         Insert: {
           blueprint_id: string
           candidate_context: string
@@ -334,7 +338,7 @@ export type Database = {
           is_active?: boolean
           question_key: string
           question_order: number
-          rubric_dimensions?: Json
+          rubric_dimensions?: NonNullable<Json>
           scenario_title: string
           service_code: Database["public"]["Enums"]["service_code"]
         }
@@ -349,7 +353,7 @@ export type Database = {
           is_active?: boolean
           question_key?: string
           question_order?: number
-          rubric_dimensions?: Json
+          rubric_dimensions?: NonNullable<Json>
           scenario_title?: string
           service_code?: Database["public"]["Enums"]["service_code"]
         }
@@ -382,6 +386,7 @@ export type Database = {
           target_id: string
           target_type: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -428,6 +433,7 @@ export type Database = {
           student_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_paise: number
           booking_ref: string
@@ -504,6 +510,7 @@ export type Database = {
           redeemed_at: string | null
           service_code: Database["public"]["Enums"]["service_code"]
         }
+        ComputedFields: never
         Insert: {
           booking_id?: string | null
           bundle_id: string
@@ -549,6 +556,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -577,6 +585,89 @@ export type Database = {
           },
         ]
       }
+      career_journey_tasks: {
+        Row: {
+          accepted_at: string | null
+          category: string
+          completed_at: string | null
+          created_at: string
+          description: string | null
+          due_date: string | null
+          id: string
+          metadata: NonNullable<Json>
+          priority: string
+          service_code: Database["public"]["Enums"]["service_code"] | null
+          source_booking_id: string | null
+          source_report_id: string | null
+          source_type: string
+          status: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          category?: string
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          metadata?: NonNullable<Json>
+          priority?: string
+          service_code?: Database["public"]["Enums"]["service_code"] | null
+          source_booking_id?: string | null
+          source_report_id?: string | null
+          source_type?: string
+          status?: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          accepted_at?: string | null
+          category?: string
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          metadata?: NonNullable<Json>
+          priority?: string
+          service_code?: Database["public"]["Enums"]["service_code"] | null
+          source_booking_id?: string | null
+          source_report_id?: string | null
+          source_type?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "career_journey_tasks_source_booking_id_fkey"
+            columns: ["source_booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "career_journey_tasks_source_report_id_fkey"
+            columns: ["source_report_id"]
+            isOneToOne: false
+            referencedRelation: "session_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "career_journey_tasks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       company_domains: {
         Row: {
           company_name: string
@@ -586,6 +677,7 @@ export type Database = {
           is_blocked_free_email: boolean
           tier: string
         }
+        ComputedFields: never
         Insert: {
           company_name: string
           created_at?: string
@@ -622,6 +714,7 @@ export type Database = {
           student_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           complaint_text: string
@@ -713,6 +806,7 @@ export type Database = {
           target_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           action_type: string
           amount_paise: number
@@ -793,6 +887,7 @@ export type Database = {
           reason: string
           resolved_at: string | null
         }
+        ComputedFields: never
         Insert: {
           action_type: string
           actor_id?: string | null
@@ -837,8 +932,8 @@ export type Database = {
       mentor_advancement_applications: {
         Row: {
           admin_notes: string | null
-          approved_pricing: Json
-          approved_services: Json
+          approved_pricing: NonNullable<Json>
+          approved_services: NonNullable<Json>
           average_rating: number
           completed_sessions_count: number
           created_at: string
@@ -846,19 +941,20 @@ export type Database = {
           id: string
           justification_notes: string | null
           mentor_id: string
-          proposed_custom_services: Json
+          proposed_custom_services: NonNullable<Json>
           report_delivery_rate: number
-          requested_pricing: Json
+          requested_pricing: NonNullable<Json>
           reviewed_at: string | null
           reviewed_by: string | null
           reviewer_notes: string | null
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_notes?: string | null
-          approved_pricing?: Json
-          approved_services?: Json
+          approved_pricing?: NonNullable<Json>
+          approved_services?: NonNullable<Json>
           average_rating?: number
           completed_sessions_count?: number
           created_at?: string
@@ -866,9 +962,9 @@ export type Database = {
           id?: string
           justification_notes?: string | null
           mentor_id: string
-          proposed_custom_services?: Json
+          proposed_custom_services?: NonNullable<Json>
           report_delivery_rate?: number
-          requested_pricing?: Json
+          requested_pricing?: NonNullable<Json>
           reviewed_at?: string | null
           reviewed_by?: string | null
           reviewer_notes?: string | null
@@ -877,8 +973,8 @@ export type Database = {
         }
         Update: {
           admin_notes?: string | null
-          approved_pricing?: Json
-          approved_services?: Json
+          approved_pricing?: NonNullable<Json>
+          approved_services?: NonNullable<Json>
           average_rating?: number
           completed_sessions_count?: number
           created_at?: string
@@ -886,9 +982,9 @@ export type Database = {
           id?: string
           justification_notes?: string | null
           mentor_id?: string
-          proposed_custom_services?: Json
+          proposed_custom_services?: NonNullable<Json>
           report_delivery_rate?: number
-          requested_pricing?: Json
+          requested_pricing?: NonNullable<Json>
           reviewed_at?: string | null
           reviewed_by?: string | null
           reviewer_notes?: string | null
@@ -923,6 +1019,7 @@ export type Database = {
           on_time_sla_rate: number
           review_count: number
         }
+        ComputedFields: never
         Insert: {
           average_rating?: number
           completed_sessions_count?: number
@@ -988,6 +1085,7 @@ export type Database = {
           work_proof_file_url: string | null
           years_of_experience: number
         }
+        ComputedFields: never
         Insert: {
           bio?: string | null
           created_at?: string
@@ -1070,6 +1168,7 @@ export type Database = {
           start_time: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           end_time?: string | null
@@ -1116,6 +1215,7 @@ export type Database = {
           timezone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           buffer_minutes?: number
           created_at?: string
@@ -1164,6 +1264,7 @@ export type Database = {
           service_code: Database["public"]["Enums"]["service_code"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -1224,11 +1325,12 @@ export type Database = {
           reviewed_at: string | null
           reviewed_by: string | null
           reviewer_notes: string | null
-          rubric_outline: Json
+          rubric_outline: NonNullable<Json>
           status: string
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           application_id: string
           approved_price_paise?: number | null
@@ -1242,7 +1344,7 @@ export type Database = {
           reviewed_at?: string | null
           reviewed_by?: string | null
           reviewer_notes?: string | null
-          rubric_outline?: Json
+          rubric_outline?: NonNullable<Json>
           status?: string
           title: string
           updated_at?: string
@@ -1260,7 +1362,7 @@ export type Database = {
           reviewed_at?: string | null
           reviewed_by?: string | null
           reviewer_notes?: string | null
-          rubric_outline?: Json
+          rubric_outline?: NonNullable<Json>
           status?: string
           title?: string
           updated_at?: string
@@ -1306,6 +1408,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -1374,6 +1477,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           degree: string
@@ -1411,16 +1515,17 @@ export type Database = {
           completed_steps: number[]
           created_at: string
           current_step: number
-          draft_payload: Json
+          draft_payload: NonNullable<Json>
           last_saved_at: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_steps?: number[]
           created_at?: string
           current_step?: number
-          draft_payload?: Json
+          draft_payload?: NonNullable<Json>
           last_saved_at?: string
           updated_at?: string
           user_id: string
@@ -1429,7 +1534,7 @@ export type Database = {
           completed_steps?: number[]
           created_at?: string
           current_step?: number
-          draft_payload?: Json
+          draft_payload?: NonNullable<Json>
           last_saved_at?: string
           updated_at?: string
           user_id?: string
@@ -1460,6 +1565,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           application_id: string
           approved_price_paise?: number | null
@@ -1524,26 +1630,37 @@ export type Database = {
           bank_ifsc: string | null
           bio: string | null
           cancellation_count: number
+          career_goals: string[]
           completed_sessions_count: number
           created_at: string
           current_employer: string
           domains: string[]
           employment_type: string | null
+          expertise_summary: string | null
           headline: string | null
           hourly_rate_inr: number | null
           id: string
           is_accepting_direct_bookings: boolean
           is_accepting_smart_match: boolean
+          is_published: boolean
           is_verified_featured: boolean
           job_title: string
+          languages: string[]
           linkedin_url: string | null
+          location: string | null
           no_show_count: number
+          notification_preferences: NonNullable<Json>
           onboarding_step: number
           payout_method: string | null
+          portfolio_url: string | null
           rating: number | null
           response_sla_minutes: number | null
           reviews_count: number | null
+          skills: string[]
           sla_compliance_rate: number | null
+          slug: string | null
+          specialization: string | null
+          target_audience: string[]
           updated_at: string
           upi_id: string | null
           verification_method: string | null
@@ -1554,6 +1671,7 @@ export type Database = {
           work_email_verified: boolean | null
           years_of_experience: number
         }
+        ComputedFields: never
         Insert: {
           account_status?: string
           advancement_status?: string
@@ -1563,26 +1681,37 @@ export type Database = {
           bank_ifsc?: string | null
           bio?: string | null
           cancellation_count?: number
+          career_goals?: string[]
           completed_sessions_count?: number
           created_at?: string
           current_employer: string
           domains?: string[]
           employment_type?: string | null
+          expertise_summary?: string | null
           headline?: string | null
           hourly_rate_inr?: number | null
           id: string
           is_accepting_direct_bookings?: boolean
           is_accepting_smart_match?: boolean
+          is_published?: boolean
           is_verified_featured?: boolean
           job_title: string
+          languages?: string[]
           linkedin_url?: string | null
+          location?: string | null
           no_show_count?: number
+          notification_preferences?: NonNullable<Json>
           onboarding_step?: number
           payout_method?: string | null
+          portfolio_url?: string | null
           rating?: number | null
           response_sla_minutes?: number | null
           reviews_count?: number | null
+          skills?: string[]
           sla_compliance_rate?: number | null
+          slug?: string | null
+          specialization?: string | null
+          target_audience?: string[]
           updated_at?: string
           upi_id?: string | null
           verification_method?: string | null
@@ -1602,26 +1731,37 @@ export type Database = {
           bank_ifsc?: string | null
           bio?: string | null
           cancellation_count?: number
+          career_goals?: string[]
           completed_sessions_count?: number
           created_at?: string
           current_employer?: string
           domains?: string[]
           employment_type?: string | null
+          expertise_summary?: string | null
           headline?: string | null
           hourly_rate_inr?: number | null
           id?: string
           is_accepting_direct_bookings?: boolean
           is_accepting_smart_match?: boolean
+          is_published?: boolean
           is_verified_featured?: boolean
           job_title?: string
+          languages?: string[]
           linkedin_url?: string | null
+          location?: string | null
           no_show_count?: number
+          notification_preferences?: NonNullable<Json>
           onboarding_step?: number
           payout_method?: string | null
+          portfolio_url?: string | null
           rating?: number | null
           response_sla_minutes?: number | null
           reviews_count?: number | null
+          skills?: string[]
           sla_compliance_rate?: number | null
+          slug?: string | null
+          specialization?: string | null
+          target_audience?: string[]
           updated_at?: string
           upi_id?: string | null
           verification_method?: string | null
@@ -1660,6 +1800,7 @@ export type Database = {
           status: Database["public"]["Enums"]["verification_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active_for_bookings?: boolean
           approved_at?: string | null
@@ -1715,12 +1856,12 @@ export type Database = {
           created_at: string
           critical_gates_passed: boolean
           evaluation_source: string
-          evaluator_feedback: Json
-          follow_up_prompts: Json
+          evaluator_feedback: NonNullable<Json>
+          follow_up_prompts: NonNullable<Json>
           id: string
           mentor_id: string
           next_eligible_retake_at: string | null
-          question_transcripts: Json
+          question_transcripts: NonNullable<Json>
           reviewed_at: string | null
           reviewed_by: string | null
           reviewer_notes: string | null
@@ -1730,6 +1871,7 @@ export type Database = {
           total_score: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           alignment_score?: number | null
           attempt_number?: number
@@ -1740,12 +1882,12 @@ export type Database = {
           created_at?: string
           critical_gates_passed?: boolean
           evaluation_source?: string
-          evaluator_feedback?: Json
-          follow_up_prompts?: Json
+          evaluator_feedback?: NonNullable<Json>
+          follow_up_prompts?: NonNullable<Json>
           id?: string
           mentor_id: string
           next_eligible_retake_at?: string | null
-          question_transcripts?: Json
+          question_transcripts?: NonNullable<Json>
           reviewed_at?: string | null
           reviewed_by?: string | null
           reviewer_notes?: string | null
@@ -1765,12 +1907,12 @@ export type Database = {
           created_at?: string
           critical_gates_passed?: boolean
           evaluation_source?: string
-          evaluator_feedback?: Json
-          follow_up_prompts?: Json
+          evaluator_feedback?: NonNullable<Json>
+          follow_up_prompts?: NonNullable<Json>
           id?: string
           mentor_id?: string
           next_eligible_retake_at?: string | null
-          question_transcripts?: Json
+          question_transcripts?: NonNullable<Json>
           reviewed_at?: string | null
           reviewed_by?: string | null
           reviewer_notes?: string | null
@@ -1820,6 +1962,7 @@ export type Database = {
           tds_deduction_paise: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           created_at?: string
@@ -1888,6 +2031,7 @@ export type Database = {
           updated_at: string
           uploaded_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           document_category: string
@@ -1954,11 +2098,12 @@ export type Database = {
           id: string
           is_internal: boolean
           mentor_id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           new_status: string | null
           notes: string | null
           previous_status: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           actor_role: string
@@ -1967,7 +2112,7 @@ export type Database = {
           id?: string
           is_internal?: boolean
           mentor_id: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           new_status?: string | null
           notes?: string | null
           previous_status?: string | null
@@ -1980,7 +2125,7 @@ export type Database = {
           id?: string
           is_internal?: boolean
           mentor_id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           new_status?: string | null
           notes?: string | null
           previous_status?: string | null
@@ -2019,6 +2164,7 @@ export type Database = {
           start_year: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company_name: string
           created_at?: string
@@ -2072,6 +2218,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -2118,6 +2265,7 @@ export type Database = {
           updated_at: string
           webhook_signature: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_paise: number
           booking_id: string
@@ -2170,6 +2318,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -2231,6 +2380,7 @@ export type Database = {
           target_role: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_status?: string
           admin_subrole?: Database["public"]["Enums"]["admin_subrole"] | null
@@ -2279,7 +2429,7 @@ export type Database = {
         Row: {
           assessor_id: string | null
           created_at: string
-          dimension_scores: Json
+          dimension_scores: NonNullable<Json>
           evidence_coverage: number
           id: string
           is_private: boolean
@@ -2288,10 +2438,11 @@ export type Database = {
           segment: Database["public"]["Enums"]["candidate_segment"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assessor_id?: string | null
           created_at?: string
-          dimension_scores: Json
+          dimension_scores: NonNullable<Json>
           evidence_coverage: number
           id?: string
           is_private?: boolean
@@ -2303,7 +2454,7 @@ export type Database = {
         Update: {
           assessor_id?: string | null
           created_at?: string
-          dimension_scores?: Json
+          dimension_scores?: NonNullable<Json>
           evidence_coverage?: number
           id?: string
           is_private?: boolean
@@ -2344,6 +2495,7 @@ export type Database = {
           status: Database["public"]["Enums"]["refund_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_paise: number
           booking_id?: string | null
@@ -2403,19 +2555,20 @@ export type Database = {
           created_at: string
           id: string
           mentor_id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           new_status: string
           previous_status: string | null
           reason: string | null
           service_code: Database["public"]["Enums"]["service_code"]
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           actor_role: string
           created_at?: string
           id?: string
           mentor_id: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           new_status: string
           previous_status?: string | null
           reason?: string | null
@@ -2427,7 +2580,7 @@ export type Database = {
           created_at?: string
           id?: string
           mentor_id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           new_status?: string
           previous_status?: string | null
           reason?: string | null
@@ -2467,6 +2620,7 @@ export type Database = {
           total_services: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bundle_ref: string
           created_at?: string
@@ -2532,6 +2686,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           code: Database["public"]["Enums"]["service_code"]
@@ -2591,6 +2746,7 @@ export type Database = {
           status: Database["public"]["Enums"]["attendance_status"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           created_at?: string
@@ -2644,6 +2800,7 @@ export type Database = {
           recommend_to_peers: boolean
           student_id: string
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           created_at?: string
@@ -2704,7 +2861,7 @@ export type Database = {
           is_latest: boolean
           mentor_id: string
           report_status: string
-          rubric_scores: Json
+          rubric_scores: NonNullable<Json>
           service_code: Database["public"]["Enums"]["service_code"]
           sla_deadline_at: string
           strengths: string[] | null
@@ -2716,6 +2873,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           action_items?: Json | null
           booking_id: string
@@ -2729,7 +2887,7 @@ export type Database = {
           is_latest?: boolean
           mentor_id: string
           report_status?: string
-          rubric_scores?: Json
+          rubric_scores?: NonNullable<Json>
           service_code: Database["public"]["Enums"]["service_code"]
           sla_deadline_at: string
           strengths?: string[] | null
@@ -2754,7 +2912,7 @@ export type Database = {
           is_latest?: boolean
           mentor_id?: string
           report_status?: string
-          rubric_scores?: Json
+          rubric_scores?: NonNullable<Json>
           service_code?: Database["public"]["Enums"]["service_code"]
           sla_deadline_at?: string
           strengths?: string[] | null
@@ -2802,6 +2960,7 @@ export type Database = {
           updated_at: string
           wave: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2851,7 +3010,7 @@ export type Database = {
           matched_booking_id: string | null
           matched_mentor_id: string | null
           pre_session_notes: string | null
-          preferred_windows: Json
+          preferred_windows: NonNullable<Json>
           request_ref: string
           resume_url: string | null
           service_code: Database["public"]["Enums"]["service_code"]
@@ -2863,6 +3022,7 @@ export type Database = {
           wave_1_dispatched_at: string
           wave_2_dispatched_at: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_paise: number
           created_at?: string
@@ -2872,7 +3032,7 @@ export type Database = {
           matched_booking_id?: string | null
           matched_mentor_id?: string | null
           pre_session_notes?: string | null
-          preferred_windows?: Json
+          preferred_windows?: NonNullable<Json>
           request_ref: string
           resume_url?: string | null
           service_code: Database["public"]["Enums"]["service_code"]
@@ -2893,7 +3053,7 @@ export type Database = {
           matched_booking_id?: string | null
           matched_mentor_id?: string | null
           pre_session_notes?: string | null
-          preferred_windows?: Json
+          preferred_windows?: NonNullable<Json>
           request_ref?: string
           resume_url?: string | null
           service_code?: Database["public"]["Enums"]["service_code"]
@@ -2929,6 +3089,99 @@ export type Database = {
           },
         ]
       }
+      student_profiles: {
+        Row: {
+          career_goals: string[]
+          career_stage: string | null
+          college_or_company: string | null
+          completed_steps: number[]
+          education: NonNullable<Json>
+          github_url: string | null
+          id: string
+          interests: string[]
+          linkedin_url: string | null
+          location: string | null
+          notification_preferences: NonNullable<Json>
+          onboarding_draft: NonNullable<Json>
+          onboarding_step: number
+          portfolio_not_applicable: boolean
+          portfolio_url: string | null
+          primary_challenge: string | null
+          privacy_settings: NonNullable<Json>
+          resume_file_name: string | null
+          resume_url: string | null
+          skills: string[]
+          target_company_tier: string | null
+          target_ctc_lakhs: number | null
+          target_domain: string | null
+          target_role: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          career_goals?: string[]
+          career_stage?: string | null
+          college_or_company?: string | null
+          completed_steps?: number[]
+          education?: NonNullable<Json>
+          github_url?: string | null
+          id: string
+          interests?: string[]
+          linkedin_url?: string | null
+          location?: string | null
+          notification_preferences?: NonNullable<Json>
+          onboarding_draft?: NonNullable<Json>
+          onboarding_step?: number
+          portfolio_not_applicable?: boolean
+          portfolio_url?: string | null
+          primary_challenge?: string | null
+          privacy_settings?: NonNullable<Json>
+          resume_file_name?: string | null
+          resume_url?: string | null
+          skills?: string[]
+          target_company_tier?: string | null
+          target_ctc_lakhs?: number | null
+          target_domain?: string | null
+          target_role?: string | null
+          updated_at?: string
+        }
+        Update: {
+          career_goals?: string[]
+          career_stage?: string | null
+          college_or_company?: string | null
+          completed_steps?: number[]
+          education?: NonNullable<Json>
+          github_url?: string | null
+          id?: string
+          interests?: string[]
+          linkedin_url?: string | null
+          location?: string | null
+          notification_preferences?: NonNullable<Json>
+          onboarding_draft?: NonNullable<Json>
+          onboarding_step?: number
+          portfolio_not_applicable?: boolean
+          portfolio_url?: string | null
+          primary_challenge?: string | null
+          privacy_settings?: NonNullable<Json>
+          resume_file_name?: string | null
+          resume_url?: string | null
+          skills?: string[]
+          target_company_tier?: string | null
+          target_ctc_lakhs?: number | null
+          target_domain?: string | null
+          target_role?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_profiles_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       support_messages: {
         Row: {
           created_at: string
@@ -2938,6 +3191,7 @@ export type Database = {
           sender_id: string
           ticket_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2987,6 +3241,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           category?: string
@@ -3052,6 +3307,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_paise?: number
           billing_cycle?: Database["public"]["Enums"]["billing_cycle"]
@@ -3111,6 +3367,7 @@ export type Database = {
           verified_at: string | null
           work_email: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           created_at?: string
@@ -3271,6 +3528,14 @@ export type Database = {
         }
         Returns: Json
       }
+      compute_authoritative_mentor_settlement: {
+        Args: {
+          p_mentor_id: string
+          p_paid_paise: number
+          p_service_code: Database["public"]["Enums"]["service_code"]
+        }
+        Returns: Json
+      }
       confirm_booking_payment: {
         Args: {
           p_booking_id: string
@@ -3300,6 +3565,16 @@ export type Database = {
           p_user_id: string
         }
         Returns: Json
+      }
+      create_system_notification: {
+        Args: {
+          p_body: string
+          p_idempotency_key?: string
+          p_title: string
+          p_type?: string
+          p_user_id: string
+        }
+        Returns: undefined
       }
       create_test_booking_p10: {
         Args: {
@@ -3342,9 +3617,24 @@ export type Database = {
         Returns: Json
       }
       get_admin_ops_queues: { Args: { p_admin_id: string }; Returns: Json }
+      get_booking_counterpart_profiles: {
+        Args: { p_booking_ids?: string[] }
+        Returns: {
+          avatar_url: string
+          booking_id: string
+          counterpart_id: string
+          counterpart_role: string
+          employer: string
+          full_name: string
+          headline: string
+          job_title: string
+          slug: string
+          verification_status: Database["public"]["Enums"]["verification_status"]
+        }[]
+      }
       get_dispute_evidence: { Args: { p_booking_id: string }; Returns: Json }
       get_late_reports_operations_queue: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           booking_id: string
           booking_ref: string
@@ -3371,6 +3661,14 @@ export type Database = {
         Args: { p_admin_id: string }
         Returns: Json
       }
+      get_public_mentor_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_public_mentor_profile: {
+        Args: { p_identifier: string }
+        Returns: Json
+      }
       get_test_booking_p11: { Args: { p_booking_id: string }; Returns: Json }
       get_test_refund_p11: { Args: { p_refund_id: string }; Returns: Json }
       get_test_settlement_p10: { Args: { p_booking_id: string }; Returns: Json }
@@ -3386,7 +3684,12 @@ export type Database = {
         }
         Returns: Json
       }
-      is_admin_user: { Args: never; Returns: boolean }
+      is_admin_user: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_approved_mentor_profile: { Args: { p_uid: string }; Returns: boolean }
+      is_mentor_or_admin_user: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       issue_work_email_otp_challenge: {
         Args: {
           p_domain: string
@@ -3595,6 +3898,22 @@ export type Database = {
         }
         Returns: Json
       }
+      submit_structured_session_report: {
+        Args: {
+          p_action_items?: Json
+          p_booking_id: string
+          p_deliverable_pdf_url?: string
+          p_deliverable_sha256?: string
+          p_growth_areas?: string[]
+          p_mentor_id: string
+          p_rubric_scores: Json
+          p_strengths?: string[]
+          p_structured_sections?: Json
+          p_summary_notes: string
+          p_template_key?: string
+        }
+        Returns: Json
+      }
       submit_student_onboarding: {
         Args: {
           p_dimension_scores: Json
@@ -3604,6 +3923,33 @@ export type Database = {
           p_segment: string
           p_target_company_tier: string
           p_target_ctc: number
+          p_target_role: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      submit_student_profile_onboarding: {
+        Args: {
+          p_career_goals?: string[]
+          p_college_or_company?: string
+          p_dimension_scores?: Json
+          p_education?: Json
+          p_full_name?: string
+          p_github_url?: string
+          p_interests?: string[]
+          p_linkedin_url?: string
+          p_location?: string
+          p_overall_score?: number
+          p_phone?: string
+          p_portfolio_url?: string
+          p_primary_challenge?: string
+          p_resume_file_name?: string
+          p_resume_url?: string
+          p_segment: string
+          p_skills?: string[]
+          p_target_company_tier: string
+          p_target_ctc?: number
+          p_target_domain?: string
           p_target_role: string
           p_user_id: string
         }

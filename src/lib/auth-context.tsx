@@ -368,7 +368,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (error) {
-        return { success: false, error: error.message };
+        const msg = error.message || "Registration failed.";
+        const alreadyExists =
+          msg.toLowerCase().includes("already registered") ||
+          msg.toLowerCase().includes("already exists") ||
+          msg.toLowerCase().includes("user already");
+        return {
+          success: false,
+          error: alreadyExists
+            ? "An account with this email address already exists. Please log in with your password."
+            : msg,
+          alreadyExists,
+        };
       }
 
       // Check if user already exists (Supabase returns an empty identities array for existing users)
@@ -380,7 +391,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
-      // Proactively establish initial profile with chosen role
+      // If no session was returned by signUp, attempt immediate sign-in with the credentials provided
+      // because our database trigger auto_confirm_user() confirms the email immediately.
+      let hasSession = !!data.session;
+      if (!hasSession && data.user) {
+        try {
+          const { data: signInData } = await supabase.auth.signInWithPassword({
+            email: cleanEmail,
+            password,
+          });
+          if (signInData?.session) {
+            hasSession = true;
+          }
+        } catch {
+          // ignore fallback attempt
+        }
+      }
+
       if (data.user) {
         const initialProfile: UserProfile = {
           id: data.user.id,
@@ -397,44 +424,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           document.cookie = `dreamx_auth=true; path=/; max-age=604800; SameSite=Lax`;
           document.cookie = `dreamx_onboarded=false; path=/; max-age=604800; SameSite=Lax`;
         }
-
-        // Proactively upsert into public.profiles to guarantee role and onboarding state
-        try {
-          await supabase.from("profiles").upsert(
-            {
-              id: data.user.id,
-              full_name: fullName,
-              email: cleanEmail,
-              role: role,
-              phone: phone || null,
-              onboarding_completed: false,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: "id" }
-          );
-        } catch {
-          // ignore background upsert
+        if (hasSession) {
+          await fetchProfile(data.user.id, data.user.email, role);
         }
-      }
-
-      // If no session was returned by signUp, attempt immediate sign-in with the credentials provided
-      // because our database trigger auto_confirm_user() confirms the email immediately.
-      let hasSession = !!data.session;
-      if (!hasSession && data.user) {
-        try {
-          const { data: signInData } = await supabase.auth.signInWithPassword({
-            email: cleanEmail,
-            password,
-          });
-          if (signInData?.session) {
-            hasSession = true;
-            await fetchProfile(signInData.user.id, signInData.user.email, role);
-          }
-        } catch {
-          // ignore fallback attempt
-        }
-      } else if (data.user) {
-        await fetchProfile(data.user.id, data.user.email, role);
       }
 
       return { success: true, hasSession, role };

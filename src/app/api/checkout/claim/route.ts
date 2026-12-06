@@ -106,14 +106,29 @@ export async function POST(req: NextRequest) {
 
     // 4. Initialize Payment Order with configured Payment Adapter
     const adapter = getPaymentAdapter();
-    const paymentOrder = await adapter.createPaymentOrder({
-      bookingId: claimResult.booking_id,
-      bookingRef: claimResult.booking_ref,
-      amountPaise: verifiedAmountPaise,
-      customerName: user.user_metadata?.full_name || user.email?.split("@")[0] || "Candidate",
-      customerEmail: user.email || "",
-      customerPhone: user.user_metadata?.phone,
-    });
+    let paymentOrder;
+    try {
+      paymentOrder = await adapter.createPaymentOrder({
+        bookingId: claimResult.booking_id,
+        bookingRef: claimResult.booking_ref,
+        amountPaise: verifiedAmountPaise,
+        customerName: user.user_metadata?.full_name || user.email?.split("@")[0] || "Candidate",
+        customerEmail: user.email || "",
+        customerPhone: user.user_metadata?.phone,
+      });
+    } catch (pgErr: unknown) {
+      const pgMsg = pgErr instanceof Error ? pgErr.message : "Payment provider initialization failed.";
+      const isConfigError = pgMsg.includes("credentials missing") || pgMsg.includes("CRITICAL");
+      return NextResponse.json(
+        {
+          error: pgMsg,
+          code: isConfigError ? "PAYMENT_CONFIG_MISSING" : "PAYMENT_INIT_FAILED",
+          bookingId: claimResult.booking_id,
+          bookingRef: claimResult.booking_ref,
+        },
+        { status: isConfigError ? 503 : 502 }
+      );
+    }
 
     return NextResponse.json({
       success: true,

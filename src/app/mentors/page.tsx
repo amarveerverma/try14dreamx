@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { CANONICAL_SERVICES } from "@/config/services";
 import { PUBLIC_MENTOR_DISPLAY_RULES } from "@/config/advancement";
 import type { ServiceCode } from "@/lib/supabase/types";
 import {
@@ -14,18 +13,24 @@ import {
   Award,
   Loader2,
   Users,
+  AlertCircle,
+  MapPin,
 } from "lucide-react";
 
 interface PublicMentorCard {
   id: string;
+  slug: string | null;
   name: string;
   avatarUrl: string | null;
   employer: string;
   jobTitle: string;
   headline: string | null;
   bio: string | null;
+  location: string | null;
+  languages: string[];
   experienceYears: number;
   domains: string[];
+  skills: string[];
   rating: number;
   reviewsCount: number;
   completedSessionsCount: number;
@@ -39,6 +44,7 @@ interface PublicMentorCard {
 export default function MentorsDirectoryPage() {
   const supabase = React.useMemo(() => createClient(), []);
   const [loading, setLoading] = React.useState(true);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [mentors, setMentors] = React.useState<PublicMentorCard[]>([]);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [serviceFilter, setServiceFilter] = React.useState<string>("ALL");
@@ -47,114 +53,54 @@ export default function MentorsDirectoryPage() {
     let active = true;
     async function loadDirectory() {
       setLoading(true);
+      setErrorMsg(null);
       try {
-        const [
-          { data: mpRows },
-          { data: profileRows },
-          { data: approvalRows },
-          { data: slotRows },
-          { data: pricingRows },
-          { data: customSvcRows },
-        ] = await Promise.all([
-          supabase
-            .from("mentor_profiles")
-            .select("*")
-            .eq("verification_status", "approved")
-            .eq("account_status", "active")
-            .eq("is_accepting_direct_bookings", true),
-          supabase.from("profiles").select("id, full_name, avatar_url"),
-          supabase
-            .from("mentor_service_approvals")
-            .select("mentor_id, service_code, status, active_for_bookings, direct_booking_enabled")
-            .eq("status", "approved")
-            .eq("active_for_bookings", true)
-            .eq("direct_booking_enabled", true),
-          supabase
-            .from("mentor_availability_slots")
-            .select("mentor_id")
-            .eq("is_active", true),
-          supabase
-            .from("mentor_custom_pricing")
-            .select("mentor_id, service_code, custom_price_paise")
-            .eq("is_active", true),
-          supabase
-            .from("mentor_custom_services")
-            .select("mentor_id, price_paise")
-            .eq("is_active", true),
-        ]);
-
+        const { data, error } = await supabase.rpc("get_public_mentor_directory");
         if (!active) return;
 
-        const profileMap = new Map(
-          (profileRows || []).map((p) => [p.id, p])
-        );
-        const slotMentors = new Set((slotRows || []).map((s) => s.mentor_id));
-
-        const svcByMentor = new Map<string, ServiceCode[]>();
-        (approvalRows || []).forEach((a) => {
-          const list = svcByMentor.get(a.mentor_id) || [];
-          list.push(a.service_code);
-          svcByMentor.set(a.mentor_id, list);
-        });
-
-        const customPriceMap = new Map<string, Map<ServiceCode, number>>();
-        (pricingRows || []).forEach((p) => {
-          const m = customPriceMap.get(p.mentor_id) || new Map();
-          m.set(p.service_code, p.custom_price_paise);
-          customPriceMap.set(p.mentor_id, m);
-        });
-
-        const customServicesByMentor = new Map<string, number[]>();
-        (customSvcRows || []).forEach((c) => {
-          const list = customServicesByMentor.get(c.mentor_id) || [];
-          list.push(c.price_paise);
-          customServicesByMentor.set(c.mentor_id, list);
-        });
-
-        const cards: PublicMentorCard[] = [];
-
-        for (const mp of mpRows || []) {
-          const approvedCodes = svcByMentor.get(mp.id) || [];
-          const hasSlot = slotMentors.has(mp.id);
-          // Strict 4-pillar publication gate
-          if (approvedCodes.length === 0 || !hasSlot) continue;
-
-          const prof = profileMap.get(mp.id);
-          const customPrices = customPriceMap.get(mp.id);
-          const customSvcPrices = customServicesByMentor.get(mp.id) || [];
-
-          const allPrices: number[] = approvedCodes.map((code) => {
-            const override = customPrices?.get(code);
-            return override ?? CANONICAL_SERVICES[code]?.listPricePaise ?? 99900;
-          });
-          allPrices.push(...customSvcPrices);
-
-          cards.push({
-            id: mp.id,
-            name: prof?.full_name || "Accredited Mentor",
-            avatarUrl: prof?.avatar_url || null,
-            employer: mp.verified_company || mp.current_employer,
-            jobTitle: mp.job_title,
-            headline: mp.headline,
-            bio: mp.bio,
-            experienceYears: mp.years_of_experience,
-            domains: mp.domains || [],
-            rating: Number(mp.rating || 0),
-            reviewsCount: Number(mp.reviews_count || 0),
-            completedSessionsCount: Number(mp.completed_sessions_count || 0),
-            slaComplianceRate: Number(mp.sla_compliance_rate || 100),
-            isAdvanced:
-              mp.advancement_status === "approved" ||
-              mp.advancement_status === "partially_approved",
-            approvedServiceCodes: approvedCodes,
-            customServiceCount: customSvcPrices.length,
-            minPricePaise: allPrices.length > 0 ? Math.min(...allPrices) : 49900,
-          });
+        if (error) {
+          setErrorMsg(error.message || "Unable to load mentor directory.");
+          setMentors([]);
+          return;
         }
+
+        const list = Array.isArray(data)
+          ? (data as Array<Record<string, unknown>>)
+          : [];
+
+        const cards: PublicMentorCard[] = list.map((row) => ({
+          id: String(row.id),
+          slug: row.slug ? String(row.slug) : null,
+          name: String(row.name || "Accredited Mentor"),
+          avatarUrl: row.avatarUrl ? String(row.avatarUrl) : null,
+          employer: String(row.employer || ""),
+          jobTitle: String(row.jobTitle || ""),
+          headline: row.headline ? String(row.headline) : null,
+          bio: row.bio ? String(row.bio) : null,
+          location: row.location ? String(row.location) : null,
+          languages: Array.isArray(row.languages) ? (row.languages as string[]) : ["English"],
+          experienceYears: Number(row.experienceYears || 5),
+          domains: Array.isArray(row.domains) ? (row.domains as string[]) : [],
+          skills: Array.isArray(row.skills) ? (row.skills as string[]) : [],
+          rating: Number(row.rating || 0),
+          reviewsCount: Number(row.reviewsCount || 0),
+          completedSessionsCount: Number(row.completedSessionsCount || 0),
+          slaComplianceRate: Number(row.slaComplianceRate || 100),
+          isAdvanced: Boolean(row.isAdvanced),
+          approvedServiceCodes: Array.isArray(row.approvedServiceCodes)
+            ? (row.approvedServiceCodes as ServiceCode[])
+            : [],
+          customServiceCount: Number(row.customServiceCount || 0),
+          minPricePaise: Number(row.minPricePaise || 49900),
+        }));
 
         setMentors(cards);
       } catch (err) {
-        console.error("Failed loading public mentor directory:", err);
+        if (active) {
+          setErrorMsg(
+            err instanceof Error ? err.message : "Failed loading public mentor directory."
+          );
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -180,6 +126,7 @@ export default function MentorsDirectoryPage() {
         m.employer.toLowerCase().includes(q) ||
         m.jobTitle.toLowerCase().includes(q) ||
         m.domains.some((d) => d.toLowerCase().includes(q)) ||
+        m.skills.some((s) => s.toLowerCase().includes(q)) ||
         (m.headline || "").toLowerCase().includes(q)
       );
     });
@@ -199,7 +146,7 @@ export default function MentorsDirectoryPage() {
               Book Accredited Industry Mentors
             </h1>
             <p className="text-sm text-[#66666f]">
-              Every mentor listed here has verified 5+ YoE corporate credentials, passed service-specific AI qualification, maintains active calendar availability, and delivers written rubrics within 48 hours.
+              Every mentor listed here has verified 5+ YoE corporate credentials, passed service-specific AI qualification, published their profile with active availability slots, and delivers written rubrics within 48 hours.
             </p>
           </div>
           <Link
@@ -219,7 +166,7 @@ export default function MentorsDirectoryPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by company (Google, Uber, Razorpay), role, or domain..."
+              placeholder="Search by company (Google, Uber, Razorpay), skill, role, or domain..."
               className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white border border-[#e7e7eb] text-sm focus:outline-none focus:border-[#5145cd]"
             />
           </div>
@@ -238,6 +185,13 @@ export default function MentorsDirectoryPage() {
           </select>
         </div>
 
+        {errorMsg && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2 font-semibold">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <span>Error loading mentor marketplace: {errorMsg}</span>
+          </div>
+        )}
+
         {/* Directory Grid */}
         {loading ? (
           <div className="bg-white border border-[#e7e7eb] rounded-3xl p-16 flex flex-col items-center justify-center">
@@ -251,7 +205,7 @@ export default function MentorsDirectoryPage() {
             <Users className="w-10 h-10 text-[#66666f] mx-auto opacity-60" />
             <h2 className="text-lg font-extrabold">No Live Mentors Match This Filter Yet</h2>
             <p className="text-xs text-[#66666f] max-w-md mx-auto">
-              Only mentors who have completed verification, passed service qualification, and published active availability slots appear in this live marketplace.
+              Only mentors who have verified pedigree, passed service qualification, added active availability slots, and published their profile appear here.
             </p>
             <div className="pt-2 flex justify-center gap-3">
               {searchQuery || serviceFilter !== "ALL" ? (
@@ -280,10 +234,11 @@ export default function MentorsDirectoryPage() {
               const showNumericRating =
                 m.reviewsCount >=
                 PUBLIC_MENTOR_DISPLAY_RULES.minReviewsBeforeShowingRating;
+              const hrefSlug = m.slug || m.id;
               return (
                 <Link
                   key={m.id}
-                  href={`/mentors/${m.id}`}
+                  href={`/mentors/${hrefSlug}`}
                   className="group bg-white border border-[#e7e7eb] hover:border-[#5145cd]/50 rounded-3xl p-6 shadow-2xs hover:shadow-sm transition-all flex flex-col justify-between space-y-5"
                 >
                   <div className="space-y-3">
@@ -324,7 +279,12 @@ export default function MentorsDirectoryPage() {
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-md bg-[#fafafc] border border-[#e7e7eb] text-[#66666f] font-semibold">
-                          New • Accredited
+                          New • {m.reviewsCount === 0 ? "Accredited" : `${m.reviewsCount} reviews`}
+                        </span>
+                      )}
+                      {m.location && (
+                        <span className="inline-flex items-center gap-1 text-[#66666f]">
+                          <MapPin className="w-3 h-3" /> {m.location}
                         </span>
                       )}
                     </div>

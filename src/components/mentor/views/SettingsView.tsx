@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   User,
   Bell,
@@ -44,6 +45,7 @@ export interface SettingsViewProps {
     github_url?: string;
     workEmail?: string;
     upi_id?: string;
+    notification_preferences?: Record<string, boolean>;
   };
   onToast?: (message: string, tone?: "success" | "warning" | "danger" | "info") => void;
 }
@@ -65,10 +67,18 @@ export function SettingsView({ mentorProfile, onToast }: SettingsViewProps) {
   const supabase = React.useMemo(() => createClient(), []);
 
   // Notification states
-  const [dispatchNotify, setDispatchNotify] = React.useState(true);
-  const [bookingNotify, setBookingNotify] = React.useState(true);
-  const [slaNotify, setSlaNotify] = React.useState(true);
-  const [payoutNotify, setPayoutNotify] = React.useState(true);
+  const [dispatchNotify, setDispatchNotify] = React.useState(
+    mentorProfile?.notification_preferences?.smart_match_alerts ?? true
+  );
+  const [bookingNotify, setBookingNotify] = React.useState(
+    mentorProfile?.notification_preferences?.booking_updates ?? true
+  );
+  const [slaNotify, setSlaNotify] = React.useState(
+    mentorProfile?.notification_preferences?.report_sla_reminders ?? true
+  );
+  const [payoutNotify, setPayoutNotify] = React.useState(
+    mentorProfile?.notification_preferences?.payout_updates ?? true
+  );
 
   // Profile details
   const [headline, setHeadline] = React.useState(
@@ -115,30 +125,32 @@ export function SettingsView({ mentorProfile, onToast }: SettingsViewProps) {
     setIsSavingProfile(true);
 
     try {
-      if (user?.id) {
-        await supabase
-          .from("mentor_profiles")
-          .update({
-            bio: bio.trim(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", user.id);
-
-        await supabase
-          .from("mentor_applications")
-          .update({
-            bio: bio.trim(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("user_id", user.id);
+      const res = await fetch("/api/mentor/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          headline: headline.trim(),
+          bio: bio.trim(),
+          notificationPreferences: {
+            smart_match_alerts: dispatchNotify,
+            booking_updates: bookingNotify,
+            report_sla_reminders: slaNotify,
+            payout_updates: payoutNotify,
+          },
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || "Could not sync profile update to database.");
       }
       setSaveSuccess(true);
-      onToast?.("Profile preferences saved and published successfully", "success");
+      onToast?.("Profile and notification preferences saved successfully", "success");
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err) {
-      console.warn("Could not sync profile update to database:", err);
-      setSaveSuccess(true);
-      onToast?.("Profile preferences updated locally", "success");
+      onToast?.(
+        err instanceof Error ? err.message : "Failed to sync profile update to database.",
+        "danger"
+      );
     } finally {
       setIsSavingProfile(false);
     }
@@ -207,7 +219,13 @@ export function SettingsView({ mentorProfile, onToast }: SettingsViewProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Link
+            href="/mentor/profile"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 text-xs font-bold text-[#5145cd] hover:bg-indigo-100 transition"
+          >
+            <span>Open Full Profile Editor</span>
+          </Link>
           <button
             type="button"
             onClick={handleCopyLink}

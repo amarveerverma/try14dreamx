@@ -26,6 +26,7 @@ import {
   Users,
   ShieldCheck,
   UserCheck,
+  LogOut,
 } from "lucide-react";
 
 import { FlowingGradientBackground, CanvasMode, ColorTelemetry } from "../mentor/FlowingGradientBackground";
@@ -54,16 +55,11 @@ import {
   VoluntaryOutcome,
   MembershipData,
   StudentNotification,
+  CareerJourneyTask,
   SEED_STUDENT_PROFILE,
   SEED_DIMENSIONS,
-  SEED_READINESS_HISTORY,
-  SEED_STUDENT_BOOKINGS,
-  SEED_STUDENT_REPORTS,
   SEED_JOURNEY_STAGES,
-  SEED_VOLUNTARY_OUTCOMES,
   SEED_MEMBERSHIP,
-  SEED_NOTIFICATIONS,
-  SEED_AVAILABLE_MENTORS,
   SERVICES_CATALOGUE,
   getServiceById,
   calculateReadinessScore,
@@ -103,7 +99,7 @@ export function StudentPortalShell({
 }: StudentPortalShellProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
 
   const tabParam = searchParams.get("tab") || initialTab;
   const [activeTab, setActiveTab] = React.useState<string>(tabParam);
@@ -152,159 +148,563 @@ export function StudentPortalShell({
   const supabase = React.useMemo(() => createClient(), []);
 
   const [dimensions, setDimensions] = React.useState<ReadinessDimension[]>(SEED_DIMENSIONS);
-  const [history, setHistory] = React.useState<ReadinessHistoryEntry[]>(SEED_READINESS_HISTORY);
-  const [bookings, setBookings] = React.useState<StudentBooking[]>(SEED_STUDENT_BOOKINGS);
-  const [reports, setReports] = React.useState<StudentReport[]>(SEED_STUDENT_REPORTS);
-  const [journeyStages] = React.useState<JourneyStage[]>(SEED_JOURNEY_STAGES);
-  const [voluntaryOutcomes, setVoluntaryOutcomes] = React.useState<VoluntaryOutcome[]>(SEED_VOLUNTARY_OUTCOMES);
+  const [history, setHistory] = React.useState<ReadinessHistoryEntry[]>([]);
+  const [bookings, setBookings] = React.useState<StudentBooking[]>([]);
+  const [reports, setReports] = React.useState<StudentReport[]>([]);
+  const [journeyTasks, setJourneyTasks] = React.useState<CareerJourneyTask[]>([]);
+  const [voluntaryOutcomes, setVoluntaryOutcomes] = React.useState<VoluntaryOutcome[]>([]);
   const [membership, setMembership] = React.useState<MembershipData>(SEED_MEMBERSHIP);
-  const [bundleServiceIds, setBundleServiceIds] = React.useState<string[]>(["S01", "S06"]);
-  const [notifications, setNotifications] = React.useState<StudentNotification[]>(SEED_NOTIFICATIONS);
+  const [bundleServiceIds, setBundleServiceIds] = React.useState<string[]>([]);
+  const [notifications, setNotifications] = React.useState<StudentNotification[]>([]);
+  const [publicMentors, setPublicMentors] = React.useState<
+    Array<{ id: string; slug: string; name: string; headline: string }>
+  >([]);
   const [toasts, setToasts] = React.useState<ToastMessage[]>([]);
 
-  // 1. Fetch live authenticated student data from Supabase
-  React.useEffect(() => {
-    if (!user || !user.id) return;
-    const currentUserId: string = user.id;
-    let isCancelled = false;
+  const reloadStudentPortal = React.useCallback(async () => {
+    if (!user?.id) return;
+    const currentUserId = user.id;
 
-    async function loadStudentData() {
-      try {
-        // Fetch Profile
-        const { data: dbProfile } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", currentUserId)
-          .maybeSingle();
-
-        if (dbProfile && !isCancelled) {
-          const names = (dbProfile.full_name || user?.name || user?.email?.split("@")[0] || "").split(" ");
-          setProfile((prev) => ({
-            ...prev,
-            firstName: names[0] || prev.firstName,
-            lastName: names.slice(1).join(" ") || prev.lastName,
-            email: dbProfile.email || prev.email,
-            segment: mapDbSegmentToUi(dbProfile.segment),
-            targetRole: dbProfile.target_role || prev.targetRole,
-            targetDomain: dbProfile.target_role || prev.targetDomain,
-            linkedinUrl: dbProfile.linkedin_url || prev.linkedinUrl,
-            portfolioUrl: dbProfile.github_url || prev.portfolioUrl,
-            onboardingCompleted: dbProfile.onboarding_completed ?? true,
-          }));
-        }
-
-        // Fetch Live Bookings
-        const { data: dbBookings } = await supabase
+    try {
+      const [
+        profileRes,
+        bookingsRes,
+        counterpartsRes,
+        feedbackRes,
+        reportsRes,
+        assessmentsRes,
+        journeyRes,
+        notifRes,
+        membershipRes,
+        directoryRes,
+      ] = await Promise.all([
+        fetch("/api/student/profile", { cache: "no-store" }),
+        supabase
           .from("bookings")
-          .select("id, booking_ref, service_code, amount_paise, status, payment_status, created_at, session_start, mentor_id")
+          .select("*")
           .eq("student_id", currentUserId)
-          .order("created_at", { ascending: false });
-
-        if (dbBookings && !isCancelled) {
-          const mappedBookings: StudentBooking[] = (dbBookings as any[]).map((b) => {
-            const svc = getServiceById(b.service_code);
-            return {
-              id: b.id,
-              bookingRef: b.booking_ref,
-              serviceId: b.service_code,
-              mode: b.booking_ref.includes("SM") ? "Smart Match" : "Direct",
-              mentorName: "Assigned Verified Mentor",
-              mentorSlug: "mentor",
-              mentorVerificationLabel: "Verified Tech Practitioner",
-              dateLabel: b.session_start ? new Date(b.session_start).toLocaleDateString() : "To Be Scheduled",
-              timeLabel: b.session_start ? new Date(b.session_start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Flexible",
-              durationMinutes: svc.durationMinutes,
-              status: b.status === "in_progress" ? "Ready to Join" : b.status === "confirmed" ? "Upcoming" : b.status === "completed" ? "Completed" : "Cancelled",
-              listedPricePaise: svc.listPricePaise,
-              appliedDiscountLabel: "Standard Fee",
-              discountPaise: 0,
-              finalPaidPaise: b.amount_paise || svc.listPricePaise,
-              paymentStatus: "Payment Verified",
-              joinPermittedByServer: b.status === "in_progress",
-              reportStatus: b.status === "completed" ? "Report delivered" : "Awaiting session",
-              timeline: [{ timestamp: b.created_at, label: "Booking Confirmed" }],
-            };
-          });
-          setBookings(mappedBookings);
-        }
-
-        // Fetch Live Baseline Readiness Assessment from Supabase
-        const { data: dbAssessment } = await supabase
+          .order("created_at", { ascending: false }),
+        supabase.rpc("get_booking_counterpart_profiles"),
+        supabase
+          .from("session_feedback")
+          .select("booking_id")
+          .eq("student_id", currentUserId),
+        supabase
+          .from("session_reports")
+          .select("*")
+          .eq("student_id", currentUserId)
+          .neq("report_status", "draft")
+          .order("submitted_at", { ascending: false }),
+        supabase
           .from("readiness_assessments")
-          .select("overall_score, dimension_scores, created_at")
+          .select("*")
           .eq("user_id", currentUserId)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
+          .order("created_at", { ascending: false }),
+        fetch("/api/student/journey", { cache: "no-store" }),
+        fetch("/api/student/notifications", { cache: "no-store" }),
+        supabase.rpc("get_user_membership", { p_user_id: currentUserId }),
+        supabase.rpc("get_public_mentor_directory"),
+      ]);
 
-        if (dbAssessment && !isCancelled) {
-          const dimScores = dbAssessment.dimension_scores as Record<string, number> | null;
-          if (dimScores) {
-            setDimensions((prev) =>
-              prev.map((d, idx) => {
-                const rating = dimScores[String(idx + 1)] || dimScores[idx + 1];
-                if (rating) {
-                  return {
-                    ...d,
-                    score: Number(rating),
-                    status: "Baseline Self-Report",
-                    assessorLabel: "Candidate Calibration Engine",
-                  };
-                }
-                return d;
-              })
-            );
-          }
-          if (dbAssessment.overall_score) {
-            setHistory((prev) => [
-              {
-                id: "baseline-1",
-                date: new Date(dbAssessment.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
-                score: Number(dbAssessment.overall_score),
-                assessedCount: 8,
-                applicableCount: 8,
-                triggerNote: "Initial Onboarding Calibration",
-                rubricVersion: "v3.0",
-              },
-              ...prev.filter((h) => h.id !== "baseline-1"),
-            ]);
-          }
-        } else {
-          // Fallback: Check for baseline assessment in localStorage
-          const savedBaseline = typeof window !== "undefined" ? localStorage.getItem(`dreamx_baseline_score_${currentUserId}`) : null;
-          const savedRatings = typeof window !== "undefined" ? localStorage.getItem(`dreamx_baseline_ratings_${currentUserId}`) : null;
-          if (savedBaseline && savedRatings && !isCancelled) {
-            try {
-              const parsedRatings = JSON.parse(savedRatings);
-              setDimensions((prev) =>
-                prev.map((d, idx) => {
-                  const rating = parsedRatings[idx + 1];
-                  if (rating) {
-                    return {
-                      ...d,
-                      score: rating,
-                      status: "Baseline Self-Report",
-                      assessorLabel: "Candidate Self-Calibration",
-                    };
-                  }
-                  return d;
-                })
-              );
-            } catch (e) {
-              console.warn("Could not parse saved onboarding ratings:", e);
-            }
-          }
-        }
-      } catch (err) {
-        console.warn("Error loading student live data:", err);
+      // 1. Hydrate Student Profile (profiles + student_profiles)
+      let resolvedSegment: StudentProfileData["segment"] = "Student";
+      let resolvedTargetRole = "";
+      if (profileRes.ok) {
+        const pJson = await profileRes.json();
+        const dbProfile = pJson.profile || {};
+        const sp = pJson.studentProfile || {};
+        const fullNameStr = dbProfile.full_name || user.name || user.email?.split("@")[0] || "";
+        const names = fullNameStr.trim().split(/\s+/);
+        const edu = (sp.education || {}) as Record<string, string>;
+        resolvedSegment = mapDbSegmentToUi(sp.career_stage || dbProfile.segment);
+        resolvedTargetRole = sp.target_role || dbProfile.target_role || "";
+
+        setProfile((prev) => ({
+          ...prev,
+          firstName: names[0] || prev.firstName,
+          lastName: names.slice(1).join(" ") || "",
+          email: dbProfile.email || user.email || prev.email,
+          phone: dbProfile.phone || "",
+          location: sp.location || "",
+          segment: resolvedSegment,
+          targetRole: resolvedTargetRole,
+          targetDomain: sp.target_domain || dbProfile.target_role || "Backend & Distributed Systems",
+          targetCompanyTier: sp.target_company_tier || dbProfile.target_company_tier || "",
+          targetCtcLakhs: sp.target_ctc_lakhs ?? null,
+          collegeOrCompany: sp.college_or_company || "",
+          education: {
+            degree: edu.degree || "",
+            institution: edu.institution || "",
+            fieldOfStudy: edu.fieldOfStudy || "",
+            graduationYear: edu.graduationYear || "",
+          },
+          careerGoals: Array.isArray(sp.career_goals) ? sp.career_goals : [],
+          skills: Array.isArray(sp.skills) ? sp.skills : [],
+          interests: Array.isArray(sp.interests) ? sp.interests : [],
+          primaryChallenge: sp.primary_challenge || "",
+          resumeUrl: sp.resume_url || null,
+          resumeFileName: sp.resume_file_name || null,
+          resumeUploadedAt: sp.resume_url ? "Stored securely" : null,
+          linkedinUrl: sp.linkedin_url || dbProfile.linkedin_url || "",
+          linkedInUrl: sp.linkedin_url || dbProfile.linkedin_url || "",
+          portfolioUrl: sp.portfolio_url || dbProfile.github_url || "",
+          portfolioNotApplicable: Boolean(sp.portfolio_not_applicable),
+          onboardingCompleted: Boolean(dbProfile.onboarding_completed),
+          privacySettings: sp.privacy_settings || {
+            share_resume_with_booked_mentors: true,
+            profile_visibility: "private",
+          },
+        }));
       }
-    }
 
-    loadStudentData();
-    return () => {
-      isCancelled = true;
-    };
-  }, [user?.id, supabase]);
+      // 2. Counterpart mentors & reports map
+      const counterpartByBooking = new globalThis.Map<
+        string,
+        {
+          full_name: string;
+          slug: string | null;
+          employer: string | null;
+          job_title: string | null;
+          verification_status: string | null;
+        }
+      >();
+      if (Array.isArray(counterpartsRes.data)) {
+        for (const cp of counterpartsRes.data) {
+          counterpartByBooking.set(cp.booking_id, cp);
+        }
+      }
+
+      const reviewedBookingIds = new Set<string>(
+        (feedbackRes.data || []).map((f) => f.booking_id)
+      );
+
+      const reportByBooking = new globalThis.Map<string, NonNullable<typeof reportsRes.data>[number]>();
+      for (const rep of reportsRes.data || []) {
+        if (!reportByBooking.has(rep.booking_id)) {
+          reportByBooking.set(rep.booking_id, rep);
+        }
+      }
+
+      // 3. Hydrate Real Bookings
+      const rawBookings = bookingsRes.data || [];
+      const nowMs = Date.now();
+      const mappedBookings: StudentBooking[] = rawBookings.map((b) => {
+        const svc = getServiceById(b.service_code);
+        const cp = counterpartByBooking.get(b.id);
+        const matchedReport = reportByBooking.get(b.id);
+        const startDate = b.session_start ? new Date(b.session_start) : null;
+        const hoursUntil = startDate
+          ? Math.round((startDate.getTime() - nowMs) / 3600000)
+          : undefined;
+        const isHeld = b.status === "held" && b.payment_status === "unpaid";
+
+        const uiStatus: StudentBooking["status"] =
+          b.status === "in_progress"
+            ? "Ready to Join"
+            : b.status === "confirmed"
+            ? "Upcoming"
+            : b.status === "completed"
+            ? "Completed"
+            : b.status === "cancelled" || b.status === "refunded"
+            ? "Cancelled"
+            : isHeld
+            ? "Needs Decision"
+            : "Upcoming";
+
+        const uiPaymentStatus: StudentBooking["paymentStatus"] =
+          b.payment_status === "refunded"
+            ? "Refund Completed"
+            : b.payment_status === "captured"
+            ? "Payment Verified"
+            : "Payment Pending";
+
+        return {
+          id: b.id,
+          bookingRef: b.booking_ref,
+          serviceId: b.service_code,
+          mode: b.booking_ref.includes("SM") ? "Smart Match" : "Direct",
+          mentorId: b.mentor_id,
+          mentorName:
+            cp?.full_name ||
+            (cp?.employer ? `${cp.job_title || "Mentor"} @ ${cp.employer}` : "Verified Mentor"),
+          mentorSlug: cp?.slug || b.mentor_id,
+          mentorVerificationLabel:
+            cp?.verification_status === "approved" ? "Verified Mentor" : "DreamX Mentor",
+          dateLabel: startDate
+            ? startDate.toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                timeZone: "Asia/Kolkata",
+              })
+            : "To Be Scheduled",
+          timeLabel: startDate
+            ? `${startDate.toLocaleTimeString("en-IN", {
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZone: "Asia/Kolkata",
+              })} IST`
+            : "Flexible",
+          durationMinutes: b.duration_minutes || svc.durationMinutes,
+          status: uiStatus,
+          rawStatus: b.status,
+          isHeld,
+          holdExpiresAt: b.hold_expires_at || undefined,
+          sessionStartIso: b.session_start,
+          hasReviewed: reviewedBookingIds.has(b.id),
+          listedPricePaise: svc.listPricePaise,
+          appliedDiscountLabel:
+            b.amount_paise < svc.listPricePaise ? "Membership / Applied Discount" : "Standard Fee",
+          discountPaise: Math.max(0, svc.listPricePaise - b.amount_paise),
+          finalPaidPaise: b.amount_paise || svc.listPricePaise,
+          paymentStatus: uiPaymentStatus,
+          hoursUntilSession: hoursUntil,
+          joinPermittedByServer: ["confirmed", "in_progress"].includes(b.status),
+          meetingUrl: b.meeting_url || undefined,
+          reportStatus: matchedReport
+            ? "Report delivered"
+            : b.status === "completed"
+            ? "Report pending (48h SLA)"
+            : b.status === "cancelled" || b.status === "refunded"
+            ? "Not applicable"
+            : "Awaiting session",
+          reportId: matchedReport?.id,
+          timeline: [
+            {
+              timestamp: new Date(b.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+              label: isHeld
+                ? `Slot temporarily held until ${
+                    b.hold_expires_at
+                      ? new Date(b.hold_expires_at).toLocaleTimeString("en-IN", {
+                          timeZone: "Asia/Kolkata",
+                        })
+                      : "expiry"
+                  }`
+                : b.payment_status === "captured"
+                ? `Payment captured (${formatPaise(b.amount_paise)}) & escrow active`
+                : `Booking status: ${b.status}`,
+            },
+          ],
+        };
+      });
+      setBookings(mappedBookings);
+
+      // 4. Hydrate Real Deliverable Reports
+      const mappedReports: StudentReport[] = (reportsRes.data || []).map((rep) => {
+        const bookingMatch = rawBookings.find((b) => b.id === rep.booking_id);
+        const cp = counterpartByBooking.get(rep.booking_id);
+        const svc = getServiceById(rep.service_code);
+        const rawRubric = (rep.rubric_scores || {}) as Record<string, unknown>;
+        const rubricScores = Object.entries(rawRubric).map(([key, val], idx) => {
+          if (typeof val === "number") {
+            return {
+              criterionId: `c-${idx + 1}`,
+              label: key.replace(/_/g, " "),
+              rating: val,
+              observation: "Mentor session rubric evaluation.",
+            };
+          }
+          const obj = (val || {}) as Record<string, unknown>;
+          return {
+            criterionId: `c-${idx + 1}`,
+            label: String(obj.label || key.replace(/_/g, " ")),
+            rating: Number(obj.score || obj.rating || 4),
+            observation: String(obj.observation || obj.notes || "Evaluated during 1:1 session."),
+          };
+        });
+        const rawActions = Array.isArray(rep.action_items) ? rep.action_items : [];
+        const actionPlan = rawActions.map((act, idx) => {
+          if (typeof act === "string") {
+            return {
+              id: `act-${idx + 1}`,
+              action: act,
+              priority: "High" as const,
+              timeframe: "Within 7 days",
+            };
+          }
+          const obj = (act || {}) as Record<string, unknown>;
+          return {
+            id: `act-${idx + 1}`,
+            action: String(obj.task || obj.action || obj.title || "Action item"),
+            priority: "High" as const,
+            timeframe: String(obj.due_in || obj.timeframe || "Within 7 days"),
+          };
+        });
+
+        return {
+          id: rep.id,
+          bookingId: rep.booking_id,
+          bookingRef: bookingMatch?.booking_ref || rep.booking_id.slice(0, 8),
+          serviceId: rep.service_code,
+          studentName: user.name || "DreamX Candidate",
+          studentSegment: resolvedSegment,
+          targetRole: resolvedTargetRole || svc.name,
+          sessionDate: rep.submitted_at
+            ? new Date(rep.submitted_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })
+            : new Date(rep.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }),
+          status: "Report delivered",
+          slaRemainingLabel: rep.is_late ? "Delivered (>48h SLA)" : "Delivered within 48h SLA",
+          assessmentPurpose: `${svc.id} — ${svc.deliverableName}`,
+          summary: rep.summary_notes || "Mentor structured deliverable submitted.",
+          rubricScores,
+          dimensionObservations: [],
+          strengths: rep.strengths || [],
+          improvementAreas: rep.growth_areas || [],
+          actionPlan,
+          suggestedNextSteps: [],
+          assessmentLimitations:
+            "Evaluated from artifacts and live discussion during the scheduled 1:1 session.",
+          versions: [
+            {
+              version: `v${rep.version || 1}.0`,
+              createdAt: new Date(rep.submitted_at || rep.created_at).toLocaleDateString("en-IN"),
+              authorName: cp?.full_name || "Accredited Mentor",
+              changeNote: "Verified deliverable submission",
+            },
+          ],
+        };
+      });
+      setReports(mappedReports);
+
+      // 5. Hydrate Readiness Assessments cleanly (zero synthetic defaults)
+      const assessments = assessmentsRes.data || [];
+      if (assessments.length > 0) {
+        const latest = assessments[0];
+        const dimScores = (latest.dimension_scores || {}) as Record<string, unknown>;
+        const notesMap = (dimScores._notes || {}) as Record<string, string>;
+        const portfolioNA = Boolean(dimScores._portfolioNA);
+        setProfile((p) => ({ ...p, portfolioNotApplicable: portfolioNA }));
+        setDimensions(
+          SEED_DIMENSIONS.map((d, idx) => {
+            const rawVal = dimScores[String(idx + 1)];
+            const num = typeof rawVal === "number" ? rawVal : null;
+            return {
+              ...d,
+              score: num,
+              notApplicable: d.dimension === "Portfolio" ? portfolioNA : false,
+              status:
+                d.dimension === "Portfolio" && portfolioNA
+                  ? "Not Applicable"
+                  : num !== null
+                  ? latest.assessor_id
+                    ? "Mentor Verified"
+                    : "Baseline Self-Report"
+                  : "Not Assessed",
+              assessorLabel:
+                num !== null
+                  ? latest.assessor_id
+                    ? "Mentor Assessment"
+                    : "Student Self-Calibration"
+                  : "Unassessed",
+              lastUpdated: new Date(latest.created_at).toLocaleDateString("en-IN"),
+              evidenceSummary:
+                notesMap[d.dimension] ||
+                (num !== null ? "Recorded on Readiness Matrix" : "No assessment completed yet."),
+            };
+          })
+        );
+        setHistory(
+          assessments.map((a) => {
+            const ds = (a.dimension_scores || {}) as Record<string, unknown>;
+            return {
+              id: a.id,
+              date: new Date(a.created_at).toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              }),
+              score: Number(a.overall_score),
+              assessedCount: Number(a.evidence_coverage || 0),
+              applicableCount: ds._portfolioNA ? 7 : 8,
+              triggerNote: String(ds._triggerNote || "Readiness Assessment Snapshot"),
+              rubricVersion: a.rubric_version || "v3.0",
+            };
+          })
+        );
+      }
+
+      // 6. Hydrate Career Journey Tasks & Voluntary Events
+      if (journeyRes.ok) {
+        const jJson = await journeyRes.json();
+        const tasksRows = Array.isArray(jJson.tasks) ? jJson.tasks : [];
+        setJourneyTasks(
+          tasksRows.map((t: Record<string, unknown>) => ({
+            id: String(t.id),
+            title: String(t.title),
+            description: t.description ? String(t.description) : null,
+            category: String(t.category || "action_item"),
+            sourceType: String(t.source_type || "student"),
+            sourceBookingId: t.source_booking_id ? String(t.source_booking_id) : null,
+            sourceReportId: t.source_report_id ? String(t.source_report_id) : null,
+            serviceCode: t.service_code ? String(t.service_code) : null,
+            status: t.status as CareerJourneyTask["status"],
+            priority: (t.priority as CareerJourneyTask["priority"]) || "medium",
+            createdAt: String(t.created_at || new Date().toISOString()),
+          }))
+        );
+        const eventRows = Array.isArray(jJson.events) ? jJson.events : [];
+        setVoluntaryOutcomes(
+          eventRows.map((ev: Record<string, unknown>) => ({
+            id: String(ev.id),
+            category: (String(ev.category || "Application Sent") as VoluntaryOutcome["category"]),
+            title: String(ev.title),
+            recordedDate: new Date(String(ev.created_at || Date.now())).toLocaleDateString("en-IN"),
+            verificationState:
+              ev.metadata && (ev.metadata as Record<string, unknown>).self_reported
+                ? "Self-Reported"
+                : "System Evidence",
+          }))
+        );
+      }
+
+      // 7. Hydrate Notifications
+      if (notifRes.ok) {
+        const nJson = await notifRes.json();
+        const rows = Array.isArray(nJson.notifications) ? nJson.notifications : [];
+        setNotifications(
+          rows.map((n: Record<string, unknown>) => ({
+            id: String(n.id),
+            title: String(n.title),
+            description: String(n.body || ""),
+            timestamp: new Date(String(n.created_at || Date.now())).toLocaleString("en-IN", {
+              timeZone: "Asia/Kolkata",
+              day: "numeric",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            unread: !Boolean(n.read),
+            targetRoute: n.type === "report" ? "reports" : n.type === "onboarding" ? "settings" : "bookings",
+          }))
+        );
+      }
+
+      // 8. Hydrate Membership
+      if (membershipRes.data && typeof membershipRes.data === "object") {
+        const m = membershipRes.data as Record<string, unknown>;
+        const plan = String(m.plan || "free").toLowerCase();
+        const uiTier: MembershipData["tier"] =
+          plan === "elite" ? "Elite" : plan === "pro" ? "Pro" : "Free";
+        const disc = uiTier === "Elite" ? 15 : uiTier === "Pro" ? 10 : 0;
+        setMembership({
+          tier: uiTier,
+          billingInterval: m.billing_cycle === "yearly" ? "annual" : "monthly",
+          status:
+            m.status === "cancelled"
+              ? "Cancelled (Active Until Period End)"
+              : "Active",
+          startedDate: m.started_at
+            ? new Date(String(m.started_at)).toLocaleDateString("en-IN")
+            : "Current",
+          renewalDate: m.current_period_end
+            ? new Date(String(m.current_period_end)).toLocaleDateString("en-IN")
+            : "Flexible",
+          discountPercent: disc,
+          invoices: [],
+        });
+      }
+
+      // 9. Hydrate Public Mentors for Global Ctrl+K Search
+      if (Array.isArray(directoryRes.data)) {
+        setPublicMentors(
+          (directoryRes.data as Array<Record<string, unknown>>).map((m) => ({
+            id: String(m.id),
+            slug: String(m.slug || m.id),
+            name: String(m.name || "Verified Mentor"),
+            headline: String(m.headline || m.jobTitle || ""),
+          }))
+        );
+      }
+    } catch (err) {
+      console.warn("Error hydrating student portal:", err);
+    }
+  }, [supabase, user]);
+
+  React.useEffect(() => {
+    reloadStudentPortal();
+  }, [reloadStudentPortal]);
+
+  // Compute live Guided Journey Stages strictly from real verified evidence
+  const journeyStages = React.useMemo<JourneyStage[]>(() => {
+    const hasReadiness = history.length > 0;
+    const hasDeliveredReport = reports.length > 0;
+    const hasAcceptedTask = journeyTasks.some((t) =>
+      ["accepted", "in_progress", "completed"].includes(t.status)
+    );
+    const hasCompletedTask = journeyTasks.some((t) => t.status === "completed");
+    const hasMilestone = voluntaryOutcomes.some((v) => v.verificationState === "Self-Reported");
+
+    return SEED_JOURNEY_STAGES.map((base, idx) => {
+      if (idx === 0) {
+        const done = profile.onboardingCompleted && hasReadiness;
+        return {
+          ...base,
+          status: done ? "Completed" : "Current Stage",
+          requirements: [
+            {
+              id: "jr-1",
+              label: "Complete 10-step Student Profile & Goal configuration",
+              met: profile.onboardingCompleted,
+              evidenceNote: profile.onboardingCompleted
+                ? `Configured (${profile.targetRole || profile.segment})`
+                : "Pending onboarding completion",
+            },
+            {
+              id: "jr-2",
+              label: "Record optional 8-Dimension Readiness baseline",
+              met: hasReadiness,
+              evidenceNote: hasReadiness
+                ? `Latest score: ${history[0]?.score}/100`
+                : "Available anytime on the Career Readiness tab",
+            },
+          ],
+        };
+      }
+      if (idx === 1) {
+        const done = hasDeliveredReport && hasAcceptedTask;
+        return {
+          ...base,
+          status: done ? "Completed" : profile.onboardingCompleted ? "Current Stage" : "Upcoming",
+          requirements: [
+            {
+              id: "jr-3",
+              label: "Complete a verified 1:1 mentor session & receive deliverable report",
+              met: hasDeliveredReport,
+              evidenceNote: hasDeliveredReport
+                ? `${reports.length} report(s) delivered`
+                : "Awaiting first mentor deliverable report",
+            },
+            {
+              id: "jr-4",
+              label: "Review & explicitly accept mentor action items into Career Journey",
+              met: hasAcceptedTask,
+              evidenceNote: hasAcceptedTask
+                ? "Action items active in Career Journey"
+                : "Accept proposed tasks after receiving a report",
+            },
+          ],
+        };
+      }
+      return {
+        ...base,
+        status: hasCompletedTask && hasMilestone ? "Completed" : hasAcceptedTask ? "Current Stage" : "Upcoming",
+        requirements: [
+          {
+            id: "jr-5",
+            label: "Complete accepted action plan tasks",
+            met: hasCompletedTask,
+            evidenceNote: hasCompletedTask ? "Task completion recorded" : "Pending task completion",
+          },
+          {
+            id: "jr-6",
+            label: "Record self-reported interview or application milestone",
+            met: hasMilestone,
+            evidenceNote: hasMilestone ? "Milestones tracked" : "Log voluntary progress anytime",
+          },
+        ],
+      };
+    });
+  }, [history, journeyTasks, profile.onboardingCompleted, profile.segment, profile.targetRole, reports.length, voluntaryOutcomes]);
 
   // Sync tab with URL search parameter
   React.useEffect(() => {
@@ -371,68 +771,10 @@ export function StudentPortalShell({
   };
 
   const handleBookingConfirmed = (payload: BookingConfirmationPayload) => {
-    const service = getServiceById(payload.serviceId);
-    const newId = `SBK-${110 + bookings.length}`;
-    const newRef =
-      payload.mode === "Direct"
-        ? `DX-BK-2026-${1120 + bookings.length}`
-        : `DX-SM-2026-${8850 + bookings.length}`;
+    const newId = payload.bookingId || `SBK-${Date.now()}`;
+    const newRef = payload.bookingRef || newId;
 
-    const newBooking: StudentBooking = {
-      id: newId,
-      bookingRef: newRef,
-      serviceId: payload.serviceId,
-      mode: payload.mode,
-      mentorName:
-        payload.mode === "Direct" && payload.mentor
-          ? payload.mentor.displayName
-          : "Matching Eligible Approved Mentor (Wave 1 Active)",
-      mentorSlug: payload.mentor?.slug,
-      mentorVerificationLabel: payload.mentor?.verificationLabel,
-      dateLabel: payload.slotDateLabel,
-      timeLabel: payload.slotTimeLabel,
-      durationMinutes: service.durationMinutes,
-      status: payload.mode === "Direct" ? "Upcoming" : "Smart Match In Progress",
-      smartMatchStage: payload.mode === "Smart Match" ? "Matching (Wave 1)" : undefined,
-      preferredWindows: payload.preferredWindows,
-      listedPricePaise: payload.listedPricePaise,
-      appliedDiscountLabel: payload.appliedDiscountLabel,
-      discountPaise: payload.discountPaise,
-      finalPaidPaise: payload.finalPaidPaise,
-      paymentStatus: "Payment Verified",
-      hoursUntilSession: 48,
-      joinPermittedByServer: false,
-      reportStatus: "Awaiting session",
-      timeline: [
-        {
-          timestamp: "Just now (IST)",
-          label:
-            payload.mode === "Direct"
-              ? `Slot locked & payment verified (${formatPaise(payload.finalPaidPaise)})`
-              : `Smart Match Wave 1 dispatched after verified payment (${formatPaise(
-                  payload.finalPaidPaise
-                )})`,
-        },
-      ],
-    };
-
-    setBookings((prev) => [newBooking, ...prev]);
-    setNotifications((prev) => [
-      {
-        id: `SN-${Date.now()}`,
-        title:
-          payload.mode === "Direct"
-            ? `Booking Confirmed (${newRef})`
-            : `Smart Match Request Dispatched (${newRef})`,
-        description: `${service.name} (${service.durationMinutes} min) recorded in My Bookings.`,
-        timestamp: "Just now",
-        unread: true,
-        targetRoute: "bookings",
-        targetRecordId: newId,
-      },
-      ...prev,
-    ]);
-
+    void reloadStudentPortal();
     showToast(
       "success",
       payload.mode === "Direct"
@@ -444,50 +786,16 @@ export function StudentPortalShell({
   };
 
   const handlePurchaseBundle = (
-    serviceIds: string[],
+    _serviceIds: string[],
     payablePaise: number,
     appliedDiscountLabel: string
   ) => {
-    const totalList = serviceIds.reduce((sum, id) => sum + getServiceById(id).listPricePaise, 0);
-    const newItems: StudentBooking[] = serviceIds.map((sid, idx) => {
-      const svc = getServiceById(sid);
-      const discount = Math.round(
-        svc.listPricePaise - (svc.listPricePaise * payablePaise) / totalList
-      );
-      return {
-        id: `SBK-BND-${Date.now()}-${idx}`,
-        bookingRef: `DX-BND-2026-${920 + bookings.length + idx}`,
-        serviceId: sid,
-        mode: "Smart Match",
-        mentorName: "Bundle Service Entitlement — Dispatch Wave 1 Active",
-        dateLabel: "Flexible IST Window",
-        timeLabel: "Awaiting mentor acceptance",
-        durationMinutes: svc.durationMinutes,
-        status: "Smart Match In Progress",
-        smartMatchStage: "Matching (Wave 1)",
-        listedPricePaise: svc.listPricePaise,
-        appliedDiscountLabel,
-        discountPaise: discount,
-        finalPaidPaise: svc.listPricePaise - discount,
-        paymentStatus: "Payment Verified",
-        hoursUntilSession: 72,
-        joinPermittedByServer: false,
-        reportStatus: "Awaiting session",
-        timeline: [
-          {
-            timestamp: "Just now (IST)",
-            label: `Purchased via Custom 3-Service Bundle (${appliedDiscountLabel})`,
-          },
-        ],
-      };
-    });
-
-    setBookings((prev) => [...newItems, ...prev]);
     setBundleServiceIds([]);
+    void reloadStudentPortal();
     showToast(
       "success",
       "Custom 3-Service Bundle Confirmed",
-      `All 3 services added to My Bookings (${formatPaise(payablePaise)} total).`
+      `All 3 Smart Match entitlements created (${appliedDiscountLabel} · ${formatPaise(payablePaise)} total).`
     );
     handleNavigate("bookings");
   };
@@ -544,58 +852,166 @@ export function StudentPortalShell({
     showToast("info", "100% Full Refund Initiated", "Refund initiation recorded; settlement follows provider confirmation.");
   };
 
-  const handleCancelBooking = (bookingId: string) => {
-    setBookings((prev) =>
-      prev.map((b) =>
-        b.id === bookingId
-          ? {
-              ...b,
-              status: "Cancelled",
-              paymentStatus: "Refund Initiated",
-              joinPermittedByServer: false,
-              reportStatus: "Not applicable",
-              timeline: [
-                ...b.timeline,
-                {
-                  timestamp: "Just now (IST)",
-                  label: "Cancelled by student ≥1 hour before start — 100% full refund initiated",
-                },
-              ],
-            }
-          : b
-      )
-    );
-    showToast("info", "Booking Cancelled (100% Refund Initiated)");
+  const handleCancelBooking = async (bookingId: string) => {
+    try {
+      const res = await fetch("/api/cancellation/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId, reason: "Student cancelled from Bookings dashboard" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast("danger", "Cancellation Failed", json.error || "Unable to cancel booking.");
+        return;
+      }
+      await reloadStudentPortal();
+      showToast("info", "Booking Cancelled", "Cancellation and eligible refund rules applied.");
+    } catch {
+      showToast("danger", "Network Error", "Could not cancel booking right now.");
+    }
   };
 
-  const handleSubmitPostSessionIssue = (bookingId: string, issueText: string) => {
-    setBookings((prev) =>
-      prev.map((b) =>
-        b.id === bookingId
-          ? {
-              ...b,
-              paymentStatus: "Dispute Under Review",
-              complaintSubmitted: {
-                submittedAt: "06 Nov 2026, IST",
-                reason: issueText,
-                status: "Under Operations Review (80% Substantiated Policy)",
-              },
-              timeline: [
-                ...b.timeline,
-                {
-                  timestamp: "Just now (IST)",
-                  label: `Post-session quality issue submitted within 48h window: "${issueText}"`,
-                },
-              ],
-            }
-          : b
-      )
-    );
-    showToast(
-      "info",
-      "Post-Session Issue Logged",
-      "Operations will review attendance and scope evidence under the 80% refund policy."
-    );
+  const handleSubmitPostSessionIssue = async (bookingId: string, issueText: string) => {
+    try {
+      const res = await fetch("/api/disputes/raise", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingId,
+          reasonCode: "SESSION_QUALITY_CONCERN",
+          complaintText: issueText,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast("danger", "Dispute Submission Failed", json.error || "Unable to submit issue.");
+        return;
+      }
+      await reloadStudentPortal();
+      showToast(
+        "info",
+        "Post-Session Issue Logged",
+        "Operations will review attendance and deliverable evidence under policy."
+      );
+    } catch {
+      showToast("danger", "Network Error", "Could not submit issue.");
+    }
+  };
+
+  const handleJoinSession = async (booking: StudentBooking) => {
+    try {
+      await fetch("/api/attendance/mark", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId: booking.id, status: "joined" }),
+      });
+    } catch {
+      // Do not block opening authorized meeting URL if telemetry ping retries
+    }
+    if (booking.meetingUrl) {
+      window.open(booking.meetingUrl, "_blank", "noopener,noreferrer");
+    }
+    showToast("success", `Joined Session (${booking.bookingRef})`, "Attendance logged.");
+  };
+
+  const handleCompleteHeldCheckout = async (booking: StudentBooking) => {
+    try {
+      const res = await fetch("/api/checkout/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingId: booking.id,
+          paymentReference: `PAY-RESUME-${Date.now()}`,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast("warning", "Checkout Not Completed", json.error || "Requires active payment verification.");
+        return;
+      }
+      await reloadStudentPortal();
+      showToast("success", "Payment Confirmed", `Booking ${booking.bookingRef} is confirmed.`);
+    } catch {
+      showToast("danger", "Checkout Error", "Could not confirm payment.");
+    }
+  };
+
+  const handleSubmitFeedback = async (
+    bookingId: string,
+    rating: number,
+    feedbackText: string,
+    recommendToPeers: boolean
+  ) => {
+    const res = await fetch("/api/feedback/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bookingId, rating, feedbackText, recommendToPeers }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast("danger", "Review Failed", json.error || "Could not submit session review.");
+      return;
+    }
+    await reloadStudentPortal();
+    showToast("success", "Verified Review Submitted", "Thank you for rating your mentor session.");
+  };
+
+  const handleSaveSelfAssessment = async (scores: Record<number, number>) => {
+    const res = await fetch("/api/student/readiness", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        segment: mapUiSegmentToDb(profile.segment),
+        dimensionScores: Object.fromEntries(
+          Object.entries(scores).map(([k, v]) => [String(k), v])
+        ),
+        portfolioNotApplicable: profile.portfolioNotApplicable,
+        triggerNote: "Student Self-Assessment Snapshot",
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast("danger", "Could Not Save Readiness", json.error || "Please rate at least one dimension.");
+      return;
+    }
+    await reloadStudentPortal();
+    showToast("success", "Readiness Snapshot Saved", "Your 8-Dimension matrix is updated.");
+  };
+
+  const handleAddJourneyTask = async (title: string, priority: "high" | "medium" | "low") => {
+    const res = await fetch("/api/student/journey", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "task", title, priority }),
+    });
+    if (res.ok) {
+      await reloadStudentPortal();
+      showToast("success", "Task Added", title);
+    }
+  };
+
+  const handleUpdateTaskStatus = async (
+    taskId: string,
+    status: "accepted" | "in_progress" | "completed" | "dismissed"
+  ) => {
+    const res = await fetch("/api/student/journey", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ taskId, status }),
+    });
+    if (res.ok) {
+      await reloadStudentPortal();
+      showToast(
+        "success",
+        status === "accepted"
+          ? "Action Item Accepted into Journey"
+          : status === "completed"
+          ? "Task Completed"
+          : status === "dismissed"
+          ? "Proposal Dismissed"
+          : "Task Marked In Progress"
+      );
+    }
   };
 
   const handleTogglePortfolioNA = () => {
@@ -657,52 +1073,46 @@ export function StudentPortalShell({
     );
   };
 
-  const handleChangeMembership = (tier: "Free" | "Pro" | "Elite", interval: "monthly" | "annual") => {
-    const tierConfig = MEMBERSHIP_TIERS.find((t) => t.tier === tier)!;
-    const price = interval === "annual" ? tierConfig.annualUpfrontPaise : tierConfig.monthlyPaise;
-    setMembership((prev) => ({
-      tier,
-      billingInterval: interval,
-      status: "Active",
-      startedDate: "06 Nov 2026",
-      renewalDate: interval === "annual" ? "06 Nov 2027" : "06 Dec 2026",
-      discountPercent: tierConfig.discountPercent,
-      invoices:
-        price > 0
-          ? [
-              {
-                id: `INV-2026-${4500 + prev.invoices.length}`,
-                date: "06 Nov 2026",
-                description: `DreamX ${tier} Membership — ${interval} (${tierConfig.discountPercent}% Service Discount)`,
-                amountPaise: price,
-                status: "Verified",
-              },
-              ...prev.invoices,
-            ]
-          : prev.invoices,
-    }));
-    showToast(
-      "success",
-      `Switched to ${tier} Plan`,
-      `Your ${tierConfig.discountPercent}% service discount is now active at checkout.`
-    );
-  };
-
-  const handleToggleCancelRenewal = () => {
-    setMembership((prev) => {
-      const nextStatus = prev.status === "Active" ? "Cancelled (Active Until Period End)" : "Active";
-      showToast(
-        "info",
-        nextStatus === "Active" ? "Scheduled Renewal Resumed" : "Scheduled Renewal Cancelled",
-        nextStatus === "Active"
-          ? "Membership will renew on schedule."
-          : "Benefits stay active until your current period ends; no automatic retroactive refund."
-      );
-      return { ...prev, status: nextStatus };
+  const handleChangeMembership = async (tier: "Free" | "Pro" | "Elite", interval: "monthly" | "annual") => {
+    const res = await fetch("/api/membership/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        plan: tier.toLowerCase(),
+        billingCycle: interval === "annual" ? "yearly" : "monthly",
+      }),
     });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast("danger", "Membership Change Failed", json.error || "Unable to update membership.");
+      return;
+    }
+    await reloadStudentPortal();
+    showToast("success", `Switched to ${tier} Plan`, json.message);
   };
 
-  const handlePrivacyRequest = (type: string) => {
+  const handleToggleCancelRenewal = async () => {
+    const res = await fetch("/api/membership/cancel", { method: "POST" });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast("danger", "Update Failed", json.error || "Could not update renewal.");
+      return;
+    }
+    await reloadStudentPortal();
+    showToast("info", "Membership Updated", json.message);
+  };
+
+  const handlePrivacyRequest = async (type: string) => {
+    const res = await fetch("/api/student/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestType: type }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast("danger", "Privacy Request Failed", json.error || "Could not log privacy request.");
+      return;
+    }
     showToast("info", "Privacy Request Submitted", `Logged DPDP request: "${type}".`);
   };
 
@@ -781,12 +1191,12 @@ export function StudentPortalShell({
       }
     });
 
-    SEED_AVAILABLE_MENTORS.forEach((m) => {
-      if (m.displayName.toLowerCase().includes(q) || m.headline.toLowerCase().includes(q)) {
+    publicMentors.forEach((m) => {
+      if (m.name.toLowerCase().includes(q) || m.headline.toLowerCase().includes(q)) {
         results.push({
           id: `st-m-${m.id}`,
           kind: "Mentor",
-          title: m.displayName,
+          title: m.name,
           sub: m.headline,
           route: "services",
           recordId: `mentor:${m.slug}`,
@@ -983,9 +1393,14 @@ export function StudentPortalShell({
                     </span>
                     <button
                       type="button"
-                      onClick={() =>
-                        setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
-                      }
+                      onClick={async () => {
+                        setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+                        await fetch("/api/student/notifications", {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ markAllRead: true }),
+                        }).catch(() => {});
+                      }}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5145cd] hover:underline"
                     >
                       <CheckCheck className="h-3.5 w-3.5" />
@@ -993,20 +1408,30 @@ export function StudentPortalShell({
                     </button>
                   </div>
                   <div className="max-h-80 overflow-y-auto divide-y divide-zinc-100">
-                    {notifications.map((n) => (
-                      <button
-                        key={n.id}
-                        type="button"
-                        onClick={() => {
-                          setNotifications((prev) =>
-                            prev.map((item) => (item.id === n.id ? { ...item, unread: false } : item))
-                          );
-                          handleNavigate(n.targetRoute, n.targetRecordId);
-                        }}
-                        className={`w-full text-left px-4 py-3 hover:bg-zinc-50 flex items-start gap-2.5 transition-colors ${
-                          n.unread ? "bg-indigo-50/35" : "bg-white"
-                        }`}
-                      >
+                    {notifications.length === 0 ? (
+                      <p className="px-4 py-6 text-xs text-zinc-500 text-center">
+                        No notifications yet. Booking confirmations and report alerts appear here.
+                      </p>
+                    ) : (
+                      notifications.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={async () => {
+                            setNotifications((prev) =>
+                              prev.map((item) => (item.id === n.id ? { ...item, unread: false } : item))
+                            );
+                            await fetch("/api/student/notifications", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ notificationId: n.id }),
+                            }).catch(() => {});
+                            handleNavigate(n.targetRoute, n.targetRecordId);
+                          }}
+                          className={`w-full text-left px-4 py-3 hover:bg-zinc-50 flex items-start gap-2.5 transition-colors ${
+                            n.unread ? "bg-indigo-50/35" : "bg-white"
+                          }`}
+                        >
                         <span
                           className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${
                             n.unread ? "bg-[#5145cd]" : "bg-transparent"
@@ -1018,7 +1443,8 @@ export function StudentPortalShell({
                           <p className="text-[10px] font-mono text-zinc-400">{n.timestamp}</p>
                         </div>
                       </button>
-                    ))}
+                    ))
+                    )}
                   </div>
                 </div>
               )}
@@ -1035,8 +1461,8 @@ export function StudentPortalShell({
                 className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-white/90 pl-1.5 pr-2.5 py-1 hover:bg-white"
               >
                 <span className="h-7 w-7 rounded-lg bg-[#5145cd] text-white text-xs font-bold flex items-center justify-center">
-                  {profile.firstName[0]}
-                  {profile.lastName[0]}
+                  {profile.firstName?.[0] || "S"}
+                  {profile.lastName?.[0] || ""}
                 </span>
                 <span className="hidden md:block text-xs font-semibold text-zinc-800 max-w-[110px] truncate">
                   {profile.firstName} {profile.lastName}
@@ -1057,11 +1483,11 @@ export function StudentPortalShell({
                     type="button"
                     onClick={() => {
                       setProfileDropdownOpen(false);
-                      setOnboardingOpen(true);
+                      router.push("/dashboard/onboarding");
                     }}
                     className="w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
                   >
-                    Run 6-Step Career Onboarding
+                    Career Onboarding Wizard
                   </button>
                   <button
                     type="button"
@@ -1072,6 +1498,19 @@ export function StudentPortalShell({
                     className="w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
                   >
                     Profile & Privacy Settings
+                  </button>
+                  <div className="my-1 border-t border-zinc-200/80" />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setProfileDropdownOpen(false);
+                      await logout();
+                      router.replace("/login");
+                    }}
+                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Sign Out
                   </button>
                 </div>
               )}
@@ -1132,25 +1571,39 @@ export function StudentPortalShell({
             </nav>
 
             {/* Sidebar Footer */}
-            <div className="mt-4 pt-3 border-t border-zinc-200/75 flex items-center justify-between px-1">
-              {!sidebarCollapsed && (
-                <span className="text-[11px] text-zinc-500 flex items-center gap-1">
-                  <Users className="h-3 w-3 text-[#5145cd]" />
-                  Student Portal
-                </span>
-              )}
+            <div className="mt-4 pt-3 border-t border-zinc-200/75 space-y-2 px-1">
               <button
                 type="button"
-                onClick={() => setSidebarCollapsed((c) => !c)}
-                aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-200/60 hover:text-zinc-900 ml-auto"
+                onClick={async () => {
+                  await logout();
+                  router.replace("/login");
+                }}
+                aria-label="Sign Out"
+                className="w-full flex items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-xs font-medium text-zinc-700 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer"
               >
-                {sidebarCollapsed ? (
-                  <ChevronRight className="h-4 w-4" />
-                ) : (
-                  <ChevronLeft className="h-4 w-4" />
-                )}
+                <LogOut className="h-3.5 w-3.5 shrink-0" />
+                {!sidebarCollapsed && <span>Sign Out</span>}
               </button>
+              <div className="flex items-center justify-between">
+                {!sidebarCollapsed && (
+                  <span className="text-[11px] text-zinc-500 flex items-center gap-1">
+                    <Users className="h-3 w-3 text-[#5145cd]" />
+                    Student Portal
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSidebarCollapsed((c) => !c)}
+                  aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                  className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-200/60 hover:text-zinc-900 ml-auto"
+                >
+                  {sidebarCollapsed ? (
+                    <ChevronRight className="h-4 w-4" />
+                  ) : (
+                    <ChevronLeft className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
             </div>
           </aside>
 
@@ -1215,6 +1668,9 @@ export function StudentPortalShell({
                     "Server verified your session-room token."
                   )
                 }
+                onJoinSession={handleJoinSession}
+                onCompleteHeldCheckout={handleCompleteHeldCheckout}
+                onSubmitFeedback={handleSubmitFeedback}
                 onNavigate={handleNavigate}
               />
             )}
@@ -1227,6 +1683,7 @@ export function StudentPortalShell({
                 history={history}
                 onTogglePortfolioNA={handleTogglePortfolioNA}
                 onRequestReassessment={handleRequestReassessment}
+                onSaveSelfAssessment={handleSaveSelfAssessment}
                 onStartBooking={(svcId) => handleStartBooking(svcId)}
               />
             )}
@@ -1234,19 +1691,22 @@ export function StudentPortalShell({
             {activeTab === "journey" && (
               <StudentJourneyView
                 stages={journeyStages}
+                tasks={journeyTasks}
                 outcomes={voluntaryOutcomes}
-                onAddVoluntaryOutcome={(category, title) => {
-                  setVoluntaryOutcomes((prev) => [
-                    ...prev,
-                    {
-                      id: `VO-${Date.now()}`,
-                      category: category as VoluntaryOutcome["category"],
-                      title,
-                      recordedDate: "06 Nov 2026",
-                      verificationState: "Self-Reported",
-                    },
-                  ]);
-                  showToast("success", "Milestone Recorded", `Logged "${title}".`);
+                onAddTask={handleAddJourneyTask}
+                onUpdateTaskStatus={handleUpdateTaskStatus}
+                onAddVoluntaryOutcome={async (category, title) => {
+                  const res = await fetch("/api/student/journey", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ kind: "milestone", category, title }),
+                  });
+                  if (res.ok) {
+                    await reloadStudentPortal();
+                    showToast("success", "Milestone Recorded", `Logged "${title}".`);
+                  } else {
+                    showToast("danger", "Could Not Record Milestone", "Please try again.");
+                  }
                 }}
                 onStartBooking={(svcId) => handleStartBooking(svcId)}
               />
@@ -1258,6 +1718,7 @@ export function StudentPortalShell({
                 bookings={bookings}
                 initialReportId={recordFocusId}
                 onStartBooking={(svcId) => handleStartBooking(svcId)}
+                onOpenJourney={() => handleNavigate("journey")}
               />
             )}
 
@@ -1274,29 +1735,48 @@ export function StudentPortalShell({
                 profile={profile}
                 onSaveProfile={async (updated) => {
                   setProfile(updated);
-                  if (user?.id) {
-                    try {
-                      await supabase
-                        .from("profiles")
-                        .update({
-                          full_name: `${updated.firstName} ${updated.lastName}`.trim(),
-                          target_role: updated.targetRole || updated.targetDomain,
-                          segment: mapUiSegmentToDb(updated.segment),
-                          linkedin_url: updated.linkedinUrl || updated.linkedInUrl || null,
-                          github_url: updated.portfolioUrl || null,
-                          updated_at: new Date().toISOString(),
-                        })
-                        .eq("id", user.id);
-                      showToast("success", "Profile preferences saved to cloud");
-                    } catch (e) {
-                      console.warn("Could not persist profile:", e);
-                      showToast("success", "Profile Saved");
-                    }
-                  } else {
-                    showToast("success", "Profile Saved");
+                  const res = await fetch("/api/student/profile", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      fullName: `${updated.firstName} ${updated.lastName}`.trim(),
+                      phone: updated.phone || "",
+                      location: updated.location || "",
+                      collegeOrCompany: updated.collegeOrCompany || "",
+                      education: updated.education || {},
+                      careerStage: mapUiSegmentToDb(updated.segment),
+                      careerGoals: updated.careerGoals || [],
+                      primaryChallenge: updated.primaryChallenge || "",
+                      targetRole: updated.targetRole || "",
+                      targetDomain: updated.targetDomain || "",
+                      targetCompanyTier: updated.targetCompanyTier || "",
+                      targetCtcLakhs: updated.targetCtcLakhs ?? null,
+                      skills: updated.skills || [],
+                      interests: updated.interests || [],
+                      linkedinUrl: updated.linkedinUrl || updated.linkedInUrl || "",
+                      portfolioUrl: updated.portfolioUrl || "",
+                      portfolioNotApplicable: updated.portfolioNotApplicable,
+                      privacySettings: updated.privacySettings || {},
+                    }),
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  if (!res.ok) {
+                    showToast("danger", "Save Failed", json.error || "Could not update profile.");
+                    return false;
                   }
+                  await reloadStudentPortal();
+                  showToast("success", "Profile Saved", "All fields synced to database.");
+                  return true;
                 }}
-                onOpenOnboarding={() => setOnboardingOpen(true)}
+                onResumeUpdated={(resumeUrl, resumeFileName) =>
+                  setProfile((prev) => ({
+                    ...prev,
+                    resumeUrl,
+                    resumeFileName,
+                    resumeUploadedAt: resumeUrl ? "Stored securely" : null,
+                  }))
+                }
+                onOpenOnboarding={() => router.push("/dashboard/onboarding")}
                 onPrivacyRequest={handlePrivacyRequest}
               />
             )}

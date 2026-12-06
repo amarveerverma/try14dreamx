@@ -22,6 +22,7 @@ export interface PaymentOrderResult {
   provider: "test_mode" | "cashfree" | "razorpay";
   orderId: string;
   paymentSessionId?: string;
+  checkoutUrl?: string;
   amountPaise: number;
   currency: string;
   status: "created" | "pending";
@@ -161,6 +162,10 @@ export class CashfreePaymentAdapter implements PaymentAdapter {
       },
       order_meta: {
         return_url: `${process.env.NEXT_PUBLIC_APP_URL || "https://try14dreamx.vercel.app"}/dashboard/bookings?order_id={order_id}`,
+      },
+      order_tags: {
+        booking_id: params.bookingId,
+        booking_ref: params.bookingRef,
       },
     };
 

@@ -162,7 +162,7 @@ export async function PUT(request: NextRequest) {
           user_id: auth.user.id,
           current_step: currentStep,
           completed_steps: Array.from(new Set(completedSteps)),
-          draft_payload: draftPayload as unknown as Json,
+          draft_payload: draftPayload as unknown as NonNullable<Json>,
           last_saved_at: nowIso,
           updated_at: nowIso,
         },

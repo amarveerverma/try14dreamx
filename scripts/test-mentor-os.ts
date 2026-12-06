@@ -79,21 +79,14 @@ async function runTests() {
     "S06 (₹1,499) splits cleanly into ₹299.80 fee and ₹1,199.20 mentor net"
   );
 
-  // 2. Canonical 6 MVP Services
-  console.log("\n2. Canonical 6 MVP Services Catalog:");
+  // 2. Canonical 10 Mentor Services (S01-S10)
+  console.log("\n2. Canonical 10 Mentor Services Catalog:");
   assert(
-    MVP_SELECTABLE_SERVICE_CODES.length === 6 &&
-      ["S01", "S02", "S03", "S05", "S06", "S09"].every((c) =>
+    MVP_SELECTABLE_SERVICE_CODES.length === 10 &&
+      ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10"].every((c) =>
         isMvpSelectableService(c)
       ),
-    "Exactly S01, S02, S03, S05, S06, S09 are mentor-selectable MVP services"
-  );
-  assert(
-    !isMvpSelectableService("S04") &&
-      !isMvpSelectableService("S07") &&
-      !isMvpSelectableService("S08") &&
-      !isMvpSelectableService("S10"),
-    "Phase-2 services (S04, S07, S08, S10) are excluded from MVP onboarding"
+    "All 10 canonical services (S01–S10) are mentor-selectable"
   );
   assert(
     CANONICAL_SERVICES.S09.mvpDisplayTitle === "Career Roadmap Session" &&
@@ -312,8 +305,8 @@ async function runTests() {
       .eq("is_selectable_for_mentors", true);
 
     assert(
-      !svcErr && Array.isArray(svcRows) && svcRows.length === 6,
-      `Live DB exposes strictly 6 mentor-selectable MVP services [got ${svcRows?.length ?? 0}]`
+      !svcErr && Array.isArray(svcRows) && svcRows.length === 10,
+      `Live DB exposes all 10 mentor-selectable services (S01–S10) [got ${svcRows?.length ?? 0}]`
     );
 
     const { data: otpLeak } = await sb

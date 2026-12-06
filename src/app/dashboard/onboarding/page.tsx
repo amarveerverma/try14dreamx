@@ -2,1255 +2,1134 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { createClient } from "@/lib/supabase/client";
 import {
+  User,
   GraduationCap,
   Briefcase,
-  Terminal,
-  RefreshCw,
-  CheckCircle2,
-  Check,
-  Building2,
-  Rocket,
-  Store,
-  FileText,
-  UploadCloud,
-  Link as LinkIcon,
-  GitBranch,
+  Target,
+  Compass,
   Sparkles,
-  ShieldCheck,
+  FileText,
+  ClipboardCheck,
+  CheckCircle2,
   ArrowRight,
   ArrowLeft,
-  Sliders,
-  Star,
-  Award,
-  AlertTriangle,
-  Lock,
-  MessageCircle,
+  UploadCloud,
+  Trash2,
   ExternalLink,
-  ChevronRight,
-  BadgeCheck,
+  AlertCircle,
+  Loader2,
+  Check,
+  SkipForward,
+  Save,
+  ShieldCheck,
 } from "lucide-react";
 
-// ==========================================
-// 8-Dimension Competency Model
-// ==========================================
-interface DimensionItem {
-  id: number;
-  name: string;
-  weight: number;
-  subtitle: string;
-  defaultRating: number;
-  sprintModule: string;
+type CareerStageId = "student" | "fresh_graduate" | "early_career" | "career_switcher";
+
+interface EducationData {
+  degree: string;
+  institution: string;
+  fieldOfStudy: string;
+  graduationYear: string;
 }
 
-const DIMENSIONS: DimensionItem[] = [
-  {
-    id: 1,
-    name: "1. Resume & ATS Parsing",
-    weight: 15,
-    subtitle: "Keyword alignment, quantified impact (XYZ formula), and parser pass-rate",
-    defaultRating: 4,
-    sprintModule: "S01: ATS Diagnostic & Resume Rewrite",
-  },
-  {
-    id: 2,
-    name: "2. Data Structures & Algorithms",
-    weight: 15,
-    subtitle: "Core algorithmic patterns, time/space complexity, and live whiteboard defense",
-    defaultRating: 3,
-    sprintModule: "S04: DSA & Algorithmic Problem Solving Drill",
-  },
-  {
-    id: 3,
-    name: "3. System Design & Scalability",
-    weight: 15,
-    subtitle: "Distributed caching, event streaming (Kafka), sharding, and fault tolerance",
-    defaultRating: 2,
-    sprintModule: "S06: Distributed High-Throughput Architectures",
-  },
-  {
-    id: 4,
-    name: "4. Behavioral STAR & Leadership",
-    weight: 10,
-    subtitle: "Situation-Task-Action-Result structural precision under executive pressure",
-    defaultRating: 4,
-    sprintModule: "S03: STAR Behavioral & Leadership Framing",
-  },
-  {
-    id: 5,
-    name: "5. Mock Interview Pressure Handling",
-    weight: 15,
-    subtitle: "Clarifying ambiguous requirements, pacing under evaluation, and composure",
-    defaultRating: 3,
-    sprintModule: "S05: Full-Loop Technical Simulation",
-  },
-  {
-    id: 6,
-    name: "6. Production Portfolio Proof",
-    weight: 10,
-    subtitle: "Public microservices, Docker containerization, CI/CD, and architecture diagrams",
-    defaultRating: 3,
-    sprintModule: "S02: Artifact & GitHub Architecture Audit",
-  },
-  {
-    id: 7,
-    name: "7. Salary & Equity Negotiation",
-    weight: 10,
-    subtitle: "Compensation restructuring, ESOP valuation models, and counter-offer protocol",
-    defaultRating: 2,
-    sprintModule: "S08: Offer & Salary Negotiation Benchmarks",
-  },
-  {
-    id: 8,
-    name: "8. Architectural Code Cleanliness",
-    weight: 10,
-    subtitle: "SOLID design principles, modularity, unit test coverage, and documentation",
-    defaultRating: 4,
-    sprintModule: "S07: Clean Code & Refactoring Clinic",
-  },
-];
+interface WizardData {
+  fullName: string;
+  phone: string;
+  location: string;
+  collegeOrCompany: string;
+  education: EducationData;
+  careerStage: CareerStageId;
+  careerGoals: string[];
+  primaryChallenge: string;
+  targetRole: string;
+  targetDomain: string;
+  targetCompanyTier: string;
+  targetCtcLakhs: string;
+  skills: string[];
+  interests: string[];
+  resumeUrl: string;
+  resumeFileName: string;
+  linkedinUrl: string;
+  portfolioUrl: string;
+  portfolioNotApplicable: boolean;
+}
 
-// Career stages
-const CAREER_STAGES = [
+const STEPS = [
+  { id: 1, title: "Personal Information", shortTitle: "Personal", optional: false, icon: User },
+  { id: 2, title: "Education", shortTitle: "Education", optional: true, icon: GraduationCap },
+  { id: 3, title: "Career Stage", shortTitle: "Stage", optional: false, icon: Briefcase },
+  { id: 4, title: "Career Goals", shortTitle: "Goals", optional: true, icon: Target },
+  { id: 5, title: "Target Career & Domain", shortTitle: "Target Role", optional: false, icon: Compass },
+  { id: 6, title: "Skills & Interests", shortTitle: "Skills", optional: true, icon: Sparkles },
+  { id: 7, title: "Career Evidence", shortTitle: "Evidence", optional: true, icon: FileText },
+  { id: 8, title: "Review Information", shortTitle: "Review", optional: false, icon: ClipboardCheck },
+  { id: 9, title: "Complete Onboarding", shortTitle: "Complete", optional: false, icon: CheckCircle2 },
+  { id: 10, title: "Redirect to Dashboard", shortTitle: "Dashboard", optional: false, icon: ArrowRight },
+] as const;
+
+const CAREER_STAGES: Array<{
+  id: CareerStageId;
+  label: string;
+  subtitle: string;
+}> = [
   {
     id: "student",
-    title: "Final Year Undergraduate",
-    description: "Preparing for Tier-1 campus placement drives and first off-campus product SDE roles.",
-    icon: GraduationCap,
-    badge: "Campus Track",
+    label: "College / University Student",
+    subtitle: "Currently pursuing undergraduate or postgraduate degree; preparing for internships & campus placements.",
   },
   {
     id: "fresh_graduate",
-    title: "Fresh Graduate (<1 YoE)",
-    description: "Recently graduated engineer striving to secure a high-growth tech product role.",
-    icon: Award,
-    badge: "Entry Track",
+    label: "Fresh Graduate (0–1 YoE)",
+    subtitle: "Completed graduation recently and targeting first full-time engineering, product, or analytics role.",
   },
   {
     id: "early_career",
-    title: "Early Career (1–3 YoE)",
-    description: "Targeting SDE-2 promotion, distributed systems depth, and Tier-1 product jump.",
-    icon: Terminal,
-    badge: "Active SDE-2 Track",
+    label: "Early-Career Professional (1–5 YoE)",
+    subtitle: "Working full-time and aiming for stronger product firms, staff-track rigor, or compensation jump.",
   },
   {
     id: "career_switcher",
-    title: "Domain Switcher",
-    description: "Moving from QA, maintenance IT, or analytics into high-scale Backend/Platform Engineering.",
-    icon: RefreshCw,
-    badge: "Transition Track",
+    label: "Career Switcher / Domain Pivot",
+    subtitle: "Transitioning domains (e.g. QA/Support to Backend, Services to Product, IC to Architecture).",
   },
 ];
 
-// Technical Domains
-const DOMAINS = [
+const CAREER_GOAL_OPTIONS = [
+  "Crack Product Tech Interviews",
+  "Build Production System Design Depth",
+  "Optimize Resume for Top ATS Screening",
+  "Switch from Service to Product Companies",
+  "Prepare for Senior / Staff Engineering Loop",
+  "Master AI / ML Applied Engineering",
+  "Negotiate High-Impact Compensation Offer",
+  "Land First Engineering Internship / FTE",
+];
+
+const TARGET_DOMAINS = [
   "Backend & Distributed Systems",
-  "Fullstack Architecture",
-  "AI & ML Infrastructure",
-  "Cloud & DevOps Engineering",
-  "High-Scale Frontend",
-  "Data Science & Platform",
+  "Full Stack Web Engineering",
+  "AI / Machine Learning Engineering",
+  "Data Engineering & Analytics",
+  "Frontend & Design Systems",
+  "Cloud, DevOps & SRE",
+  "Mobile Engineering (iOS / Android)",
+  "Product Management & Strategy",
 ];
 
-// Target Company Tiers
 const COMPANY_TIERS = [
-  {
-    id: "tier1_gcc",
-    title: "Tier-1 GCCs & MNCs",
-    examples: "Microsoft, Adobe, Intuit, Walmart",
-    icon: Building2,
-  },
-  {
-    id: "unicorns",
-    title: "High-Growth Unicorns",
-    examples: "Swiggy, Razorpay, Zepto, CRED",
-    icon: Rocket,
-  },
-  {
-    id: "startups",
-    title: "Funded Seed / Series-A",
-    examples: "Y Combinator, Matrix, Peak XV backed",
-    icon: Store,
-  },
+  "FAANG / Global Big Tech",
+  "High-Growth Unicorns",
+  "Product SaaS Companies",
+  "Fintech & Payments",
+  "Early-Stage AI Startups",
 ];
 
-function CandidateOnboardingContent() {
-  const router = useRouter();
-  const { user, completeOnboarding } = useAuth();
-  const supabase = React.useMemo(() => createClient(), []);
+const SUGGESTED_SKILLS = [
+  "TypeScript", "JavaScript", "Python", "Java", "Go", "C++", "React", "Next.js",
+  "Node.js", "PostgreSQL", "System Design", "Docker", "Kubernetes", "AWS", "DSA", "SQL",
+];
 
-  const [isMounted, setIsMounted] = React.useState(false);
-  const [activeStep, setActiveStep] = React.useState<number>(1);
-  const [isSaving, setIsSaving] = React.useState(false);
-  const [saveSuccess, setSaveSuccess] = React.useState(false);
+const SUGGESTED_INTERESTS = [
+  "Distributed Architecture", "LLM Applications", "High-Scale APIs",
+  "Developer Tooling", "Cloud Infrastructure", "Fintech Systems",
+  "Consumer Web Performance", "Open Source Contribution",
+];
 
-  // Form states
-  const [selectedStage, setSelectedStage] = React.useState<string>("early_career");
-  const [selectedDomain, setSelectedDomain] = React.useState<string>("Backend & Distributed Systems");
-  const [selectedTiers, setSelectedTiers] = React.useState<string[]>(["tier1_gcc", "unicorns"]);
-  const [targetCtc, setTargetCtc] = React.useState<number>(36); // in Lakhs
-  const [linkedinUrl, setLinkedinUrl] = React.useState<string>("");
-  const [githubUrl, setGithubUrl] = React.useState<string>("");
-  const [resumeFileName, setResumeFileName] = React.useState<string>("");
-  const [resumeFileSize, setResumeFileSize] = React.useState<string>("");
-  const [resumeUploaded, setResumeUploaded] = React.useState<boolean>(false);
+const INITIAL_DATA: WizardData = {
+  fullName: "",
+  phone: "",
+  location: "",
+  collegeOrCompany: "",
+  education: { degree: "", institution: "", fieldOfStudy: "", graduationYear: "" },
+  careerStage: "early_career",
+  careerGoals: [],
+  primaryChallenge: "",
+  targetRole: "",
+  targetDomain: "Backend & Distributed Systems",
+  targetCompanyTier: "Product SaaS Companies",
+  targetCtcLakhs: "",
+  skills: [],
+  interests: [],
+  resumeUrl: "",
+  resumeFileName: "",
+  linkedinUrl: "",
+  portfolioUrl: "",
+  portfolioNotApplicable: false,
+};
 
-  // Ratings 1-5 for each of the 8 dimensions
-  const [ratings, setRatings] = React.useState<Record<number, number>>(() => {
-    const initial: Record<number, number> = {};
-    DIMENSIONS.forEach((d) => {
-      initial[d.id] = d.defaultRating;
-    });
-    return initial;
-  });
+export default function StudentOnboardingWizardPage() {
+  const { user } = useAuth();
+  const [step, setStep] = React.useState<number>(1);
+  const [completedSteps, setCompletedSteps] = React.useState<number[]>([]);
+  const [data, setData] = React.useState<WizardData>(INITIAL_DATA);
+  const [customSkill, setCustomSkill] = React.useState("");
+  const [customInterest, setCustomInterest] = React.useState("");
+  const [loadingDraft, setLoadingDraft] = React.useState(true);
+  const [savingDraft, setSavingDraft] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [uploadingResume, setUploadingResume] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
+  const [nextDestination, setNextDestination] = React.useState<string>("/dashboard");
 
   React.useEffect(() => {
-    setIsMounted(true);
+    if (typeof window !== "undefined") {
+      const nextParam = new URLSearchParams(window.location.search).get("next");
+      if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("/login")) {
+        setNextDestination(nextParam);
+      }
+    }
   }, []);
 
-  // Strict Role & Onboarding Status Guards
   React.useEffect(() => {
-    if (!user) {
-      const isCookieOnboarded = typeof document !== "undefined" && document.cookie.includes("dreamx_onboarded=true");
-      const isCookieStudent = typeof document !== "undefined" && document.cookie.includes("dreamx_role=student");
-      if (isCookieOnboarded && isCookieStudent) {
-        if (typeof window !== "undefined") {
-          window.location.replace("/dashboard");
-        } else {
-          router.replace("/dashboard");
+    let cancelled = false;
+    async function hydrate() {
+      setLoadingDraft(true);
+      try {
+        const res = await fetch("/api/student/onboarding/draft", { cache: "no-store" });
+        if (!res.ok) {
+          setLoadingDraft(false);
+          return;
         }
-        return;
+        const json = await res.json();
+        if (cancelled) return;
+
+        const p = json.profile || {};
+        const sp = json.studentProfile || {};
+        const edu = (sp.education || {}) as Record<string, string>;
+
+        setData({
+          fullName: p.full_name || user?.name || "",
+          phone: p.phone || "",
+          location: sp.location || "",
+          collegeOrCompany: sp.college_or_company || "",
+          education: {
+            degree: edu.degree || "",
+            institution: edu.institution || "",
+            fieldOfStudy: edu.fieldOfStudy || "",
+            graduationYear: edu.graduationYear || "",
+          },
+          careerStage: (sp.career_stage || p.segment || "early_career") as CareerStageId,
+          careerGoals: Array.isArray(sp.career_goals) ? sp.career_goals : [],
+          primaryChallenge: sp.primary_challenge || "",
+          targetRole: sp.target_role || p.target_role || "",
+          targetDomain: sp.target_domain || "Backend & Distributed Systems",
+          targetCompanyTier: sp.target_company_tier || p.target_company_tier || "Product SaaS Companies",
+          targetCtcLakhs: sp.target_ctc_lakhs ? String(sp.target_ctc_lakhs) : "",
+          skills: Array.isArray(sp.skills) ? sp.skills : [],
+          interests: Array.isArray(sp.interests) ? sp.interests : [],
+          resumeUrl: sp.resume_url || "",
+          resumeFileName: sp.resume_file_name || "",
+          linkedinUrl: sp.linkedin_url || p.linkedin_url || "",
+          portfolioUrl: sp.portfolio_url || p.github_url || "",
+          portfolioNotApplicable: Boolean(sp.portfolio_not_applicable),
+        });
+
+        const savedStep = Number(sp.onboarding_step || 1);
+        if (savedStep >= 1 && savedStep <= 9) {
+          setStep(savedStep);
+        }
+        if (Array.isArray(sp.completed_steps)) {
+          setCompletedSteps(sp.completed_steps);
+        }
+      } catch {
+        // Silent network fallback handled by manual entry
+      } finally {
+        if (!cancelled) setLoadingDraft(false);
       }
-      router.replace("/login?redirect=/dashboard/onboarding");
+    }
+    hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.name]);
+
+  const persistDraft = async (nextStep: number, nextCompleted: number[]) => {
+    setSavingDraft(true);
+    try {
+      const res = await fetch("/api/student/onboarding/draft", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          step: nextStep,
+          completedSteps: nextCompleted,
+          fullName: data.fullName,
+          phone: data.phone,
+          location: data.location,
+          collegeOrCompany: data.collegeOrCompany,
+          education: data.education,
+          careerStage: data.careerStage,
+          careerGoals: data.careerGoals,
+          primaryChallenge: data.primaryChallenge,
+          targetRole: data.targetRole,
+          targetDomain: data.targetDomain,
+          targetCompanyTier: data.targetCompanyTier,
+          targetCtcLakhs: data.targetCtcLakhs ? Number(data.targetCtcLakhs) : null,
+          skills: data.skills,
+          interests: data.interests,
+          resumeUrl: data.resumeUrl || null,
+          resumeFileName: data.resumeFileName || null,
+          linkedinUrl: data.linkedinUrl || null,
+          portfolioUrl: data.portfolioNotApplicable ? null : data.portfolioUrl || null,
+          portfolioNotApplicable: data.portfolioNotApplicable,
+          githubUrl: data.portfolioNotApplicable ? null : data.portfolioUrl || null,
+        }),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || "Could not save onboarding progress.");
+      }
+      setStatusMessage("Progress saved");
+      setTimeout(() => setStatusMessage(null), 2000);
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save draft.");
+      return false;
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const validateCurrentStep = (): boolean => {
+    setError(null);
+    if (step === 1 && !data.fullName.trim()) {
+      setError("Please enter your full name before continuing.");
+      return false;
+    }
+    if (step === 5 && !data.targetRole.trim()) {
+      setError("Please specify your target role (e.g. Backend Engineer, SDE-2, AI Engineer).");
+      return false;
+    }
+    return true;
+  };
+
+  const goToNext = async (skipCurrent = false) => {
+    if (!skipCurrent && !validateCurrentStep()) return;
+    setError(null);
+    const nextStep = Math.min(9, step + 1);
+    const updatedCompleted = Array.from(new Set([...completedSteps, step])).sort((a, b) => a - b);
+    setCompletedSteps(updatedCompleted);
+    await persistDraft(nextStep, updatedCompleted);
+    setStep(nextStep);
+  };
+
+  const goBack = () => {
+    setError(null);
+    setStep((prev) => Math.max(1, prev - 1));
+  };
+
+  const handleResumeUpload = async (file: File) => {
+    setError(null);
+    setUploadingResume(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/student/resume", { method: "POST", body: formData });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to upload resume.");
+      setData((prev) => ({
+        ...prev,
+        resumeUrl: json.resumeUrl || "",
+        resumeFileName: json.resumeFileName || file.name,
+      }));
+      setStatusMessage("Resume uploaded securely");
+      setTimeout(() => setStatusMessage(null), 2500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Resume upload failed.");
+    } finally {
+      setUploadingResume(false);
+    }
+  };
+
+  const handleClearResume = async () => {
+    setUploadingResume(true);
+    try {
+      await fetch("/api/student/resume", { method: "DELETE" });
+      setData((prev) => ({ ...prev, resumeUrl: "", resumeFileName: "" }));
+    } finally {
+      setUploadingResume(false);
+    }
+  };
+
+  const handleCompleteOnboarding = async () => {
+    setError(null);
+    if (!data.fullName.trim()) {
+      setError("Full name is required. Jump to Step 1 to add your name.");
       return;
     }
-    if (user.role === "mentor") {
-      const target = user.onboarding_completed ? "/mentor" : "/mentor/onboarding";
-      if (typeof window !== "undefined") {
-        window.location.replace(target);
-      } else {
-        router.replace(target);
-      }
-    } else if (user.role === "admin") {
-      router.replace("/admin");
-    } else if (user.role === "student" && user.onboarding_completed) {
-      if (typeof window !== "undefined") {
-        window.location.replace("/dashboard");
-      } else {
-        router.replace("/dashboard");
-      }
-    }
-  }, [user, router]);
-
-  // Rehydrate existing candidate draft or profile data so session expiration never loses progress
-  React.useEffect(() => {
-    if (!user?.id) return;
-    const userId = user.id;
-
-    async function loadCandidateDraft() {
-      try {
-        // 1. Try local draft
-        if (typeof window !== "undefined") {
-          const localDraft = localStorage.getItem(`dreamx_candidate_draft_${userId}`);
-          if (localDraft) {
-            const parsed = JSON.parse(localDraft);
-            if (parsed.selectedStage) setSelectedStage(parsed.selectedStage);
-            if (parsed.selectedDomain) setSelectedDomain(parsed.selectedDomain);
-            if (parsed.selectedTiers && parsed.selectedTiers.length > 0) setSelectedTiers(parsed.selectedTiers);
-            if (parsed.targetCtc) setTargetCtc(parsed.targetCtc);
-            if (parsed.linkedinUrl) setLinkedinUrl(parsed.linkedinUrl);
-            if (parsed.githubUrl) setGithubUrl(parsed.githubUrl);
-            if (parsed.ratings) setRatings(parsed.ratings);
-            if (parsed.activeStep) setActiveStep(parsed.activeStep);
-          }
-        }
-
-        // 2. Supplement from remote profiles table
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("segment, target_role, target_company_tier, linkedin_url, github_url")
-          .eq("id", userId)
-          .maybeSingle();
-
-        if (profile) {
-          if (profile.segment) setSelectedStage(profile.segment);
-          if (profile.target_role) setSelectedDomain(profile.target_role);
-          if (profile.target_company_tier) {
-            const tiers = profile.target_company_tier.split(", ").map((t: string) => t.trim()).filter(Boolean);
-            if (tiers.length > 0) setSelectedTiers(tiers);
-          }
-          if (profile.linkedin_url) setLinkedinUrl((prev) => prev || profile.linkedin_url || "");
-          if (profile.github_url) setGithubUrl((prev) => prev || profile.github_url || "");
-        }
-      } catch (err) {
-        console.warn("Could not load candidate draft:", err);
-      }
+    if (!data.targetRole.trim()) {
+      setError("Target role is required. Jump to Step 5 to choose your target role.");
+      return;
     }
 
-    loadCandidateDraft();
-  }, [user?.id, supabase]);
-
-  // Auto-save candidate onboarding draft on field changes
-  React.useEffect(() => {
-    if (typeof window !== "undefined" && user?.id) {
-      localStorage.setItem(
-        `dreamx_candidate_draft_${user.id}`,
-        JSON.stringify({
-          activeStep,
-          selectedStage,
-          selectedDomain,
-          selectedTiers,
-          targetCtc,
-          linkedinUrl,
-          githubUrl,
-          ratings,
-        })
-      );
-    }
-  }, [user?.id, activeStep, selectedStage, selectedDomain, selectedTiers, targetCtc, linkedinUrl, githubUrl, ratings]);
-
-  // Real-time calculated overall readiness score out of 100
-  const calculatedScore = React.useMemo(() => {
-    let total = 0;
-    DIMENSIONS.forEach((dim) => {
-      const score = ratings[dim.id] || 3;
-      total += (dim.weight * score) / 5;
-    });
-    return Math.min(100, Math.round(total));
-  }, [ratings]);
-
-  // Find lowest rated dimension to dynamically recommend sprint priority
-  const lowestDimension = React.useMemo(() => {
-    let minDim = DIMENSIONS[0];
-    let minScore = ratings[minDim.id] || 5;
-
-    DIMENSIONS.forEach((dim) => {
-      const score = ratings[dim.id] || 3;
-      if (score < minScore) {
-        minScore = score;
-        minDim = dim;
-      }
-    });
-
-    return { dim: minDim, score: minScore };
-  }, [ratings]);
-
-  // Highest rated dimension
-  const highestDimension = React.useMemo(() => {
-    let maxDim = DIMENSIONS[0];
-    let maxScore = ratings[maxDim.id] || 1;
-
-    DIMENSIONS.forEach((dim) => {
-      const score = ratings[dim.id] || 3;
-      if (score > maxScore) {
-        maxScore = score;
-        maxDim = dim;
-      }
-    });
-
-    return { dim: maxDim, score: maxScore };
-  }, [ratings]);
-
-  const toggleTier = (id: string) => {
-    setSelectedTiers((prev) =>
-      prev.includes(id) ? (prev.length > 1 ? prev.filter((t) => t !== id) : prev) : [...prev, id]
-    );
-  };
-
-  const setRating = (dimId: number, val: number) => {
-    setRatings((prev) => ({ ...prev, [dimId]: val }));
-  };
-
-  // Complete onboarding action
-  const handleCompleteOnboarding = async () => {
-    setIsSaving(true);
+    setSubmitting(true);
     try {
-      // 1. Resolve user ID robustly (from auth state or current session)
-      let resolvedUserId = user?.id;
-      if (!resolvedUserId) {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user?.id) {
-          resolvedUserId = session.user.id;
-        }
-      }
+      const res = await fetch("/api/student/onboarding/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: data.fullName.trim(),
+          phone: data.phone.trim(),
+          location: data.location.trim(),
+          collegeOrCompany: data.collegeOrCompany.trim(),
+          education: data.education,
+          careerStage: data.careerStage,
+          careerGoals: data.careerGoals,
+          primaryChallenge: data.primaryChallenge.trim(),
+          targetRole: data.targetRole.trim(),
+          targetDomain: data.targetDomain.trim(),
+          targetCompanyTier: data.targetCompanyTier,
+          targetCtcLakhs: data.targetCtcLakhs ? Number(data.targetCtcLakhs) : null,
+          skills: data.skills,
+          interests: data.interests,
+          resumeUrl: data.resumeUrl || null,
+          resumeFileName: data.resumeFileName || null,
+          linkedinUrl: data.linkedinUrl.trim() || null,
+          portfolioUrl: data.portfolioNotApplicable ? null : data.portfolioUrl.trim() || null,
+          githubUrl: data.portfolioNotApplicable ? null : data.portfolioUrl.trim() || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Could not complete onboarding.");
 
-      const mappedSegment =
-        selectedStage === "student"
-          ? "student"
-          : selectedStage === "fresh_graduate"
-          ? "fresh_graduate"
-          : selectedStage === "career_switcher"
-          ? "career_switcher"
-          : "early_career";
-
-      // 2. Persist to Supabase atomically via stored procedure
-      if (resolvedUserId) {
-        try {
-          const { error: rpcErr } = await (supabase.rpc as any)("submit_student_onboarding", {
-            p_user_id: resolvedUserId,
-            p_segment: mappedSegment,
-            p_target_role: selectedDomain,
-            p_target_company_tier: selectedTiers.join(", "),
-            p_target_ctc: Number(targetCtc) || 36,
-            p_linkedin_url: linkedinUrl.trim() || null,
-            p_github_url: githubUrl.trim() || null,
-            p_overall_score: calculatedScore,
-            p_dimension_scores: ratings,
-          });
-
-          if (rpcErr) {
-            console.warn("Notice during submit_student_onboarding RPC:", rpcErr);
-            await supabase
-              .from("profiles")
-              .update({
-                role: "student",
-                onboarding_completed: true,
-                segment: mappedSegment,
-                target_role: selectedDomain,
-                target_company_tier: selectedTiers.join(", "),
-                linkedin_url: linkedinUrl.trim() || null,
-                github_url: githubUrl.trim() || null,
-                updated_at: new Date().toISOString(),
-              })
-              .eq("id", resolvedUserId);
-          }
-        } catch (dbErr) {
-          console.warn("DB update fallback attempt:", dbErr);
-        }
-      }
-
-      // 3. Set cookies & localStorage for instant client & middleware synchronization
       if (typeof window !== "undefined") {
         document.cookie = "dreamx_role=student; path=/; max-age=2592000; SameSite=Lax";
         document.cookie = "dreamx_onboarded=true; path=/; max-age=2592000; SameSite=Lax";
         document.cookie = "dreamx_auth=true; path=/; max-age=2592000; SameSite=Lax";
-
-        if (resolvedUserId) {
-          localStorage.setItem(`dreamx_baseline_score_${resolvedUserId}`, String(calculatedScore));
-          localStorage.setItem(`dreamx_baseline_ratings_${resolvedUserId}`, JSON.stringify(ratings));
-          localStorage.setItem(`dreamx_target_role_${resolvedUserId}`, selectedDomain);
-          localStorage.removeItem(`dreamx_candidate_draft_${resolvedUserId}`);
-        }
-        localStorage.setItem("dreamx_onboarding_just_completed", "true");
-
-        const storedUser = localStorage.getItem("dreamx_user");
-        if (storedUser) {
-          try {
-            const parsed = JSON.parse(storedUser);
+        try {
+          const rawUser = localStorage.getItem("dreamx_user");
+          if (rawUser) {
+            const parsed = JSON.parse(rawUser);
             parsed.onboarding_completed = true;
-            parsed.role = "student";
+            parsed.name = data.fullName.trim();
             localStorage.setItem("dreamx_user", JSON.stringify(parsed));
-          } catch {}
+          }
+        } catch {
+          // ignore localStorage sync issue
         }
       }
 
-      // 4. Update auth context state
-      await completeOnboarding();
-      setSaveSuccess(true);
+      setCompletedSteps([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      setStep(10);
 
-      // 5. Clean redirect to student dashboard
       setTimeout(() => {
         if (typeof window !== "undefined") {
-          window.location.replace("/dashboard");
-        } else {
-          router.replace("/dashboard");
+          window.location.replace(nextDestination);
         }
-      }, 700);
+      }, 1100);
     } catch (err) {
-      console.error("Failed to save onboarding calibration:", err);
-      // Fallback: still navigate so user is not blocked
-      if (typeof window !== "undefined") {
-        document.cookie = "dreamx_role=student; path=/; max-age=2592000; SameSite=Lax";
-        document.cookie = "dreamx_onboarded=true; path=/; max-age=2592000; SameSite=Lax";
-        window.location.replace("/dashboard");
-      } else {
-        router.replace("/dashboard");
-      }
+      setError(err instanceof Error ? err.message : "Submission failed. Please retry.");
     } finally {
-      setIsSaving(false);
+      setSubmitting(false);
     }
   };
 
-  if (!isMounted) {
-    return (
-      <div className="min-h-screen bg-[#faf9f8] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-3 border-[#5145cd] border-t-transparent rounded-full animate-spin" />
-          <span className="text-xs font-semibold text-gray-500 font-mono">
-            Loading DreamX Calibration Engine...
-          </span>
-        </div>
-      </div>
-    );
-  }
+  const toggleItem = (field: "careerGoals" | "skills" | "interests", val: string) => {
+    setData((prev) => ({
+      ...prev,
+      [field]: prev[field].includes(val)
+        ? prev[field].filter((item) => item !== val)
+        : [...prev[field], val],
+    }));
+  };
+
+  const addCustomTag = (field: "skills" | "interests", value: string, clearFn: () => void) => {
+    const cleaned = value.trim();
+    if (!cleaned) return;
+    setData((prev) => ({
+      ...prev,
+      [field]: prev[field].includes(cleaned) ? prev[field] : [...prev[field], cleaned],
+    }));
+    clearFn();
+  };
+
+  const currentMeta = STEPS[step - 1];
 
   return (
-    <div className="min-h-screen bg-[#faf9f8] text-[#1c1b1b] flex flex-col font-sans antialiased selection:bg-[#5145cd]/15">
-      {/* ========================================================= */}
-      {/* 1. TOP STICKY APPLICATION BAR                             */}
-      {/* ========================================================= */}
-      <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-[#e7e7eb] shadow-xs">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          {/* Left Brand Badge */}
-          <div className="flex items-center gap-3 sm:gap-4">
-            <Link href="/" className="flex items-center gap-2 group">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#3828b5] to-[#5145cd] text-white flex items-center justify-center font-extrabold text-sm shadow-xs font-mono group-hover:scale-105 transition-transform">
+    <div className="min-h-screen bg-[#fcf9f8] text-[#1c1b1b] py-6 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-5xl mx-auto space-y-6">
+        {/* Top Bar */}
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#e7e7eb]">
+          <div className="flex items-center gap-3">
+            <Link href="/" className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-[#3828b5] flex items-center justify-center text-white font-bold text-xs">
                 DX
               </div>
-              <span className="text-lg font-extrabold text-[#1c1b1b] tracking-tight">
-                Dream<span className="text-[#5145cd]">X</span>
-              </span>
+              <span className="font-extrabold text-base tracking-tight">DreamX</span>
             </Link>
-
-            <div className="h-4 w-px bg-gray-200 hidden sm:block" />
-
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/60 text-emerald-700 text-xs font-semibold">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Diagnostic Setup</span>
-            </div>
-          </div>
-
-          {/* Stepper Progress Badges (Desktop) */}
-          <div className="hidden md:flex items-center gap-5 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setActiveStep(1)}
-              className={`flex items-center gap-1.5 transition-colors ${
-                activeStep >= 1 ? "text-[#5145cd] font-bold" : "text-gray-400"
-              }`}
-            >
-              <span className="w-5 h-5 rounded-full bg-[#5145cd]/10 text-[#5145cd] flex items-center justify-center text-[11px] font-bold">
-                1
-              </span>
-              <span>Stage</span>
-            </button>
-            <ChevronRight className="w-3.5 h-3.5 text-gray-300" />
-            <button
-              type="button"
-              onClick={() => setActiveStep(2)}
-              className={`flex items-center gap-1.5 transition-colors ${
-                activeStep >= 2 ? "text-[#5145cd] font-bold" : "text-gray-400"
-              }`}
-            >
-              <span className="w-5 h-5 rounded-full bg-[#5145cd]/10 text-[#5145cd] flex items-center justify-center text-[11px] font-bold">
-                2
-              </span>
-              <span>Domain</span>
-            </button>
-            <ChevronRight className="w-3.5 h-3.5 text-gray-300" />
-            <button
-              type="button"
-              onClick={() => setActiveStep(3)}
-              className={`flex items-center gap-1.5 transition-colors ${
-                activeStep >= 3 ? "text-[#5145cd] font-bold" : "text-gray-400"
-              }`}
-            >
-              <span className="w-5 h-5 rounded-full bg-[#5145cd] text-white flex items-center justify-center text-[11px] font-bold shadow-xs">
-                3
-              </span>
-              <span>8-D Rubric</span>
-            </button>
-            <ChevronRight className="w-3.5 h-3.5 text-gray-300" />
-            <button
-              type="button"
-              onClick={() => setActiveStep(4)}
-              className={`flex items-center gap-1.5 transition-colors ${
-                activeStep >= 4 ? "text-[#5145cd] font-bold" : "text-gray-400"
-              }`}
-            >
-              <span className="w-5 h-5 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center text-[11px]">
-                4
-              </span>
-              <span>Profile</span>
-            </button>
-          </div>
-
-          {/* Right Action Helpers */}
-          <div className="flex items-center gap-3">
-            <a
-              href="https://wa.me/919999999999?text=Hi%20DreamX%20Concierge,%20I%20need%20help%20with%20onboarding"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold border border-emerald-200 transition-colors"
-            >
-              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
-              <span>1:1 Concierge</span>
-            </a>
-
-            <Link
-              href="/dashboard"
-              className="text-xs font-semibold text-gray-500 hover:text-gray-900 transition-colors px-2 py-1"
-            >
-              Save &amp; Exit
-            </Link>
-          </div>
-        </div>
-
-        {/* Dynamic Micro Progress Indicator */}
-        <div className="w-full bg-[#e7e7eb] h-1 relative overflow-hidden">
-          <div
-            className="h-full bg-gradient-to-r from-[#3828b5] to-[#5145cd] transition-all duration-500 ease-out"
-            style={{ width: `${Math.min(100, Math.max(25, (activeStep / 4) * 100))}%` }}
-          />
-        </div>
-      </header>
-
-      {/* ========================================================= */}
-      {/* 2. HERO WELCOME SECTION                                   */}
-      {/* ========================================================= */}
-      <section className="pt-8 pb-6 px-4 sm:px-6 lg:px-8 text-center max-w-3xl mx-auto">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-[#3828b5] text-xs font-bold mb-3 shadow-xs">
-          <Sparkles className="w-3.5 h-3.5 text-[#5145cd]" />
-          <span>Calibrated for Tier-1 GCCs &amp; Unicorn Trajectories</span>
-        </div>
-        <h1 className="text-2xl sm:text-4xl font-extrabold text-[#1c1b1b] tracking-tight leading-tight">
-          Personalize Your Career Acceleration Path
-        </h1>
-        <p className="mt-2.5 text-xs sm:text-sm text-[#474554] max-w-2xl mx-auto leading-relaxed">
-          Tailor your diagnostic baseline, verified 1:1 Tier-1 mentor allocation, and compensation parameters to your exact transition goals.
-        </p>
-      </section>
-
-      {/* ========================================================= */}
-      {/* 3. MAIN INTERACTIVE ONBOARDING CANVAS                     */}
-      {/* ========================================================= */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-20 space-y-8">
-        {/* ===================================================== */}
-        {/* SECTION 1: CAREER STAGE SELECTION                     */}
-        {/* ===================================================== */}
-        <div className="bg-white rounded-2xl border border-[#e7e7eb] p-6 sm:p-8 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#f0eded]">
-            <div>
-              <span className="text-[11px] font-bold text-[#5145cd] uppercase tracking-wider block">
-                Step 1 — Baseline Status
-              </span>
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#1c1b1b] tracking-tight">
-                Select Your Current Career Phase
-              </h2>
-            </div>
-            <span className="self-start sm:self-auto px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold flex items-center gap-1">
-              <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Auto-Detected
+            <span className="text-gray-300">|</span>
+            <span className="text-[11px] font-bold text-[#3828b5] bg-[#3828b5]/10 px-2.5 py-0.5 rounded-full font-mono">
+              Student Onboarding • Step {step} of 10
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {CAREER_STAGES.map((stage) => {
-              const Icon = stage.icon;
-              const isSelected = selectedStage === stage.id;
+          <div className="flex items-center gap-3 text-xs">
+            {savingDraft && (
+              <span className="inline-flex items-center gap-1.5 text-zinc-500 font-mono">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving draft...
+              </span>
+            )}
+            {statusMessage && !savingDraft && (
+              <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold font-mono">
+                <CheckCircle2 className="w-3.5 h-3.5" /> {statusMessage}
+              </span>
+            )}
+            <span className="text-zinc-500 font-medium hidden sm:inline">
+              {user?.email || ""}
+            </span>
+          </div>
+        </header>
+
+        {/* 10-Step Progress Rail */}
+        <nav aria-label="Onboarding progress" className="bg-white rounded-2xl border border-[#e7e7eb] p-4 shadow-xs">
+          <div className="grid grid-cols-5 sm:grid-cols-10 gap-2">
+            {STEPS.map((s) => {
+              const Icon = s.icon;
+              const isCurrent = step === s.id;
+              const isDone = completedSteps.includes(s.id) || s.id < step;
+              const canJump = s.id <= Math.max(step, ...completedSteps, 1) && step < 10;
               return (
                 <button
-                  key={stage.id}
+                  key={s.id}
                   type="button"
+                  disabled={!canJump}
                   onClick={() => {
-                    setSelectedStage(stage.id);
-                    if (activeStep < 2) setActiveStep(2);
+                    if (canJump) {
+                      setError(null);
+                      setStep(s.id);
+                    }
                   }}
-                  className={`p-4 rounded-xl border-2 text-left transition-all relative overflow-hidden flex flex-col justify-between ${
-                    isSelected
-                      ? "border-[#5145cd] bg-indigo-50/40 shadow-xs"
-                      : "border-[#e7e7eb] hover:border-gray-300 bg-white"
-                  }`}
+                  className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border text-center transition-all ${
+                    isCurrent
+                      ? "border-[#3828b5] bg-indigo-50/70 text-[#3828b5]"
+                      : isDone
+                      ? "border-emerald-200 bg-emerald-50/50 text-emerald-800 hover:border-emerald-300"
+                      : "border-transparent bg-zinc-50/70 text-zinc-400"
+                  } ${canJump ? "cursor-pointer" : "cursor-default"}`}
                 >
-                  <div className="flex items-start justify-between mb-2">
-                    <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                        isSelected ? "bg-[#5145cd] text-white" : "bg-gray-100 text-gray-600"
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <span
-                      className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                        isSelected ? "border-[#5145cd] bg-[#5145cd]" : "border-gray-300"
-                      }`}
-                    >
-                      {isSelected && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
-                    </span>
+                  <div className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold">
+                    {isDone && !isCurrent ? <Check className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
                   </div>
-
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-sm text-[#1c1b1b]">{stage.title}</h3>
-                      {isSelected && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#5145cd] text-white text-[10px] font-bold">
-                          Active
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[#66666f] mt-1 leading-normal">
-                      {stage.description}
-                    </p>
-                  </div>
+                  <span className="text-[10px] font-semibold leading-tight truncate w-full">
+                    {s.id}. {s.shortTitle}
+                  </span>
                 </button>
               );
             })}
           </div>
-        </div>
+        </nav>
 
-        {/* ===================================================== */}
-        {/* SECTION 2: TARGET ROLE & COMPENSATION                 */}
-        {/* ===================================================== */}
-        <div className="bg-white rounded-2xl border border-[#e7e7eb] p-6 sm:p-8 shadow-xs space-y-6">
-          <div className="pb-2 border-b border-[#f0eded]">
-            <span className="text-[11px] font-bold text-[#5145cd] uppercase tracking-wider block">
-              Step 2 — Trajectory &amp; Compensation
-            </span>
-            <h2 className="text-lg sm:text-xl font-extrabold text-[#1c1b1b] tracking-tight">
-              Target Specialization &amp; Organization Tier
-            </h2>
+        {/* Main Card */}
+        {loadingDraft ? (
+          <div className="bg-white rounded-2xl border border-[#e7e7eb] p-12 flex flex-col items-center justify-center gap-3 shadow-xs">
+            <Loader2 className="w-8 h-8 text-[#3828b5] animate-spin" />
+            <p className="text-xs font-mono text-zinc-500">Restoring your saved student onboarding progress...</p>
           </div>
-
-          {/* Domain Pills */}
-          <div className="space-y-2.5">
-            <label className="block text-xs font-bold text-[#1c1b1b]">
-              Target Technical Domain
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {DOMAINS.map((domain) => {
-                const isSelected = selectedDomain === domain;
-                return (
-                  <button
-                    key={domain}
-                    type="button"
-                    onClick={() => {
-                      setSelectedDomain(domain);
-                      if (activeStep < 3) setActiveStep(3);
-                    }}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                      isSelected
-                        ? "bg-[#5145cd] text-white shadow-xs"
-                        : "bg-[#f0eded] hover:bg-gray-200 text-[#474554]"
-                    }`}
-                  >
-                    {isSelected && <Check className="w-3.5 h-3.5" />}
-                    <span>{domain}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Target Company Archetype Multi-Select */}
-          <div className="space-y-2.5 pt-2">
-            <label className="block text-xs font-bold text-[#1c1b1b]">
-              Target Employer Archetypes (Multi-select)
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {COMPANY_TIERS.map((tier) => {
-                const Icon = tier.icon;
-                const isSelected = selectedTiers.includes(tier.id);
-                return (
-                  <button
-                    key={tier.id}
-                    type="button"
-                    onClick={() => toggleTier(tier.id)}
-                    className={`p-3.5 rounded-xl border-2 text-left transition-all flex items-center justify-between cursor-pointer ${
-                      isSelected
-                        ? "border-[#5145cd] bg-indigo-50/30"
-                        : "border-[#e7e7eb] hover:border-gray-300 bg-white"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon className={`w-4 h-4 shrink-0 ${isSelected ? "text-[#5145cd]" : "text-gray-400"}`} />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#1c1b1b] truncate">{tier.title}</div>
-                        <div className="text-[11px] text-gray-500 truncate">{tier.examples}</div>
-                      </div>
-                    </div>
-                    <span
-                      className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ml-2 ${
-                        isSelected ? "border-[#5145cd] bg-[#5145cd] text-white" : "border-gray-300"
-                      }`}
-                    >
-                      {isSelected && <Check className="w-2.5 h-2.5" />}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Calibrated Target CTC Slider */}
-          <div className="p-4 sm:p-5 rounded-xl bg-[#f6f3f2] border border-[#e7e7eb] space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        ) : (
+          <div className="bg-white rounded-2xl border border-[#e7e7eb] shadow-sm p-6 sm:p-8 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[#e7e7eb]">
               <div>
-                <span className="text-xs font-bold text-[#1c1b1b]">
-                  Calibrated Target CTC Compensation Band
-                </span>
-                <p className="text-[11px] text-gray-500">
-                  Aligned with current Bangalore/Hyderabad verified offer benchmarks
-                </p>
-              </div>
-              <div className="px-3 py-1 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-900 font-extrabold text-xs self-start sm:self-auto font-mono">
-                ₹{targetCtc}L – ₹{targetCtc + 10}L CTC
-              </div>
-            </div>
-
-            <input
-              type="range"
-              min={14}
-              max={65}
-              step={2}
-              value={targetCtc}
-              onChange={(e) => setTargetCtc(Number(e.target.value))}
-              className="w-full accent-[#5145cd] cursor-pointer"
-            />
-
-            <div className="flex justify-between text-[11px] text-gray-500 font-mono font-medium">
-              <span>Campus Entry (₹14L)</span>
-              <span>Median Tier-1 SDE-2 (₹36L)</span>
-              <span>Principal / Unicorn (₹65L+)</span>
-            </div>
-          </div>
-        </div>
-
-        {/* ===================================================== */}
-        {/* SECTION 3: 8-DIMENSION BASELINE ASSESSMENT            */}
-        {/* ===================================================== */}
-        <div className="bg-white rounded-2xl border border-[#e7e7eb] p-6 sm:p-8 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#f0eded]">
-            <div>
-              <span className="text-[11px] font-bold text-[#5145cd] uppercase tracking-wider block">
-                Step 3 — 8-Dimension Evaluation Model
-              </span>
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#1c1b1b] tracking-tight">
-                Rate Your Current Competency Baseline
-              </h2>
-              <p className="text-xs text-[#66666f] mt-0.5">
-                Self-evaluation calibrates your roadmap and pairs with mentor diagnostic interviews.
-              </p>
-            </div>
-            <span className="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-[#3828b5] text-xs font-bold self-start sm:self-auto">
-              Linear 1 → 5 Scale
-            </span>
-          </div>
-
-          {/* 8 Competency Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {DIMENSIONS.map((dim) => {
-              const currentRating = ratings[dim.id] || 3;
-              const isPriorityGap = currentRating <= 2;
-              const isStrong = currentRating >= 4;
-
-              return (
-                <div
-                  key={dim.id}
-                  className={`p-3.5 rounded-xl border transition-all ${
-                    isPriorityGap
-                      ? "border-amber-300 bg-amber-50/30"
-                      : "border-[#e7e7eb] bg-[#fdfdfd]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-[#1c1b1b] truncate">
-                      {dim.name}
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#3828b5]">
+                    Step {step} of 10
+                  </span>
+                  {currentMeta.optional && (
+                    <span className="text-[10px] font-semibold bg-zinc-100 text-zinc-600 px-2 py-0.5 rounded-full">
+                      Optional — Skippable
                     </span>
-                    <span
-                      className={`text-[11px] font-bold shrink-0 ${
-                        isPriorityGap
-                          ? "text-amber-700"
-                          : isStrong
-                          ? "text-emerald-700"
-                          : "text-gray-600"
+                  )}
+                </div>
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#1c1b1b] tracking-tight mt-1">
+                  {currentMeta.title}
+                </h1>
+              </div>
+
+              {step < 8 && (
+                <button
+                  type="button"
+                  onClick={() => persistDraft(step, completedSteps)}
+                  disabled={savingDraft}
+                  className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#e7e7eb] text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" /> Save Progress
+                </button>
+              )}
+            </div>
+
+            {error && (
+              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+                <span className="font-semibold">{error}</span>
+              </div>
+            )}
+
+            {/* Step 1: Personal Information */}
+            {step === 1 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="font-bold text-[#1c1b1b]">Full Name *</label>
+                  <input
+                    type="text"
+                    value={data.fullName}
+                    onChange={(e) => setData((p) => ({ ...p, fullName: e.target.value }))}
+                    placeholder="e.g. Ananya Sharma"
+                    className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white font-medium"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="font-bold text-[#1c1b1b]">Email Address (Verified Account)</label>
+                  <input
+                    type="email"
+                    value={user?.email || ""}
+                    disabled
+                    className="w-full px-3.5 py-2.5 bg-zinc-100 border border-[#e7e7eb] rounded-lg text-zinc-500 font-medium cursor-not-allowed"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="font-bold text-[#1c1b1b]">Phone Number (Optional)</label>
+                  <input
+                    type="tel"
+                    value={data.phone}
+                    onChange={(e) => setData((p) => ({ ...p, phone: e.target.value }))}
+                    placeholder="+91 98765 43210"
+                    className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="font-bold text-[#1c1b1b]">City / Location (Optional)</label>
+                  <input
+                    type="text"
+                    value={data.location}
+                    onChange={(e) => setData((p) => ({ ...p, location: e.target.value }))}
+                    placeholder="e.g. Bengaluru, India"
+                    className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="font-bold text-[#1c1b1b]">Current Organization or College (Optional)</label>
+                  <input
+                    type="text"
+                    value={data.collegeOrCompany}
+                    onChange={(e) => setData((p) => ({ ...p, collegeOrCompany: e.target.value }))}
+                    placeholder="e.g. NIT Trichy / Acme Technologies"
+                    className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Step 2: Education */}
+            {step === 2 && (
+              <div className="space-y-4 text-xs">
+                <p className="text-zinc-600">
+                  Add your highest or current academic qualification so mentors understand your background. You can also skip this step cleanly.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-[#1c1b1b]">Degree / Program</label>
+                    <input
+                      type="text"
+                      value={data.education.degree}
+                      onChange={(e) =>
+                        setData((p) => ({ ...p, education: { ...p.education, degree: e.target.value } }))
+                      }
+                      placeholder="e.g. B.Tech / B.E. / MCA / MBA"
+                      className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-[#1c1b1b]">Institution / University</label>
+                    <input
+                      type="text"
+                      value={data.education.institution}
+                      onChange={(e) =>
+                        setData((p) => ({ ...p, education: { ...p.education, institution: e.target.value } }))
+                      }
+                      placeholder="e.g. IIIT Hyderabad / Delhi University"
+                      className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-[#1c1b1b]">Field of Study / Specialization</label>
+                    <input
+                      type="text"
+                      value={data.education.fieldOfStudy}
+                      onChange={(e) =>
+                        setData((p) => ({ ...p, education: { ...p.education, fieldOfStudy: e.target.value } }))
+                      }
+                      placeholder="e.g. Computer Science & Engineering"
+                      className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-[#1c1b1b]">Graduation Year</label>
+                    <input
+                      type="text"
+                      value={data.education.graduationYear}
+                      onChange={(e) =>
+                        setData((p) => ({ ...p, education: { ...p.education, graduationYear: e.target.value } }))
+                      }
+                      placeholder="e.g. 2025"
+                      className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 3: Career Stage */}
+            {step === 3 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                {CAREER_STAGES.map((stage) => {
+                  const selected = data.careerStage === stage.id;
+                  return (
+                    <button
+                      key={stage.id}
+                      type="button"
+                      onClick={() => setData((p) => ({ ...p, careerStage: stage.id }))}
+                      className={`p-4 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                        selected
+                          ? "border-[#3828b5] bg-indigo-50/50"
+                          : "border-[#e7e7eb] hover:border-zinc-300 bg-white"
                       }`}
                     >
-                      {currentRating === 1
-                        ? "1 (Needs Work)"
-                        : currentRating === 2
-                        ? "2 (Developing)"
-                        : currentRating === 3
-                        ? "3 (Competent)"
-                        : currentRating === 4
-                        ? "4 (Strong)"
-                        : "5 (Tier-1 Ready)"}
-                    </span>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-bold text-sm text-[#1c1b1b]">{stage.label}</span>
+                        {selected && <CheckCircle2 className="w-4 h-4 text-[#3828b5]" />}
+                      </div>
+                      <p className="text-zinc-600 leading-relaxed">{stage.subtitle}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Step 4: Career Goals */}
+            {step === 4 && (
+              <div className="space-y-4 text-xs">
+                <p className="text-zinc-600">Select your primary objectives so your Career Journey starts tailored to you (optional).</p>
+                <div className="flex flex-wrap gap-2">
+                  {CAREER_GOAL_OPTIONS.map((goal) => {
+                    const active = data.careerGoals.includes(goal);
+                    return (
+                      <button
+                        key={goal}
+                        type="button"
+                        onClick={() => toggleItem("careerGoals", goal)}
+                        className={`px-3 py-2 rounded-xl border font-semibold transition-all cursor-pointer ${
+                          active
+                            ? "bg-[#3828b5] border-[#3828b5] text-white"
+                            : "bg-white border-[#e7e7eb] text-zinc-700 hover:border-zinc-300"
+                        }`}
+                      >
+                        {active ? `✓ ${goal}` : `+ ${goal}`}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="space-y-1.5 pt-2">
+                  <label className="font-bold text-[#1c1b1b]">Biggest Current Career Challenge (Optional)</label>
+                  <textarea
+                    rows={3}
+                    value={data.primaryChallenge}
+                    onChange={(e) => setData((p) => ({ ...p, primaryChallenge: e.target.value }))}
+                    placeholder="e.g. Passing System Design rounds for senior backend roles, or structuring impactful project bullets."
+                    className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Step 5: Target Career & Domain */}
+            {step === 5 && (
+              <div className="space-y-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-[#1c1b1b]">Target Role *</label>
+                    <input
+                      type="text"
+                      value={data.targetRole}
+                      onChange={(e) => setData((p) => ({ ...p, targetRole: e.target.value }))}
+                      placeholder="e.g. Senior Backend Engineer (L5)"
+                      className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white font-medium"
+                    />
                   </div>
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-[#1c1b1b]">Target Domain</label>
+                    <select
+                      value={data.targetDomain}
+                      onChange={(e) => setData((p) => ({ ...p, targetDomain: e.target.value }))}
+                      className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white font-medium"
+                    >
+                      {TARGET_DOMAINS.map((dom) => (
+                        <option key={dom} value={dom}>{dom}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-[#1c1b1b]">Target Company Tier</label>
+                    <select
+                      value={data.targetCompanyTier}
+                      onChange={(e) => setData((p) => ({ ...p, targetCompanyTier: e.target.value }))}
+                      className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white font-medium"
+                    >
+                      {COMPANY_TIERS.map((tier) => (
+                        <option key={tier} value={tier}>{tier}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-[#1c1b1b]">Target Annual Compensation (₹ LPA, Optional)</label>
+                    <input
+                      type="number"
+                      min={3}
+                      max={300}
+                      value={data.targetCtcLakhs}
+                      onChange={(e) => setData((p) => ({ ...p, targetCtcLakhs: e.target.value }))}
+                      placeholder="e.g. 32"
+                      className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
-                  <p className="text-[11px] text-gray-500 leading-tight mb-2.5 line-clamp-1">
-                    {dim.subtitle}
-                  </p>
-
-                  {/* 1-5 Segmented Buttons */}
-                  <div className="grid grid-cols-5 gap-1 text-xs font-bold">
-                    {[1, 2, 3, 4, 5].map((lvl) => {
-                      const isActive = currentRating === lvl;
+            {/* Step 6: Skills & Interests */}
+            {step === 6 && (
+              <div className="space-y-5 text-xs">
+                <div className="space-y-2">
+                  <label className="font-bold text-[#1c1b1b] block">Core Technical & Professional Skills</label>
+                  <div className="flex flex-wrap gap-2">
+                    {SUGGESTED_SKILLS.map((sk) => {
+                      const active = data.skills.includes(sk);
                       return (
                         <button
-                          key={lvl}
+                          key={sk}
                           type="button"
-                          onClick={() => setRating(dim.id, lvl)}
-                          className={`h-8 rounded-lg transition-all cursor-pointer flex items-center justify-center font-mono ${
-                            isActive
-                              ? lvl <= 2
-                                ? "bg-amber-600 text-white shadow-xs"
-                                : "bg-[#5145cd] text-white shadow-xs"
-                              : "bg-gray-100 hover:bg-gray-200 text-gray-700"
+                          onClick={() => toggleItem("skills", sk)}
+                          className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition-all ${
+                            active ? "bg-[#3828b5] text-white border-[#3828b5]" : "bg-white text-zinc-700 border-[#e7e7eb]"
                           }`}
                         >
-                          {lvl}
+                          {active ? `✓ ${sk}` : `+ ${sk}`}
                         </button>
                       );
                     })}
                   </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Dynamic Priority Gap Banner */}
-          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
-            <div className="text-xs text-amber-900 leading-relaxed">
-              <strong className="font-bold text-amber-950">
-                Identified Priority Sprint Vector:
-              </strong>{" "}
-              {lowestDimension.dim.name} (Rated {lowestDimension.score}/5). We will prioritize{" "}
-              <span className="font-bold underline decoration-amber-400">
-                {lowestDimension.dim.sprintModule}
-              </span>{" "}
-              and assign an accredited Principal Engineer mentor for your 1:1 drill.
-            </div>
-          </div>
-        </div>
-
-        {/* ===================================================== */}
-        {/* SECTION 4: RESUME & VERIFIED CREDENTIALS              */}
-        {/* ===================================================== */}
-        <div className="bg-white rounded-2xl border border-[#e7e7eb] p-6 sm:p-8 shadow-xs space-y-6">
-          <div className="pb-2 border-b border-[#f0eded]">
-            <span className="text-[11px] font-bold text-[#5145cd] uppercase tracking-wider block">
-              Step 4 — Verification Credentials
-            </span>
-            <h2 className="text-lg sm:text-xl font-extrabold text-[#1c1b1b] tracking-tight">
-              Verified Profile Data &amp; PDF Resume
-            </h2>
-            <p className="text-xs text-[#66666f] mt-0.5">
-              Used strictly for automated ATS score parsing and mentor pre-read materials under DPDP Act 2023.
-            </p>
-          </div>
-
-          {/* Resume Upload Box */}
-          {resumeUploaded && resumeFileName ? (
-            <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-3 w-full sm:w-auto">
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-xs text-[#1c1b1b] truncate max-w-xs">
-                      {resumeFileName}
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                      Attached
-                    </span>
+                  <div className="flex gap-2 pt-1 max-w-md">
+                    <input
+                      type="text"
+                      value={customSkill}
+                      onChange={(e) => setCustomSkill(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addCustomTag("skills", customSkill, () => setCustomSkill(""));
+                        }
+                      }}
+                      placeholder="Add another skill..."
+                      className="flex-1 px-3 py-2 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => addCustomTag("skills", customSkill, () => setCustomSkill(""))}
+                      className="px-3 py-2 rounded-lg bg-zinc-900 text-white font-semibold cursor-pointer"
+                    >
+                      Add
+                    </button>
                   </div>
-                  <p className="text-[11px] text-gray-500 mt-0.5">
-                    {resumeFileSize || "PDF Document"} • Verified for mentor pre-read &amp; ATS evaluation
-                  </p>
+                </div>
+
+                <div className="space-y-2 pt-2 border-t border-[#e7e7eb]">
+                  <label className="font-bold text-[#1c1b1b] block">Career Focus & Interests</label>
+                  <div className="flex flex-wrap gap-2">
+                    {SUGGESTED_INTERESTS.map((item) => {
+                      const active = data.interests.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => toggleItem("interests", item)}
+                          className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition-all ${
+                            active ? "bg-indigo-700 text-white border-indigo-700" : "bg-white text-zinc-700 border-[#e7e7eb]"
+                          }`}
+                        >
+                          {active ? `✓ ${item}` : `+ ${item}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex gap-2 pt-1 max-w-md">
+                    <input
+                      type="text"
+                      value={customInterest}
+                      onChange={(e) => setCustomInterest(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addCustomTag("interests", customInterest, () => setCustomInterest(""));
+                        }
+                      }}
+                      placeholder="Add another interest..."
+                      className="flex-1 px-3 py-2 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => addCustomTag("interests", customInterest, () => setCustomInterest(""))}
+                      className="px-3 py-2 rounded-lg bg-zinc-900 text-white font-semibold cursor-pointer"
+                    >
+                      Add
+                    </button>
+                  </div>
                 </div>
               </div>
+            )}
 
-              <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                <label className="px-3 py-1.5 rounded-lg bg-white border border-[#e7e7eb] hover:bg-gray-50 text-xs font-bold text-[#1c1b1b] cursor-pointer shadow-xs transition-colors">
-                  <span>Change File</span>
-                  <input
-                    type="file"
-                    accept=".pdf"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        setResumeFileName(file.name);
-                        setResumeFileSize((file.size / (1024 * 1024)).toFixed(1) + " MB");
-                        setResumeUploaded(true);
+            {/* Step 7: Career Evidence (Optional Resume, LinkedIn & Portfolio) */}
+            {step === 7 && (
+              <div className="space-y-5 text-xs">
+                <p className="text-zinc-600">
+                  Optionally upload your resume or link your LinkedIn/portfolio. Resumes are stored privately and shared only with mentors you book. You can skip this entirely and upload later in your profile or booking flow.
+                </p>
+
+                <div className="p-4 rounded-xl border border-dashed border-[#c7c5d8] bg-[#f6f3f2]/60 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <p className="font-bold text-[#1c1b1b]">Resume PDF / DOC / DOCX (Optional, Max 5 MB)</p>
+                      <p className="text-zinc-500 mt-0.5">
+                        {data.resumeFileName ? `Uploaded: ${data.resumeFileName}` : "No file uploaded yet."}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#3828b5] hover:bg-[#2e2195] text-white font-bold cursor-pointer">
+                        {uploadingResume ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
+                        <span>{data.resumeUrl ? "Replace Resume" : "Upload Resume"}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.doc,.docx,application/pdf"
+                          className="sr-only"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) handleResumeUpload(file);
+                          }}
+                        />
+                      </label>
+                      {data.resumeUrl && (
+                        <button
+                          type="button"
+                          onClick={handleClearResume}
+                          disabled={uploadingResume}
+                          className="p-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                          aria-label="Remove uploaded resume"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-[#1c1b1b]">LinkedIn Profile URL (Optional)</label>
+                    <input
+                      type="url"
+                      value={data.linkedinUrl}
+                      onChange={(e) => setData((p) => ({ ...p, linkedinUrl: e.target.value }))}
+                      placeholder="https://linkedin.com/in/your-handle"
+                      className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-bold text-[#1c1b1b]">Portfolio or GitHub URL (Optional)</label>
+                    <input
+                      type="url"
+                      disabled={data.portfolioNotApplicable}
+                      value={data.portfolioNotApplicable ? "" : data.portfolioUrl}
+                      onChange={(e) => setData((p) => ({ ...p, portfolioUrl: e.target.value }))}
+                      placeholder="https://github.com/username or personal site"
+                      className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg focus:outline-none focus:border-[#3828b5] focus:bg-white disabled:opacity-50"
+                    />
+                    <label className="inline-flex items-center gap-2 text-[11px] text-zinc-600 pt-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={data.portfolioNotApplicable}
+                        onChange={(e) => setData((p) => ({ ...p, portfolioNotApplicable: e.target.checked }))}
+                      />
+                      Not applicable / I do not use a public portfolio
+                    </label>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 8: Review Information */}
+            {step === 8 && (
+              <div className="space-y-4 text-xs">
+                <p className="text-zinc-600">
+                  Review your details below. Everything here automatically syncs into your editable Student Profile.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {[
+                    {
+                      stepId: 1,
+                      label: "Personal Information",
+                      value: `${data.fullName || "—"} • ${data.location || "Location skipped"} • ${data.collegeOrCompany || "Org skipped"}`,
+                    },
+                    {
+                      stepId: 2,
+                      label: "Education",
+                      value: data.education.degree || data.education.institution
+                        ? `${data.education.degree || ""} ${data.education.fieldOfStudy ? `(${data.education.fieldOfStudy})` : ""} — ${data.education.institution || ""} ${data.education.graduationYear || ""}`.trim()
+                        : "Skipped (can be added later in Profile)",
+                    },
+                    {
+                      stepId: 3,
+                      label: "Career Stage",
+                      value: CAREER_STAGES.find((c) => c.id === data.careerStage)?.label || data.careerStage,
+                    },
+                    {
+                      stepId: 4,
+                      label: "Career Goals",
+                      value: data.careerGoals.length > 0 ? data.careerGoals.join(", ") : "Skipped (can be added later)",
+                    },
+                    {
+                      stepId: 5,
+                      label: "Target Career & Domain",
+                      value: `${data.targetRole || "—"} • ${data.targetDomain} • ${data.targetCompanyTier}${data.targetCtcLakhs ? ` • ₹${data.targetCtcLakhs} LPA` : ""}`,
+                    },
+                    {
+                      stepId: 6,
+                      label: "Skills & Interests",
+                      value: `${data.skills.length} skills, ${data.interests.length} interests selected`,
+                    },
+                    {
+                      stepId: 7,
+                      label: "Career Evidence",
+                      value: `${data.resumeFileName ? `Resume: ${data.resumeFileName}` : "No resume uploaded"} • ${data.linkedinUrl ? "LinkedIn linked" : "No LinkedIn"} • ${data.portfolioUrl ? "Portfolio linked" : "No portfolio"}`,
+                    },
+                  ].map((item) => (
+                    <div key={item.stepId} className="p-3.5 rounded-xl border border-[#e7e7eb] bg-[#fcf9f8] flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <p className="font-bold text-[#1c1b1b]">{item.label}</p>
+                        <p className="text-zinc-600 leading-relaxed">{item.value}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setStep(item.stepId)}
+                        className="shrink-0 text-[#3828b5] font-bold hover:underline cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Step 9: Complete Onboarding */}
+            {step === 9 && (
+              <div className="space-y-5 text-xs">
+                <div className="p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                  <div className="flex items-center gap-2 text-[#3828b5] font-bold text-sm">
+                    <ShieldCheck className="w-5 h-5" />
+                    Ready to Activate Your Student Workspace
+                  </div>
+                  <p className="text-zinc-700 leading-relaxed">
+                    Completing onboarding immediately unlocks mentor discovery, booking & escrow workflows, structured session reports, and your Career Journey tracker.
+                    Your optional <strong>8-Dimension Readiness Assessment</strong> remains accessible anytime inside your Student Dashboard whenever you wish to take it.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleCompleteOnboarding}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#3828b5] hover:bg-[#2e2195] text-white font-bold text-xs shadow-md transition-all cursor-pointer disabled:opacity-60"
+                  >
+                    {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                    <span>{submitting ? "Activating Your Profile..." : "Complete Onboarding & Continue"}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 10: Redirect to Student Dashboard */}
+            {step === 10 && (
+              <div className="py-8 text-center space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-8 h-8" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-xl font-extrabold text-[#1c1b1b]">
+                    Onboarding Complete!
+                  </h2>
+                  <p className="text-xs text-zinc-600 max-w-md mx-auto leading-relaxed">
+                    All your profile details have been synchronized to your student workspace. Redirecting you to your Student Dashboard now...
+                  </p>
+                </div>
+                <div className="flex items-center justify-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== "undefined") {
+                        window.location.replace(nextDestination);
                       }
                     }}
-                  />
-                </label>
-                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-              </div>
-            </div>
-          ) : (
-            <div className="p-5 rounded-xl bg-[#f6f3f2] border-2 border-dashed border-[#e7e7eb] flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-3 w-full sm:w-auto">
-                <div className="w-10 h-10 rounded-xl bg-white border border-[#e7e7eb] text-gray-500 flex items-center justify-center shrink-0">
-                  <UploadCloud className="w-5 h-5 text-[#5145cd]" />
-                </div>
-                <div>
-                  <div className="font-bold text-xs text-[#1c1b1b]">
-                    Attach Engineering Resume (PDF)
-                  </div>
-                  <p className="text-[11px] text-gray-500 mt-0.5">
-                    Required for 1:1 mentor diagnostic evaluation and ATS keyword matching
-                  </p>
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3828b5] hover:bg-[#2e2195] text-white font-bold text-xs shadow-sm cursor-pointer"
+                  >
+                    <span>Go to Student Dashboard Now</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
+            )}
 
-              <label className="px-4 py-2 rounded-lg bg-[#5145cd] hover:bg-[#4035b3] text-xs font-bold text-white cursor-pointer shadow-xs transition-colors shrink-0">
-                <span>Upload PDF</span>
-                <input
-                  type="file"
-                  accept=".pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      setResumeFileName(file.name);
-                      setResumeFileSize((file.size / (1024 * 1024)).toFixed(1) + " MB");
-                      setResumeUploaded(true);
-                    }
-                  }}
-                />
-              </label>
-            </div>
-          )}
+            {/* Navigation Footer (Steps 1-8 & Step 9 back) */}
+            {step < 10 && (
+              <div className="pt-4 border-t border-[#e7e7eb] flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={goBack}
+                  disabled={step === 1 || submitting}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#e7e7eb] text-xs font-bold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" /> Back
+                </button>
 
-          {/* Inputs: LinkedIn & GitHub */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[#1c1b1b] flex items-center gap-1.5">
-                <svg className="w-3.5 h-3.5 fill-[#0a66c2]" viewBox="0 0 24 24">
-                  <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/>
-                </svg>
-                <span>LinkedIn Profile URL</span>
-              </label>
-              <div className="relative flex items-center">
-                <input
-                  type="url"
-                  value={linkedinUrl}
-                  onChange={(e) => setLinkedinUrl(e.target.value)}
-                  placeholder="https://linkedin.com/in/username"
-                  className="w-full h-10 px-3 pr-24 rounded-xl border border-[#e7e7eb] bg-white text-xs font-medium text-[#1c1b1b] focus:outline-none focus:ring-2 focus:ring-[#5145cd]"
-                />
-                {linkedinUrl.trim().length > 10 && linkedinUrl.includes("linkedin.com") && (
-                  <span className="absolute right-2 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid Link
-                  </span>
-                )}
-              </div>
-            </div>
+                <div className="flex items-center gap-2">
+                  {currentMeta.optional && step < 8 && (
+                    <button
+                      type="button"
+                      onClick={() => goToNext(true)}
+                      disabled={savingDraft}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#e7e7eb] text-xs font-semibold text-zinc-600 hover:bg-zinc-50 cursor-pointer"
+                    >
+                      <SkipForward className="w-3.5 h-3.5" /> Skip for now
+                    </button>
+                  )}
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[#1c1b1b] flex items-center gap-1.5">
-                <svg className="w-3.5 h-3.5 fill-[#1c1b1b]" viewBox="0 0 24 24">
-                  <path d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.1-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/>
-                </svg>
-                <span>GitHub Engineering Profile</span>
-              </label>
-              <div className="relative flex items-center">
-                <input
-                  type="url"
-                  value={githubUrl}
-                  onChange={(e) => setGithubUrl(e.target.value)}
-                  placeholder="https://github.com/username"
-                  className="w-full h-10 px-3 pr-24 rounded-xl border border-[#e7e7eb] bg-white text-xs font-medium text-[#1c1b1b] focus:outline-none focus:ring-2 focus:ring-[#5145cd]"
-                />
-                {githubUrl.trim().length > 10 && githubUrl.includes("github.com") && (
-                  <span className="absolute right-2 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Valid Link
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ===================================================== */}
-        {/* SECTION 5: REAL-TIME CALIBRATED PREVIEW & UNLOCK      */}
-        {/* ===================================================== */}
-        <div className="bg-white rounded-2xl border border-[#e7e7eb] p-6 sm:p-8 shadow-md space-y-6">
-          <div className="flex items-center justify-between pb-2 border-b border-[#f0eded]">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 text-[#5145cd] flex items-center justify-center">
-                <Sliders className="w-4 h-4" />
-              </div>
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#1c1b1b] tracking-tight">
-                Calibrated Diagnostic Baseline
-              </h2>
-            </div>
-            <span className="text-xs font-mono font-bold text-gray-500">
-              Readiness Index v4.1
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
-            {/* Circular Gauge Card */}
-            <div className="p-6 rounded-xl bg-[#f6f3f2] border border-[#e7e7eb] flex flex-col items-center justify-center text-center space-y-2">
-              <div className="relative w-28 h-28 flex items-center justify-center">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                  {/* Background Track */}
-                  <path
-                    className="text-gray-200"
-                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="3.5"
-                  />
-                  {/* Foreground Animated Value */}
-                  <path
-                    className="text-[#5145cd] transition-all duration-700 ease-out"
-                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeDasharray={`${calculatedScore}, 100`}
-                    strokeLinecap="round"
-                    strokeWidth="3.5"
-                  />
-                </svg>
-                <div className="absolute flex flex-col items-center justify-center">
-                  <span className="text-2xl font-black text-[#1c1b1b] font-mono tracking-tight">
-                    {calculatedScore}
-                  </span>
-                  <span className="text-[10px] uppercase font-bold text-gray-500 font-mono">
-                    out of 100
-                  </span>
+                  {step < 9 && (
+                    <button
+                      type="button"
+                      onClick={() => goToNext(false)}
+                      disabled={savingDraft}
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#3828b5] hover:bg-[#2e2195] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
+                    >
+                      <span>{step === 8 ? "Proceed to Completion" : "Save & Continue"}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
-
-              <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-[#3828b5] font-bold text-xs">
-                {calculatedScore >= 80
-                  ? "Tier-1 Ready"
-                  : calculatedScore >= 65
-                  ? "Solid Foundation"
-                  : "Developing"}
-              </span>
-              <p className="text-[11px] text-gray-500 leading-snug">
-                Estimated 6–8 weeks to achieve 90+ readiness benchmark.
-              </p>
-            </div>
-
-            {/* Diagnostic Details (2 Cols) */}
-            <div className="md:col-span-2 space-y-3">
-              <div className="p-3.5 rounded-xl bg-[#f6f3f2] border border-[#e7e7eb] flex items-start gap-3">
-                <Star className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                <div>
-                  <div className="text-xs font-bold text-[#1c1b1b]">Top Calibrated Strength</div>
-                  <div className="text-xs text-gray-600 mt-0.5">
-                    {highestDimension?.dim?.name || "Core Engineering Fundamentals"} (Rated {highestDimension?.score || 4}/5). High initial pass likelihood.
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-[#f6f3f2] border border-[#e7e7eb] flex items-start gap-3">
-                <Terminal className="w-5 h-5 text-[#5145cd] shrink-0 mt-0.5" />
-                <div>
-                  <div className="text-xs font-bold text-[#1c1b1b]">Automated Roadmap Assignment</div>
-                  <div className="text-xs text-gray-600 mt-0.5">
-                    Assigned to Primary Track:{" "}
-                    <strong className="text-[#1c1b1b]">{lowestDimension?.dim?.sprintModule || "S01: ATS Diagnostic & Resume Rewrite"}</strong>.
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-[#f6f3f2] border border-[#e7e7eb] flex items-start gap-3">
-                <BadgeCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                <div>
-                  <div className="text-xs font-bold text-[#1c1b1b]">Mentor Pool Availability</div>
-                  <div className="text-xs text-gray-600 mt-0.5">
-                    <strong className="text-emerald-700">14 Tier-1 Verified Mentors</strong> (Google, Microsoft, Swiggy) available for immediate onboarding session dispatch.
-                  </div>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
-
-          {/* Primary Action Button */}
-          <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[#f0eded]">
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={handleCompleteOnboarding}
-              className="text-xs font-bold text-gray-500 hover:text-gray-900 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              ← Skip to Dashboard (Use Defaults)
-            </button>
-
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={handleCompleteOnboarding}
-              className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-[#3828b5] to-[#5145cd] hover:from-[#2e2096] hover:to-[#4337b9] text-white text-sm font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              {isSaving ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Calibrating &amp; Provisioning Dashboard...</span>
-                </>
-              ) : saveSuccess ? (
-                <>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-300" />
-                  <span>Baseline Locked! Entering Portal...</span>
-                </>
-              ) : (
-                <>
-                  <span>Complete Setup &amp; Unlock Dashboard</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="text-center pt-1">
-            <p className="text-[11px] text-gray-400 font-medium flex items-center justify-center gap-1.5">
-              <Lock className="w-3 h-3" />
-              <span>
-                Auto-saved securely • 100% compliant with Indian DPDP Act 2023 • Guaranteed zero resume broker distribution
-              </span>
-            </p>
-          </div>
-        </div>
-
-        {/* ===================================================== */}
-        {/* TRUST & SECURITY FOOTER CARDS                         */}
-        {/* ===================================================== */}
-        <div className="rounded-2xl bg-white border border-[#e7e7eb] p-6 shadow-xs">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-            <div className="space-y-1">
-              <ShieldCheck className="w-5 h-5 text-emerald-600 mx-auto" />
-              <div className="text-xs font-bold text-[#1c1b1b]">256-Bit SSL Shield</div>
-              <div className="text-[10px] text-gray-500">End-to-end encrypted telemetry</div>
-            </div>
-            <div className="space-y-1">
-              <Lock className="w-5 h-5 text-[#5145cd] mx-auto" />
-              <div className="text-xs font-bold text-[#1c1b1b]">RBI Escrow Safeguard</div>
-              <div className="text-[10px] text-gray-500">Nodal account protected</div>
-            </div>
-            <div className="space-y-1">
-              <BadgeCheck className="w-5 h-5 text-emerald-600 mx-auto" />
-              <div className="text-xs font-bold text-[#1c1b1b]">DPDP Act 2023</div>
-              <div className="text-[10px] text-gray-500">Zero data selling guarantee</div>
-            </div>
-            <div className="space-y-1">
-              <RefreshCw className="w-5 h-5 text-indigo-600 mx-auto" />
-              <div className="text-xs font-bold text-[#1c1b1b]">1-Hour Free Cancel</div>
-              <div className="text-[10px] text-gray-500">100% instant refund SLA</div>
-            </div>
-          </div>
-        </div>
-      </main>
+        )}
+      </div>
     </div>
-  );
-}
-
-export default function CandidateOnboardingPage() {
-  return (
-    <React.Suspense
-      fallback={
-        <div className="min-h-screen bg-[#faf9f8] flex items-center justify-center">
-          <div className="flex flex-col items-center gap-3">
-            <div className="w-10 h-10 border-3 border-[#5145cd] border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs font-semibold text-gray-500 font-mono">
-              Loading DreamX Calibration Engine...
-            </span>
-          </div>
-        </div>
-      }
-    >
-      <CandidateOnboardingContent />
-    </React.Suspense>
   );
 }

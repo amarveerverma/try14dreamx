@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
           mentor_id: user.id,
           student_id: bookingRow.student_id,
           service_code: bookingRow.service_code,
-          version: 0,
+          version: 1,
           is_latest: false,
           report_status: "draft",
           rubric_scores: rubricScores || {},
@@ -148,7 +148,7 @@ export async function POST(req: NextRequest) {
     // - Report uploaded within 48h unlocks mentor settlement payout from in_escrow -> eligible_for_payout
     // - Report revisions keep earlier versions (version++ and previous version is_latest=false)
     const { data: result, error: rpcError } = await supabase.rpc(
-      "submit_session_report",
+      "submit_structured_session_report",
       {
         p_booking_id: bookingId,
         p_mentor_id: user.id,
@@ -159,25 +159,10 @@ export async function POST(req: NextRequest) {
         p_action_items: actionItems,
         p_deliverable_pdf_url: deliverablePdfUrl,
         p_deliverable_sha256: deliverableSha256,
+        p_template_key: templateKey,
+        p_structured_sections: structuredSections,
       }
     );
-
-    const parsedResult = result as Record<string, unknown> | null;
-    const reportId =
-      typeof parsedResult?.report_id === "string"
-        ? parsedResult.report_id
-        : null;
-
-    if (!rpcError && reportId && (templateKey || structuredSections)) {
-      await supabase
-        .from("session_reports")
-        .update({
-          report_status: "submitted",
-          template_key: templateKey,
-          structured_sections: structuredSections,
-        })
-        .eq("id", reportId);
-    }
 
     if (rpcError) {
       return NextResponse.json(

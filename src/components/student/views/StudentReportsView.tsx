@@ -19,6 +19,7 @@ export interface StudentReportsViewProps {
   bookings: StudentBooking[];
   initialReportId?: string;
   onStartBooking: (serviceId: string) => void;
+  onOpenJourney?: () => void;
 }
 
 export function StudentReportsView({
@@ -26,6 +27,7 @@ export function StudentReportsView({
   bookings,
   initialReportId,
   onStartBooking,
+  onOpenJourney,
 }: StudentReportsViewProps) {
   const [selectedReport, setSelectedReport] = React.useState<StudentReport | null>(null);
 
@@ -284,9 +286,23 @@ export function StudentReportsView({
 
             {/* Action Plan */}
             <div className="space-y-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-                9. Action Plan
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  9. Action Plan
+                </h3>
+                {onOpenJourney && selectedReport.actionPlan.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedReport(null);
+                      onOpenJourney();
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#5145cd] hover:underline cursor-pointer"
+                  >
+                    Accept Action Items into Career Journey →
+                  </button>
+                )}
+              </div>
               {selectedReport.actionPlan.map((act, idx) => (
                 <div
                   key={act.id}

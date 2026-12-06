@@ -3,6 +3,11 @@
 import * as React from "react";
 import { StatusBadge } from "../StatusBadge";
 import {
+  DEFAULT_DOC_TYPE_BY_CATEGORY,
+  VERIFICATION_DOC_TYPE_OPTIONS,
+  type VerificationDocumentCategory,
+} from "@/config";
+import {
   AccountStandingActionItem,
   MentorProfileData,
   ServiceApproval,
@@ -66,9 +71,52 @@ export function VerificationView({
   onSubmitStandingAppeal,
   onNavigate,
 }: VerificationViewProps) {
-  const [documentCategory, setDocumentCategory] = React.useState("work_proof");
-  const [documentType, setDocumentType] = React.useState("experience_letter");
+  const hasWorkDoc = documents.some(
+    (d) => d.documentCategory === "work_proof"
+  );
+  const hasGovId = documents.some(
+    (d) => d.documentCategory === "government_id"
+  );
+  const identityPillar = trustPillars.find((p) => p.id === "identity");
+  const employmentPillar = trustPillars.find((p) => p.id === "employment");
+  const needsWorkDoc = !hasWorkDoc && employmentPillar?.status === "Pending";
+  const needsIdentityDoc = !hasGovId && identityPillar?.status === "Pending";
+  const reviewerRequestedMore = trustPillars.some(
+    (p) =>
+      p.status === "More information required" || Boolean(p.reviewerFeedback)
+  );
+  const allRequiredSubmitted =
+    documents.length > 0 &&
+    !needsWorkDoc &&
+    !needsIdentityDoc &&
+    !reviewerRequestedMore;
+
+  const [documentCategory, setDocumentCategory] =
+    React.useState<VerificationDocumentCategory>("work_proof");
+  const [documentType, setDocumentType] = React.useState<string>(
+    DEFAULT_DOC_TYPE_BY_CATEGORY.work_proof
+  );
   const [maskedIdentifier, setMaskedIdentifier] = React.useState("");
+  const [showAllCompleteUploader, setShowAllCompleteUploader] =
+    React.useState(false);
+  const userChangedCategoryRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (userChangedCategoryRef.current) return;
+    if (needsWorkDoc) {
+      setDocumentCategory("work_proof");
+      setDocumentType(DEFAULT_DOC_TYPE_BY_CATEGORY.work_proof);
+    } else if (needsIdentityDoc) {
+      setDocumentCategory("government_id");
+      setDocumentType(DEFAULT_DOC_TYPE_BY_CATEGORY.government_id);
+    }
+  }, [needsWorkDoc, needsIdentityDoc]);
+
+  const handleCategoryChange = (nextCategory: VerificationDocumentCategory) => {
+    userChangedCategoryRef.current = true;
+    setDocumentCategory(nextCategory);
+    setDocumentType(DEFAULT_DOC_TYPE_BY_CATEGORY[nextCategory]);
+  };
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [uploadBusy, setUploadBusy] = React.useState(false);
   const [uploadMessage, setUploadMessage] = React.useState<{
@@ -299,106 +347,157 @@ export function VerificationView({
         ))}
       </div>
 
-      {/* Document Upload & Live Encrypted Repository */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <form
-          onSubmit={handleUploadSubmit}
-          className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-4"
-        >
-          <div className="flex items-center gap-2">
-            <UploadCloud className="h-4 w-4 text-[#5145cd]" />
-            <h3 className="text-sm font-bold text-[#171717]">
-              Upload Additional Verification Evidence
-            </h3>
-          </div>
-          <p className="text-xs text-[#66666f]">
-            Files upload directly to private bucket storage with SHA-256 verification. Redact full Aadhaar/PAN numbers before upload.
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[#66666f] mb-1">
-                Category
-              </label>
-              <select
-                value={documentCategory}
-                onChange={(e) => setDocumentCategory(e.target.value)}
-                className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs text-[#171717]"
-              >
-                <option value="work_proof">Employment / Alumni Proof</option>
-                <option value="government_id">Masked Govt ID</option>
-                <option value="degree">Degree Certificate</option>
-                <option value="supporting">Supporting Artifact</option>
-              </select>
+      {/* Proof Completeness Guidance */}
+      {allRequiredSubmitted && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-emerald-900">
+            <div className="font-bold">
+              All Required Verification Proof Submitted ({documents.length} file
+              {documents.length === 1 ? "" : "s"})
             </div>
-            <div>
-              <label className="block text-xs font-medium text-[#66666f] mb-1">
-                Document Type
-              </label>
-              <select
-                value={documentType}
-                onChange={(e) => setDocumentType(e.target.value)}
-                className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs text-[#171717]"
-              >
-                <option value="experience_letter">Relieving / Experience Letter</option>
-                <option value="offer_letter">Offer / Promotion Letter</option>
-                <option value="pay_slip_redacted">Redacted Pay Slip</option>
-                <option value="pan_masked">Masked PAN (Last 4 Only)</option>
-                <option value="degree_certificate">University Degree</option>
-              </select>
-            </div>
+            <p className="mt-0.5 text-emerald-800">
+              Your employment and identity evidence are stored in the Trust Desk review queue. No further uploads are required unless requested.
+            </p>
           </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[#66666f] mb-1">
-              Masked Identifier / Reference Note (optional)
-            </label>
-            <input
-              type="text"
-              placeholder="e.g., EMP-****-4419 or PAN ****9021K"
-              value={maskedIdentifier}
-              onChange={(e) => setMaskedIdentifier(e.target.value)}
-              className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs text-[#171717]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[#66666f] mb-1">
-              Select Redacted File (PDF, PNG, JPG &bull; Max 10 MB)
-            </label>
-            <input
-              type="file"
-              accept=".pdf,image/png,image/jpeg"
-              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-              className="w-full rounded-lg border border-dashed border-zinc-300 bg-[#fafafc] px-3 py-2.5 text-xs text-[#171717]"
-            />
-          </div>
-
-          {uploadMessage && (
-            <div
-              className={`rounded-lg border px-3 py-2 text-xs ${
-                uploadMessage.tone === "success"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                  : "border-rose-200 bg-rose-50 text-rose-800"
-              }`}
-            >
-              {uploadMessage.text}
-            </div>
-          )}
-
           <button
-            type="submit"
-            disabled={uploadBusy || !onUploadDocument}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-60"
+            type="button"
+            onClick={() => setShowAllCompleteUploader((prev) => !prev)}
+            className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 shrink-0"
           >
-            {uploadBusy ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <UploadCloud className="h-3.5 w-3.5" />
-            )}
-            <span>Upload to Verification Vault</span>
+            {showAllCompleteUploader
+              ? "Hide Optional Uploader"
+              : "+ Upload Supplemental Proof"}
           </button>
-        </form>
+        </div>
+      )}
+
+      {hasWorkDoc && needsIdentityDoc && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs text-indigo-950">
+          <div className="font-bold">
+            Employment Proof Received — 1 Step Left: Masked Government ID
+          </div>
+          <p className="mt-0.5 text-indigo-900">
+            Your employment proof is saved and under review. To clear Pillar 1 (Identity Verification), upload a masked Government ID (e.g., PAN last 4 digits) below.
+          </p>
+        </div>
+      )}
+
+      {/* Document Upload & Live Encrypted Repository */}
+      <div
+        className={
+          !allRequiredSubmitted || showAllCompleteUploader
+            ? "grid grid-cols-1 lg:grid-cols-2 gap-6"
+            : "grid grid-cols-1 gap-6"
+        }
+      >
+        {(!allRequiredSubmitted || showAllCompleteUploader) && (
+          <form
+            onSubmit={handleUploadSubmit}
+            className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-4"
+          >
+            <div className="flex items-center gap-2">
+              <UploadCloud className="h-4 w-4 text-[#5145cd]" />
+              <h3 className="text-sm font-bold text-[#171717]">
+                {hasWorkDoc && needsIdentityDoc
+                  ? "Upload Required Masked Govt ID"
+                  : "Upload Additional Verification Evidence"}
+              </h3>
+            </div>
+            <p className="text-xs text-[#66666f]">
+              Files upload directly to private bucket storage with SHA-256 verification. Redact full Aadhaar/PAN numbers before upload.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[#66666f] mb-1">
+                  Category
+                </label>
+                <select
+                  value={documentCategory}
+                  onChange={(e) =>
+                    handleCategoryChange(
+                      e.target.value as VerificationDocumentCategory
+                    )
+                  }
+                  className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs text-[#171717]"
+                >
+                  <option value="work_proof">Employment / Alumni Proof</option>
+                  <option value="government_id">Masked Govt ID</option>
+                  <option value="degree">Degree Certificate</option>
+                  <option value="supporting">Supporting Artifact</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#66666f] mb-1">
+                  Document Type
+                </label>
+                <select
+                  value={documentType}
+                  onChange={(e) => setDocumentType(e.target.value)}
+                  className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs text-[#171717]"
+                >
+                  {VERIFICATION_DOC_TYPE_OPTIONS.filter(
+                    (opt) => opt.category === documentCategory
+                  ).map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#66666f] mb-1">
+                Masked Identifier / Reference Note (optional)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g., EMP-****-4419 or PAN ****9021K"
+                value={maskedIdentifier}
+                onChange={(e) => setMaskedIdentifier(e.target.value)}
+                className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs text-[#171717]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#66666f] mb-1">
+                Select Redacted File (PDF, PNG, JPG &bull; Max 10 MB)
+              </label>
+              <input
+                type="file"
+                accept=".pdf,image/png,image/jpeg"
+                onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                className="w-full rounded-lg border border-dashed border-zinc-300 bg-[#fafafc] px-3 py-2.5 text-xs text-[#171717]"
+              />
+            </div>
+
+            {uploadMessage && (
+              <div
+                className={`rounded-lg border px-3 py-2 text-xs ${
+                  uploadMessage.tone === "success"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-rose-200 bg-rose-50 text-rose-800"
+                }`}
+              >
+                {uploadMessage.text}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={uploadBusy || !onUploadDocument}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-60"
+            >
+              {uploadBusy ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <UploadCloud className="h-3.5 w-3.5" />
+              )}
+              <span>Upload to Verification Vault</span>
+            </button>
+          </form>
+        )}
 
         {/* Uploaded Documents & Audit Trail */}
         <div className="space-y-4">

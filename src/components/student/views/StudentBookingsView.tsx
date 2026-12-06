@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   HelpCircle,
   MessageSquareWarning,
+  Star,
 } from "lucide-react";
 import { StudentModal } from "../ui/StudentModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
@@ -24,6 +25,14 @@ export interface StudentBookingsViewProps {
   onStudentCancelBooking: (bookingId: string) => void;
   onSubmitPostSessionIssue: (bookingId: string, issueText: string) => void;
   onJoinSessionToast: (bookingRef: string) => void;
+  onJoinSession?: (booking: StudentBooking) => void;
+  onCompleteHeldCheckout?: (booking: StudentBooking) => Promise<void> | void;
+  onSubmitFeedback?: (
+    bookingId: string,
+    rating: number,
+    feedbackText: string,
+    recommendToPeers: boolean
+  ) => Promise<void> | void;
   onNavigate: (tab: string, recordId?: string) => void;
 }
 
@@ -35,16 +44,24 @@ export function StudentBookingsView({
   onStudentCancelBooking,
   onSubmitPostSessionIssue,
   onJoinSessionToast,
+  onJoinSession,
+  onCompleteHeldCheckout,
+  onSubmitFeedback,
   onNavigate,
 }: StudentBookingsViewProps) {
   const [activeFilter, setActiveFilter] = React.useState<string>("all");
   const [selectedBookingId, setSelectedBookingId] = React.useState<string | null>(
-    initialSelectedId ?? "SBK-102"
+    initialSelectedId ?? null
   );
   const [cancelModalBooking, setCancelModalBooking] = React.useState<StudentBooking | null>(null);
   const [issueModalBooking, setIssueModalBooking] = React.useState<StudentBooking | null>(null);
   const [issueDescription, setIssueDescription] = React.useState<string>("");
   const [issueError, setIssueError] = React.useState<string | null>(null);
+  const [reviewBooking, setReviewBooking] = React.useState<StudentBooking | null>(null);
+  const [reviewRating, setReviewRating] = React.useState<number>(5);
+  const [reviewText, setReviewText] = React.useState<string>("");
+  const [reviewRecommend, setReviewRecommend] = React.useState<boolean>(true);
+  const [submittingReview, setSubmittingReview] = React.useState<boolean>(false);
 
   React.useEffect(() => {
     if (initialSelectedId) {
@@ -199,15 +216,26 @@ export function StudentBookingsView({
                     <button
                       type="button"
                       onClick={() => setSelectedBookingId(isExpanded ? null : b.id)}
-                      className="rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
+                      className="rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 cursor-pointer"
                     >
                       {isExpanded ? "Hide Details" : "Booking Details"}
                     </button>
+                    {b.isHeld && onCompleteHeldCheckout && (
+                      <button
+                        type="button"
+                        onClick={() => onCompleteHeldCheckout(b)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700 cursor-pointer"
+                      >
+                        Complete Payment
+                      </button>
+                    )}
                     {b.joinPermittedByServer && (
                       <button
                         type="button"
-                        onClick={() => onJoinSessionToast(b.bookingRef)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                        onClick={() =>
+                          onJoinSession ? onJoinSession(b) : onJoinSessionToast(b.bookingRef)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                       >
                         <Video className="h-3.5 w-3.5" />
                         Join Session
@@ -217,10 +245,25 @@ export function StudentBookingsView({
                       <button
                         type="button"
                         onClick={() => onNavigate("reports", b.reportId)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#4035b3]"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] cursor-pointer"
                       >
                         <FileCheck className="h-3.5 w-3.5" />
                         View Report
+                      </button>
+                    )}
+                    {b.status === "Completed" && !b.hasReviewed && onSubmitFeedback && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReviewBooking(b);
+                          setReviewRating(5);
+                          setReviewText("");
+                          setReviewRecommend(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                      >
+                        <Star className="h-3.5 w-3.5 text-amber-600" />
+                        Rate Session
                       </button>
                     )}
                   </div>
@@ -512,6 +555,96 @@ export function StudentBookingsView({
           {issueError && <p className="font-semibold text-rose-600">{issueError}</p>}
         </form>
       </StudentModal>
+
+      {/* Post-Session Rating & Review Modal */}
+      {onSubmitFeedback && (
+        <StudentModal
+          open={!!reviewBooking}
+          onClose={() => setReviewBooking(null)}
+          title={
+            reviewBooking
+              ? `Rate Session ${reviewBooking.bookingRef}`
+              : "Rate Mentor Session"
+          }
+          subtitle="Your verified session rating updates the mentor's public review ledger once >= 5 reviews exist."
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setReviewBooking(null)}
+                className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submittingReview || !reviewBooking}
+                onClick={async () => {
+                  if (!reviewBooking) return;
+                  setSubmittingReview(true);
+                  try {
+                    await onSubmitFeedback(
+                      reviewBooking.id,
+                      reviewRating,
+                      reviewText.trim(),
+                      reviewRecommend
+                    );
+                    setReviewBooking(null);
+                  } finally {
+                    setSubmittingReview(false);
+                  }
+                }}
+                className="rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-60 cursor-pointer"
+              >
+                {submittingReview ? "Submitting..." : "Submit Verified Review"}
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-4 text-xs">
+            <div className="space-y-1.5">
+              <span className="font-bold text-zinc-900 block">Rating (1 to 5 Stars)</span>
+              <div className="flex items-center gap-2">
+                {[1, 2, 3, 4, 5].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setReviewRating(num)}
+                    className={`px-3 py-1.5 rounded-lg border font-mono font-bold flex items-center gap-1 cursor-pointer ${
+                      reviewRating >= num
+                        ? "bg-amber-100 border-amber-400 text-amber-900"
+                        : "bg-white border-zinc-300 text-zinc-500"
+                    }`}
+                  >
+                    <Star className="w-3.5 h-3.5" /> {num}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-bold text-zinc-900 block">Session Review (Optional)</label>
+              <textarea
+                rows={3}
+                value={reviewText}
+                onChange={(e) => setReviewText(e.target.value)}
+                placeholder="Share specific, constructive feedback about mentor depth, preparation, and actionability..."
+                className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-xs text-zinc-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={reviewRecommend}
+                onChange={(e) => setReviewRecommend(e.target.checked)}
+                className="accent-[#5145cd]"
+              />
+              I would recommend this mentor to other candidates
+            </label>
+          </div>
+        </StudentModal>
+      )}
     </div>
   );
 }

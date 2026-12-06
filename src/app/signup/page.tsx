@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   User,
   Mail,
-  Phone,
   Lock,
   Eye,
   EyeOff,
@@ -24,19 +23,27 @@ export default function SignUpPage() {
   const { user, isLoading: authLoading, signUpWithEmail, signInWithGoogle } = useAuth();
   const [role, setRole] = React.useState<"student" | "mentor">("student");
 
-  React.useEffect(() => {
-    const p = new URLSearchParams(window.location.search).get("role");
-    if (p === "mentor") setRole("mentor");
-  }, []);
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
-  const [phone, setPhone] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
   const [acceptedTerms, setAcceptedTerms] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
   const [isSubmittingSignup, setIsSubmittingSignup] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [nextRedirect, setNextRedirect] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const p = params.get("role");
+    if (p === "mentor") setRole("mentor");
+    const red = params.get("redirect") || params.get("returnUrl");
+    if (red && red.startsWith("/") && !red.startsWith("/login") && !red.startsWith("/signup")) {
+      setNextRedirect(red);
+    }
+  }, []);
 
   // Auto-redirect only if user already has an active session before starting a fresh signup
   React.useEffect(() => {
@@ -57,6 +64,7 @@ export default function SignUpPage() {
   const hasUpper = /[A-Z]/.test(password);
   const hasSymbol = /[!@#$%^&*(),.?":{}|<>]/.test(password);
   const strengthScore = [hasMinLength, hasNumber, hasUpper, hasSymbol].filter(Boolean).length;
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,7 +76,13 @@ export default function SignUpPage() {
     }
 
     if (!name.trim()) {
-      setError("Please enter your legal full name.");
+      setError("Please enter your full name.");
+      return;
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError("Please enter a valid personal or student email address.");
       return;
     }
 
@@ -77,14 +91,16 @@ export default function SignUpPage() {
       return;
     }
 
+    if (password !== confirmPassword) {
+      setError("Passwords do not match. Please re-enter the exact same password.");
+      return;
+    }
+
     setIsLoading(true);
     setIsSubmittingSignup(true);
 
-    const cleanEmail = email.trim().toLowerCase();
     const cleanName = name.trim();
-    const cleanPhone = phone.trim();
-
-    const res = await signUpWithEmail(cleanEmail, password, cleanName, role, cleanPhone);
+    const res = await signUpWithEmail(cleanEmail, password, cleanName, role);
     setIsLoading(false);
 
     if (!res.success) {
@@ -93,8 +109,10 @@ export default function SignUpPage() {
       return;
     }
 
-    // Strict two-role onboarding dispatch: Mentor -> /mentor/onboarding, Candidate -> /dashboard/onboarding
-    const targetOnboarding = role === "mentor" ? "/mentor/onboarding" : "/dashboard/onboarding";
+    const baseOnboarding = role === "mentor" ? "/mentor/onboarding" : "/dashboard/onboarding";
+    const targetOnboarding = nextRedirect
+      ? `${baseOnboarding}?next=${encodeURIComponent(nextRedirect)}`
+      : baseOnboarding;
     if (typeof window !== "undefined") {
       window.location.replace(targetOnboarding);
     } else {
@@ -266,48 +284,28 @@ export default function SignUpPage() {
             <div className="space-y-1.5 text-xs">
               <label className="font-bold text-[#1c1b1b] flex items-center gap-1.5">
                 <Mail className="w-3.5 h-3.5 text-gray-400" />
-                <span>{role === "mentor" ? "Personal Email Address" : "Email Address"}</span>
+                <span>{role === "mentor" ? "Personal Email Address" : "Personal or Student Email"}</span>
               </label>
               <input
                 type="email"
-                placeholder={role === "mentor" ? "name@gmail.com or personal email" : "name@college.edu or name@gmail.com"}
+                placeholder={role === "mentor" ? "name@gmail.com or personal email" : "name@gmail.com or name@college.edu"}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 className="w-full px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg text-xs text-[#1c1b1b] placeholder:text-gray-400 focus:outline-none focus:border-[#3828b5] focus:bg-white transition-all font-medium"
               />
-              {role === "mentor" && (
-                <p className="text-[11px] text-gray-500">
-                  Use your personal email for login. Corporate work email verification is handled in the next step.
-                </p>
-              )}
-            </div>
-
-            {/* Mobile Phone */}
-            <div className="space-y-1.5 text-xs">
-              <label className="font-bold text-[#1c1b1b] flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-gray-400" />
-                <span>Mobile Number (For Session &amp; Escrow SMS Alerts)</span>
-              </label>
-              <div className="flex gap-2">
-                <span className="px-3 py-2.5 bg-gray-100 border border-[#e7e7eb] rounded-lg font-mono text-xs text-gray-700 font-bold shrink-0">
-                  +91 (IN)
-                </span>
-                <input
-                  type="tel"
-                  placeholder="98765 43210"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="flex-1 px-3.5 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg text-xs text-[#1c1b1b] placeholder:text-gray-400 focus:outline-none focus:border-[#3828b5] focus:bg-white transition-all font-mono"
-                />
-              </div>
+              <p className="text-[11px] text-gray-500">
+                {role === "mentor"
+                  ? "Use your personal email for login. Corporate work email verification is handled during onboarding."
+                  : "Personal emails (@gmail.com, etc.) and student emails (@college.edu) both work. No email OTP required."}
+              </p>
             </div>
 
             {/* Password with Strength Meter */}
             <div className="space-y-1.5 text-xs">
               <label className="font-bold text-[#1c1b1b] flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5 text-gray-400" />
-                <span>Create Strong Password</span>
+                <span>Password</span>
               </label>
               <div className="relative">
                 <input
@@ -321,6 +319,7 @@ export default function SignUpPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -343,6 +342,37 @@ export default function SignUpPage() {
                     <span className={hasSymbol ? "text-emerald-700 font-bold" : ""}>✓ Symbol</span>
                   </div>
                 </div>
+              )}
+            </div>
+
+            {/* Confirm Password */}
+            <div className="space-y-1.5 text-xs">
+              <label className="font-bold text-[#1c1b1b] flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-gray-400" />
+                <span>Confirm Password</span>
+              </label>
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? "text" : "password"}
+                  placeholder="Re-enter your password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  className="w-full pl-3.5 pr-10 py-2.5 bg-[#f6f3f2] border border-[#e7e7eb] rounded-lg text-xs text-[#1c1b1b] placeholder:text-gray-400 focus:outline-none focus:border-[#3828b5] focus:bg-white transition-all font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                  className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600"
+                >
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {confirmPassword.length > 0 && (
+                <p className={`text-[11px] font-semibold ${passwordsMatch ? "text-emerald-700" : "text-red-600"}`}>
+                  {passwordsMatch ? "✓ Passwords match" : "Passwords do not match"}
+                </p>
               )}
             </div>
 

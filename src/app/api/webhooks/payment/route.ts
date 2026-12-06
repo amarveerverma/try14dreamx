@@ -58,9 +58,20 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Initialize Supabase Admin Client for Webhook Execution
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return NextResponse.json(
+        {
+          error:
+            "SUPABASE_SERVICE_ROLE_KEY is required on the server to process payment webhooks.",
+          code: "SERVICE_ROLE_MISSING",
+        },
+        { status: 503 }
+      );
+    }
+
     const supabaseAdmin = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+      process.env.SUPABASE_SERVICE_ROLE_KEY
     );
 
     // 3. Invoke Idempotent Webhook Stored Procedure (P7 Exit Criteria 1)

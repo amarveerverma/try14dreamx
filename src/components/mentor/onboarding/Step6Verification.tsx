@@ -1,7 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { WORK_EMAIL_OTP_CONFIG } from "@/config";
+import {
+  DEFAULT_DOC_TYPE_BY_CATEGORY,
+  VERIFICATION_DOC_TYPE_OPTIONS,
+  WORK_EMAIL_OTP_CONFIG,
+  type VerificationDocumentCategory,
+} from "@/config";
 import {
   AlertCircle,
   CheckCircle2,
@@ -56,10 +61,33 @@ export function Step6Verification({
     text: string;
   } | null>(null);
 
-  const [docCategory, setDocCategory] = React.useState<
-    "work_proof" | "government_id" | "degree" | "supporting"
-  >("work_proof");
-  const [docType, setDocType] = React.useState("employment_proof");
+  const [docCategory, setDocCategory] =
+    React.useState<VerificationDocumentCategory>("work_proof");
+  const [docType, setDocType] = React.useState<string>(
+    DEFAULT_DOC_TYPE_BY_CATEGORY.work_proof
+  );
+  const userChangedCategoryRef = React.useRef(false);
+
+  const hasWorkProofDoc = uploadedDocs.some(
+    (d) => d.document_category === "work_proof"
+  );
+  const hasGovIdDoc = uploadedDocs.some(
+    (d) => d.document_category === "government_id"
+  );
+
+  React.useEffect(() => {
+    if (userChangedCategoryRef.current) return;
+    if (hasWorkProofDoc && !hasGovIdDoc) {
+      setDocCategory("government_id");
+      setDocType(DEFAULT_DOC_TYPE_BY_CATEGORY.government_id);
+    }
+  }, [hasWorkProofDoc, hasGovIdDoc]);
+
+  const handleCategoryChange = (nextCategory: VerificationDocumentCategory) => {
+    userChangedCategoryRef.current = true;
+    setDocCategory(nextCategory);
+    setDocType(DEFAULT_DOC_TYPE_BY_CATEGORY[nextCategory]);
+  };
   const [uploadProgress, setUploadProgress] = React.useState<number | null>(null);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -451,16 +479,45 @@ export function Step6Verification({
             <label className="block text-[11px] font-bold text-[#66666f] mb-1">
               Document Category
             </label>
+            <div className="mb-3 rounded-xl border border-[#e7e7eb] bg-[#fafafc] p-3 text-xs space-y-1.5">
+              <div className="font-semibold text-[#171717]">
+                Documentary Proof Checklist
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="text-[#4a4a52]">1. Employment / Alumni Proof</span>
+                <span
+                  className={
+                    hasWorkProofDoc
+                      ? "font-semibold text-emerald-700"
+                      : "font-semibold text-amber-700"
+                  }
+                >
+                  {hasWorkProofDoc
+                    ? "Submitted — Ready to continue"
+                    : "Required for Track B"}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="text-[#4a4a52]">
+                  2. Masked Govt ID (for Identity Verification)
+                </span>
+                <span
+                  className={
+                    hasGovIdDoc
+                      ? "font-semibold text-emerald-700"
+                      : "font-medium text-[#66666f]"
+                  }
+                >
+                  {hasGovIdDoc
+                    ? "Submitted"
+                    : "Optional in onboarding (required before Trust Desk approval)"}
+                </span>
+              </div>
+            </div>
             <select
               value={docCategory}
               onChange={(e) =>
-                setDocCategory(
-                  e.target.value as
-                    | "work_proof"
-                    | "government_id"
-                    | "degree"
-                    | "supporting"
-                )
+                handleCategoryChange(e.target.value as VerificationDocumentCategory)
               }
               className="w-full rounded-xl border border-[#e7e7eb] bg-[#fafafc] px-3 py-2 text-xs font-semibold"
             >
@@ -480,11 +537,13 @@ export function Step6Verification({
               onChange={(e) => setDocType(e.target.value)}
               className="w-full rounded-xl border border-[#e7e7eb] bg-[#fafafc] px-3 py-2 text-xs font-semibold"
             >
-              <option value="employment_proof">Experience / Relieving Letter</option>
-              <option value="offer_letter">Offer / Promotion Letter</option>
-              <option value="pay_slip_redacted">Redacted Payslip / Form 16</option>
-              <option value="pan_masked">Masked PAN (Last 4 Only)</option>
-              <option value="degree_certificate">University Degree</option>
+              {VERIFICATION_DOC_TYPE_OPTIONS.filter(
+                (opt) => opt.category === docCategory
+              ).map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -514,7 +573,7 @@ export function Step6Verification({
             <input
               type="file"
               accept=".pdf,.jpg,.jpeg,.png"
-              className="hidden"
+              className="sr-only"
               disabled={uploadProgress !== null}
               onChange={(e) => {
                 const f = e.target.files?.[0];

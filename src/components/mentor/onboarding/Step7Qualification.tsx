@@ -158,7 +158,7 @@ export function Step7Qualification({
   ) => {
     if (!activeService || !activeBlueprint || !allScenariosReady) {
       setEvalError(
-        "Answer all 3 scenarios with at least 12 substantive words each before submitting."
+        `Answer all ${activeBlueprint?.questions.length ?? 1} scenario(s) with at least 12 substantive words each before submitting.`
       );
       return;
     }

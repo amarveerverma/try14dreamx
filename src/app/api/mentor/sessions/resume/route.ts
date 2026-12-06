@@ -45,27 +45,42 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: true, signedUrl: rawUrl });
     }
 
-    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      return NextResponse.json(
-        {
-          error:
-            "SUPABASE_SERVICE_ROLE_KEY is required on the server to sign private candidate resume files.",
-        },
-        { status: 503 }
-      );
-    }
-
     const bucket = process.env.SUPABASE_STORAGE_BUCKET_RESUMES || "resumes";
     const cleanPath = rawUrl.replace(/^storage:\/\/resumes\//, "");
-    const admin = createAdminClient();
-    const { data: signed, error: signErr } = await admin.storage
+
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const admin = createAdminClient();
+      const { data: signed, error: signErr } = await admin.storage
+        .from(bucket)
+        .createSignedUrl(cleanPath, 300);
+
+      if (signErr || !signed?.signedUrl) {
+        return NextResponse.json(
+          { error: signErr?.message || "Failed to create signed resume URL." },
+          { status: 400 }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        signedUrl: signed.signedUrl,
+        expiresInSeconds: 300,
+      });
+    }
+
+    // Fallback using authenticated booked-mentor RLS storage policy ("Booked mentors can view candidate resume")
+    const { data: signed, error: signErr } = await auth.supabase.storage
       .from(bucket)
       .createSignedUrl(cleanPath, 300);
 
     if (signErr || !signed?.signedUrl) {
       return NextResponse.json(
-        { error: signErr?.message || "Failed to create signed resume URL." },
-        { status: 400 }
+        {
+          error:
+            signErr?.message ||
+            "Unable to sign private candidate resume file without SUPABASE_SERVICE_ROLE_KEY or active booked storage access.",
+        },
+        { status: 503 }
       );
     }
 

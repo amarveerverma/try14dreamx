@@ -46,11 +46,34 @@ export async function POST(req: NextRequest) {
       targetRole,
       preSessionNotes,
       resumeUrl,
+      isBundle,
     } = body;
 
-    if (!serviceCode || !amountPaise) {
+    if (!serviceCode) {
       return NextResponse.json(
-        { error: "Missing required parameters: serviceCode and amountPaise." },
+        { error: "Missing required parameter: serviceCode." },
+        { status: 400 }
+      );
+    }
+
+    // Derive authoritative server-side price with eligible discounts (PRD §7.3/7.4)
+    const { data: pricingData } = await supabase.rpc(
+      "calculate_mentor_service_checkout_price",
+      {
+        p_student_id: user.id,
+        p_service_code: serviceCode,
+        p_is_bundle: Boolean(isBundle),
+        p_mentor_id: null,
+      }
+    );
+    const parsedPricing = pricingData as Record<string, unknown> | null;
+    const authoritativeAmount = parsedPricing?.final_amount_paise
+      ? Number(parsedPricing.final_amount_paise)
+      : Number(amountPaise || 0);
+
+    if (!authoritativeAmount || authoritativeAmount <= 0) {
+      return NextResponse.json(
+        { error: "Could not compute authoritative service price." },
         { status: 400 }
       );
     }
@@ -61,7 +84,7 @@ export async function POST(req: NextRequest) {
       {
         p_student_id: user.id,
         p_service_code: serviceCode,
-        p_amount_paise: Number(amountPaise),
+        p_amount_paise: authoritativeAmount,
         p_preferred_windows: preferredWindows || [],
         p_target_role: targetRole || null,
         p_pre_session_notes: preSessionNotes || null,
@@ -76,7 +99,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json(result);
+    const parsedResult =
+      result && typeof result === "object" ? (result as Record<string, unknown>) : {};
+    return NextResponse.json({
+      success: true,
+      ...parsedResult,
+      amountPaise: authoritativeAmount,
+    });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to create Smart Match request.";
     return NextResponse.json({ error: message }, { status: 500 });

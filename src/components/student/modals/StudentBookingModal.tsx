@@ -15,17 +15,44 @@ import {
   Loader2,
   ShieldCheck,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import {
+  type PublicDirectoryMentor,
+  type HydratedBookingSlot,
+  type RawAvailabilitySlot,
+  type RawAvailabilityException,
+  type RawBusyWindow,
+  computeIstUpcomingSlots,
+  mapDirectoryMentorToPreview,
+} from "@/lib/mentors/directory-client";
 import { StudentModal } from "../ui/StudentModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
 import {
   getServiceById,
   formatPaise,
   calculateBundlePricing,
-  SEED_AVAILABLE_MENTORS,
   MentorPreview,
 } from "../types";
 
+function getIstDateOffsetIso(daysAhead: number): string {
+  const istOffsetMs = 5.5 * 60 * 60 * 1000;
+  return new Date(Date.now() + istOffsetMs + daysAhead * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+function createTestPaymentRef(orderId: string): string {
+  return `test_pay_${orderId}_${Date.now()}`;
+}
+
+function redirectExternalCheckout(url: string): void {
+  window.location.assign(url);
+}
+
 export interface BookingConfirmationPayload {
+  bookingId?: string;
+  bookingRef?: string;
   serviceId: string;
   mode: "Direct" | "Smart Match";
   mentor?: MentorPreview;
@@ -55,46 +82,167 @@ export function StudentBookingModal({
   onClose,
   onBookingConfirmed,
 }: StudentBookingModalProps) {
+  const router = useRouter();
   const service = serviceId ? getServiceById(serviceId) : null;
-  const approvedMentors = service
-    ? SEED_AVAILABLE_MENTORS.filter((m) => m.approvedServiceIds.includes(service.id))
-    : [];
   const supportsSmartMatch = service ? service.bookingModes.includes("Smart Match") : true;
+
+  const [approvedMentors, setApprovedMentors] = React.useState<MentorPreview[]>([]);
+  const [loadingDirectory, setLoadingDirectory] = React.useState<boolean>(false);
+  const [slotsByMentorId, setSlotsByMentorId] = React.useState<
+    Record<string, HydratedBookingSlot[]>
+  >({});
+  const [priceByMentorId, setPriceByMentorId] = React.useState<Record<string, number>>({});
+  const [loadingSlotsFor, setLoadingSlotsFor] = React.useState<string | null>(null);
 
   const [step, setStep] = React.useState<"configure" | "checkout" | "verifying">("configure");
   const [bookingMode, setBookingMode] = React.useState<"Direct" | "Smart Match">("Direct");
   const [selectedMentorId, setSelectedMentorId] = React.useState<string>("");
   const [selectedSlotId, setSelectedSlotId] = React.useState<string>("");
-  const [preferredWindows, setPreferredWindows] = React.useState<string[]>([
-    "Sat, 08 Nov 2026 · 10:30 – 11:30 IST",
-    "Sun, 09 Nov 2026 · 16:00 – 17:00 IST",
-  ]);
-  const [newDate, setNewDate] = React.useState<string>("2026-11-10");
+  const [preferredWindows, setPreferredWindows] = React.useState<string[]>([]);
+  const [newDate, setNewDate] = React.useState<string>("");
   const [newTimeWindow, setNewTimeWindow] = React.useState<string>("19:30 – 20:30 IST");
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [verifyingMsg, setVerifyingMsg] = React.useState<string>("");
 
   React.useEffect(() => {
     if (!open || !service) return;
+    let active = true;
     setStep("configure");
     setErrorMsg(null);
-    const preselected = preselectedMentorSlug
-      ? approvedMentors.find((m) => m.slug === preselectedMentorSlug)
-      : approvedMentors[0];
-    setBookingMode("Direct");
-    setSelectedMentorId(preselected?.id ?? approvedMentors[0]?.id ?? "");
-    const initialSlot = (preselected ?? approvedMentors[0])?.availableSlots.find(
-      (s) => s.status === "Available"
+    setPreferredWindows((prev) =>
+      prev.length > 0
+        ? prev
+        : [
+            `${getIstDateOffsetIso(1)} · 19:30 – 20:30 IST`,
+            `${getIstDateOffsetIso(2)} · 10:30 – 11:30 IST`,
+          ]
     );
-    setSelectedSlotId(initialSlot?.id ?? "");
-  }, [open, serviceId, preselectedMentorSlug]);
+    setNewDate((prev) => prev || getIstDateOffsetIso(3));
+    setLoadingDirectory(true);
+    setSlotsByMentorId({});
+
+    const loadMentors = async () => {
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase.rpc("get_public_mentor_directory");
+        if (!active) return;
+        if (error || !Array.isArray(data)) {
+          setApprovedMentors([]);
+          return;
+        }
+        const matched = (data as unknown as PublicDirectoryMentor[])
+          .filter(
+            (m) =>
+              Array.isArray(m.approvedServiceCodes) &&
+              m.approvedServiceCodes.includes(service.id)
+          )
+          .map((m) => mapDirectoryMentorToPreview(m));
+
+        setApprovedMentors(matched);
+
+        const preselected = preselectedMentorSlug
+          ? matched.find(
+              (m) => m.slug === preselectedMentorSlug || m.id === preselectedMentorSlug
+            )
+          : matched[0];
+
+        if (matched.length === 0 && supportsSmartMatch) {
+          setBookingMode("Smart Match");
+          setSelectedMentorId("");
+        } else {
+          setBookingMode("Direct");
+          setSelectedMentorId(preselected?.id ?? matched[0]?.id ?? "");
+        }
+        setSelectedSlotId("");
+      } finally {
+        if (active) setLoadingDirectory(false);
+      }
+    };
+    void loadMentors();
+    return () => {
+      active = false;
+    };
+  }, [open, service, preselectedMentorSlug, supportsSmartMatch]);
+
+  React.useEffect(() => {
+    if (!open || !service || bookingMode !== "Direct" || !selectedMentorId) return;
+    if (slotsByMentorId[selectedMentorId]) {
+      const firstOpen = slotsByMentorId[selectedMentorId].find(
+        (s) => s.status === "Available"
+      );
+      setSelectedSlotId(firstOpen?.id ?? "");
+      return;
+    }
+
+    let active = true;
+    setLoadingSlotsFor(selectedMentorId);
+    const loadSlots = async () => {
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase.rpc("get_public_mentor_profile", {
+          p_identifier: selectedMentorId,
+        });
+        if (!active) return;
+        if (error || !data || typeof data !== "object") {
+          setSlotsByMentorId((prev) => ({ ...prev, [selectedMentorId]: [] }));
+          return;
+        }
+        const record = data as Record<string, unknown>;
+        if (record.access_status !== "published") {
+          setSlotsByMentorId((prev) => ({ ...prev, [selectedMentorId]: [] }));
+          return;
+        }
+        const mentorPayload = (record.mentor || {}) as Record<string, unknown>;
+
+        const profileServices = Array.isArray(mentorPayload.services)
+          ? (mentorPayload.services as Array<{ code?: string; pricePaise?: number }>)
+          : [];
+        const matchedSvc = profileServices.find((s) => s.code === service.id);
+        if (matchedSvc?.pricePaise) {
+          setPriceByMentorId((prev) => ({
+            ...prev,
+            [selectedMentorId]: Number(matchedSvc.pricePaise),
+          }));
+        }
+
+        const computed = computeIstUpcomingSlots({
+          availabilitySlots: Array.isArray(mentorPayload.slots)
+            ? (mentorPayload.slots as RawAvailabilitySlot[])
+            : [],
+          exceptions: Array.isArray(mentorPayload.exceptions)
+            ? (mentorPayload.exceptions as RawAvailabilityException[])
+            : [],
+          busyWindows: Array.isArray(mentorPayload.busyWindows)
+            ? (mentorPayload.busyWindows as RawBusyWindow[])
+            : [],
+          durationMinutes: service.durationMinutes,
+          daysAhead: 7,
+        });
+
+        setSlotsByMentorId((prev) => ({ ...prev, [selectedMentorId]: computed }));
+        const firstOpen = computed.find((s) => s.status === "Available");
+        setSelectedSlotId(firstOpen?.id ?? "");
+      } finally {
+        if (active) setLoadingSlotsFor(null);
+      }
+    };
+    void loadSlots();
+    return () => {
+      active = false;
+    };
+  }, [open, service, bookingMode, selectedMentorId, slotsByMentorId]);
 
   if (!open || !service) return null;
 
   const activeMentor =
     approvedMentors.find((m) => m.id === selectedMentorId) ?? approvedMentors[0];
-  const activeSlot = activeMentor?.availableSlots.find((s) => s.id === selectedSlotId);
-  const pricing = calculateBundlePricing(service.listPricePaise, membershipTier, false);
+  const mentorSlots = activeMentor ? slotsByMentorId[activeMentor.id] || [] : [];
+  const activeSlot = mentorSlots.find((s) => s.id === selectedSlotId);
+  const effectiveListPricePaise =
+    bookingMode === "Direct" && activeMentor && priceByMentorId[activeMentor.id]
+      ? priceByMentorId[activeMentor.id]
+      : service.listPricePaise;
+  const pricing = calculateBundlePricing(effectiveListPricePaise, membershipTier, false);
 
   const handleAddWindow = () => {
     if (!newDate) {
@@ -111,37 +259,107 @@ export function StudentBookingModal({
   };
 
   const handlePayAndConfirm = async () => {
+    setErrorMsg(null);
     setStep("verifying");
-    setVerifyingMsg(
-      bookingMode === "Direct"
-        ? "Acquiring atomic server slot hold..."
-        : "Validating Smart Match request & eligibility..."
-    );
-    await new Promise((r) => setTimeout(r, 450));
-    setVerifyingMsg(
-      "Awaiting authoritative payment-provider webhook verification (redirect alone is never trusted)..."
-    );
-    await new Promise((r) => setTimeout(r, 600));
+    try {
+      if (bookingMode === "Direct") {
+        if (!activeMentor || !activeSlot) {
+          throw new Error("Please select an approved mentor and open IST slot.");
+        }
+        setVerifyingMsg("Acquiring atomic 10-minute server slot hold...");
+        const claimRes = await fetch("/api/checkout/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mentorId: activeMentor.id,
+            serviceCode: service.id,
+            slotId: activeSlot.availabilitySlotId,
+            sessionStart: activeSlot.sessionStartIso,
+            sessionEnd: activeSlot.sessionEndIso,
+          }),
+        });
+        const claimData = await claimRes.json();
+        if (!claimRes.ok) {
+          throw new Error(claimData?.error || "Could not lock the selected IST slot.");
+        }
 
-    onBookingConfirmed({
-      serviceId: service.id,
-      mode: bookingMode,
-      mentor: bookingMode === "Direct" ? activeMentor : undefined,
-      slotDateLabel:
-        bookingMode === "Direct"
-          ? activeSlot?.dateLabel ?? "Selected date"
-          : `Preferred: ${preferredWindows[0]?.split(" · ")[0] ?? "Upcoming"}`,
-      slotTimeLabel:
-        bookingMode === "Direct"
-          ? activeSlot?.timeLabel ?? "Selected slot"
-          : `${preferredWindows.length} IST window(s) submitted`,
-      preferredWindows: bookingMode === "Smart Match" ? preferredWindows : undefined,
-      listedPricePaise: pricing.subtotalPaise,
-      appliedDiscountLabel: pricing.appliedLabel,
-      discountPaise: pricing.discountPaise,
-      finalPaidPaise: pricing.payablePaise,
-    });
-    onClose();
+        const provider = claimData.paymentOrder?.provider;
+        const orderId = claimData.paymentOrder?.orderId || claimData.bookingRef;
+
+        if (provider === "test_mode") {
+          setVerifyingMsg("Completing dev-mode escrow checkout confirmation...");
+          const confirmRes = await fetch("/api/checkout/confirm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              bookingId: claimData.bookingId,
+              orderId,
+              paymentReference: createTestPaymentRef(orderId),
+            }),
+          });
+          const confirmData = await confirmRes.json();
+          if (!confirmRes.ok) {
+            throw new Error(confirmData?.error || "Payment confirmation failed.");
+          }
+        } else {
+          onClose();
+          if (claimData.paymentOrder?.checkoutUrl) {
+            redirectExternalCheckout(claimData.paymentOrder.checkoutUrl);
+          } else {
+            router.push(`/dashboard/bookings?order_id=${encodeURIComponent(orderId)}`);
+          }
+          return;
+        }
+
+        onBookingConfirmed({
+          bookingId: claimData.bookingId,
+          bookingRef: claimData.bookingRef,
+          serviceId: service.id,
+          mode: "Direct",
+          mentor: activeMentor,
+          slotDateLabel: activeSlot.dateLabel,
+          slotTimeLabel: activeSlot.timeLabel,
+          listedPricePaise: pricing.subtotalPaise,
+          appliedDiscountLabel: pricing.appliedLabel,
+          discountPaise: pricing.discountPaise,
+          finalPaidPaise: Number(claimData.amountPaise || pricing.payablePaise),
+        });
+        onClose();
+      } else {
+        setVerifyingMsg("Dispatching Smart Match Wave 1 to verified mentors...");
+        const smRes = await fetch("/api/smart-match/request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            serviceCode: service.id,
+            amountPaise: pricing.payablePaise,
+            preferredWindows,
+          }),
+        });
+        const smData = await smRes.json();
+        if (!smRes.ok) {
+          throw new Error(smData?.error || "Failed to dispatch Smart Match request.");
+        }
+
+        onBookingConfirmed({
+          bookingId: smData.request_id,
+          bookingRef: smData.request_ref,
+          serviceId: service.id,
+          mode: "Smart Match",
+          slotDateLabel: `Preferred: ${preferredWindows[0]?.split(" · ")[0] ?? "Upcoming"}`,
+          slotTimeLabel: `${preferredWindows.length} IST window(s) submitted`,
+          preferredWindows,
+          listedPricePaise: pricing.subtotalPaise,
+          appliedDiscountLabel: pricing.appliedLabel,
+          discountPaise: pricing.discountPaise,
+          finalPaidPaise: Number(smData.amountPaise || pricing.payablePaise),
+        });
+        onClose();
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Checkout verification failed.");
+      setStep("checkout");
+    }
   };
 
   const footerContent =
@@ -258,35 +476,48 @@ export function StudentBookingModal({
                 <span className="block text-xs font-semibold text-zinc-800 mb-2">
                   1. Select Mentor Approved for {service.id} ({approvedMentors.length} verified)
                 </span>
-                <div className="space-y-2">
-                  {approvedMentors.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedMentorId(m.id);
-                        const available = m.availableSlots.find((s) => s.status === "Available");
-                        setSelectedSlotId(available?.id ?? "");
-                      }}
-                      className={`w-full text-left rounded-xl border p-3 transition-colors ${
-                        activeMentor?.id === m.id
-                          ? "border-[#5145cd] bg-indigo-50/45"
-                          : "border-zinc-200 bg-zinc-50/60 hover:bg-white"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-zinc-900">
-                          {m.displayName} · {m.yearsOfExperience} yrs
-                        </span>
-                        <StudentStatusBadge label="Approved for Service" tone="success" />
-                      </div>
-                      <p className="text-[11px] text-zinc-600 mt-0.5">{m.headline}</p>
-                      <p className="text-[10px] text-emerald-800 mt-1 font-medium">
-                        {m.verificationLabel}
-                      </p>
-                    </button>
-                  ))}
-                </div>
+                {loadingDirectory ? (
+                  <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-600 flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#5145cd]" />
+                    Loading verified mentors for {service.id}...
+                  </div>
+                ) : approvedMentors.length === 0 ? (
+                  <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-600">
+                    No direct-booking mentors currently have open IST slots for {service.id}. Switch to Smart Match Dispatch to broadcast your IST windows.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {approvedMentors.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedMentorId(m.id);
+                          const available = (slotsByMentorId[m.id] || []).find(
+                            (s) => s.status === "Available"
+                          );
+                          setSelectedSlotId(available?.id ?? "");
+                        }}
+                        className={`w-full text-left rounded-xl border p-3 transition-colors ${
+                          activeMentor?.id === m.id
+                            ? "border-[#5145cd] bg-indigo-50/45"
+                            : "border-zinc-200 bg-zinc-50/60 hover:bg-white"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-zinc-900">
+                            {m.displayName} · {m.yearsOfExperience} yrs
+                          </span>
+                          <StudentStatusBadge label="Approved for Service" tone="success" />
+                        </div>
+                        <p className="text-[11px] text-zinc-600 mt-0.5">{m.headline}</p>
+                        <p className="text-[10px] text-emerald-800 mt-1 font-medium">
+                          {m.verificationLabel}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {activeMentor && (
@@ -299,52 +530,63 @@ export function StudentBookingModal({
                       Server revalidates & locks slot at checkout
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {activeMentor.availableSlots.map((slot) => {
-                      const isAvailable = slot.status === "Available";
-                      const isSelected = selectedSlotId === slot.id;
-                      return (
-                        <button
-                          key={slot.id}
-                          type="button"
-                          disabled={!isAvailable}
-                          onClick={() => setSelectedSlotId(slot.id)}
-                          className={`text-left rounded-xl border p-2.5 text-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
-                            isSelected && isAvailable
-                              ? "border-[#5145cd] bg-[#5145cd] text-white"
-                              : "border-zinc-200 bg-white text-zinc-800 hover:border-zinc-300"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="font-semibold flex items-center gap-1">
-                              <Calendar className="h-3.5 w-3.5" />
-                              {slot.dateLabel}
-                            </span>
-                            <span
-                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
-                                isSelected && isAvailable
-                                  ? "bg-white/20 text-white"
-                                  : slot.status === "Available"
-                                  ? "bg-emerald-50 text-emerald-800"
-                                  : slot.status === "Temporarily held"
-                                  ? "bg-amber-50 text-amber-800"
-                                  : "bg-zinc-100 text-zinc-500"
-                              }`}
-                            >
-                              {slot.status}
-                            </span>
-                          </div>
-                          <p
-                            className={`mt-1 font-mono text-[11px] ${
-                              isSelected && isAvailable ? "text-indigo-100" : "text-zinc-500"
+                  {loadingSlotsFor === activeMentor.id ? (
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-600 flex items-center gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#5145cd]" />
+                      Computing live IST availability...
+                    </div>
+                  ) : mentorSlots.length === 0 ? (
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-600">
+                      No upcoming open IST slots found for this mentor in the next 7 days.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {mentorSlots.map((slot) => {
+                        const isAvailable = slot.status === "Available";
+                        const isSelected = selectedSlotId === slot.id;
+                        return (
+                          <button
+                            key={slot.id}
+                            type="button"
+                            disabled={!isAvailable}
+                            onClick={() => setSelectedSlotId(slot.id)}
+                            className={`text-left rounded-xl border p-2.5 text-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                              isSelected && isAvailable
+                                ? "border-[#5145cd] bg-[#5145cd] text-white"
+                                : "border-zinc-200 bg-white text-zinc-800 hover:border-zinc-300"
                             }`}
                           >
-                            {slot.timeLabel}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-semibold flex items-center gap-1">
+                                <Calendar className="h-3.5 w-3.5" />
+                                {slot.dateLabel}
+                              </span>
+                              <span
+                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                                  isSelected && isAvailable
+                                    ? "bg-white/20 text-white"
+                                    : slot.status === "Available"
+                                    ? "bg-emerald-50 text-emerald-800"
+                                    : slot.status === "Temporarily held"
+                                    ? "bg-amber-50 text-amber-800"
+                                    : "bg-zinc-100 text-zinc-500"
+                                }`}
+                              >
+                                {slot.status}
+                              </span>
+                            </div>
+                            <p
+                              className={`mt-1 font-mono text-[11px] ${
+                                isSelected && isAvailable ? "text-indigo-100" : "text-zinc-500"
+                              }`}
+                            >
+                              {slot.timeLabel}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -393,7 +635,7 @@ export function StudentBookingModal({
               <div className="rounded-xl border border-dashed border-zinc-300 p-3 flex flex-wrap items-center gap-2">
                 <input
                   type="date"
-                  min="2026-11-06"
+                  min={getIstDateOffsetIso(0)}
                   value={newDate}
                   onChange={(e) => setNewDate(e.target.value)}
                   aria-label="Preferred date"
@@ -495,12 +737,19 @@ export function StudentBookingModal({
             <p className="flex items-start gap-1.5">
               <Info className="h-3.5 w-3.5 text-[#5145cd] shrink-0 mt-0.5" />
               <span>
-                <strong>Payment Verification (Dev Simulation · Gate V-01):</strong> Simulates
-                provider-adapter payment & signed server webhook confirmation. No hiring or
-                placement outcome is guaranteed.
+                <strong>Server-Authoritative Escrow:</strong> Locks your selected IST slot
+                atomically and settles only after structured deliverable submission. No placement
+                guarantee is implied.
               </span>
             </p>
           </div>
+
+          {errorMsg && (
+            <p role="alert" className="text-xs font-semibold text-rose-600 flex items-center gap-1.5">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {errorMsg}
+            </p>
+          )}
         </div>
       )}
 

@@ -135,7 +135,7 @@ function MentorLoginContent() {
               <Briefcase className="w-5 h-5 text-[#5145cd] mb-2" />
               <div className="text-xs font-bold text-[#171717]">AI Service Qualification</div>
               <p className="text-[11px] text-[#66666f] mt-1">
-                Service-specific evaluations across the 6 core DreamX MVP services.
+                Service-specific evaluations across all 10 DreamX canonical services (S01–S10).
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-white border border-[#e7e7eb] shadow-2xs">

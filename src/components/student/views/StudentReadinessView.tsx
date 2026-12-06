@@ -8,6 +8,7 @@ import {
   UploadCloud,
   ArrowRight,
   RotateCcw,
+  Sliders,
 } from "lucide-react";
 import { StudentModal } from "../ui/StudentModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
@@ -27,6 +28,7 @@ export interface StudentReadinessViewProps {
   history: ReadinessHistoryEntry[];
   onTogglePortfolioNA: () => void;
   onRequestReassessment: (dimension: string, evidenceNote: string) => void;
+  onSaveSelfAssessment?: (scores: Record<number, number>) => Promise<void> | void;
   onStartBooking: (serviceId: string) => void;
 }
 
@@ -37,11 +39,29 @@ export function StudentReadinessView({
   history,
   onTogglePortfolioNA,
   onRequestReassessment,
+  onSaveSelfAssessment,
   onStartBooking,
 }: StudentReadinessViewProps) {
   const [evidenceModalDimension, setEvidenceModalDimension] = React.useState<string | null>(null);
   const [evidenceText, setEvidenceText] = React.useState<string>("");
   const [evidenceError, setEvidenceError] = React.useState<string | null>(null);
+  const [assessmentOpen, setAssessmentOpen] = React.useState(false);
+  const [savingAssessment, setSavingAssessment] = React.useState(false);
+  const [draftScores, setDraftScores] = React.useState<Record<number, number>>(() => {
+    const init: Record<number, number> = {};
+    dimensions.forEach((d, idx) => {
+      init[idx + 1] = d.score ?? 3;
+    });
+    return init;
+  });
+
+  React.useEffect(() => {
+    const next: Record<number, number> = {};
+    dimensions.forEach((d, idx) => {
+      next[idx + 1] = d.score ?? 3;
+    });
+    setDraftScores(next);
+  }, [dimensions]);
 
   const readiness = calculateReadinessScore(dimensions, segment, portfolioNotApplicable);
 
@@ -109,13 +129,27 @@ export function StudentReadinessView({
               )}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onTogglePortfolioNA}
-            className="shrink-0 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-100"
-          >
-            {portfolioNotApplicable ? "Mark Portfolio Applicable" : "Mark Portfolio N/A"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onSaveSelfAssessment && (
+              <button
+                type="button"
+                onClick={() => setAssessmentOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4035b3] cursor-pointer"
+              >
+                <Sliders className="h-3.5 w-3.5" />
+                {readiness.overallScore === null
+                  ? "Take 8-D Readiness Assessment"
+                  : "Update Self-Assessment"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onTogglePortfolioNA}
+              className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 cursor-pointer"
+            >
+              {portfolioNotApplicable ? "Mark Portfolio Applicable" : "Mark Portfolio N/A"}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -311,6 +345,84 @@ export function StudentReadinessView({
           {evidenceError && <p className="font-semibold text-rose-600">{evidenceError}</p>}
         </form>
       </StudentModal>
+
+      {/* Optional 8-Dimension Self-Assessment Modal */}
+      {onSaveSelfAssessment && (
+        <StudentModal
+          open={assessmentOpen}
+          onClose={() => setAssessmentOpen(false)}
+          maxWidthClass="max-w-2xl"
+          title="8-Dimension Career Readiness Assessment"
+          subtitle="Optional self-calibration accessible anytime from your Student Dashboard. Never blocks onboarding."
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setAssessmentOpen(false)}
+                className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingAssessment}
+                onClick={async () => {
+                  setSavingAssessment(true);
+                  try {
+                    await onSaveSelfAssessment(draftScores);
+                    setAssessmentOpen(false);
+                  } finally {
+                    setSavingAssessment(false);
+                  }
+                }}
+                className="rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-60 cursor-pointer"
+              >
+                {savingAssessment ? "Saving Snapshot..." : "Save Readiness Snapshot"}
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-3 text-xs max-h-[60vh] overflow-y-auto pr-1">
+            {dimensions.map((dim, idx) => {
+              const dimNum = idx + 1;
+              const isNA = dim.dimension === "Portfolio" && portfolioNotApplicable;
+              if (isNA) return null;
+              const currentVal = draftScores[dimNum] ?? 3;
+              return (
+                <div
+                  key={dim.dimension}
+                  className="rounded-xl border border-zinc-200 bg-zinc-50/75 p-3 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-zinc-900">{dim.dimension}</span>
+                    <span className="font-mono font-bold text-[#5145cd]">
+                      {currentVal}/5 — {RUBRIC_SCALE[currentVal]?.label || ""}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {[1, 2, 3, 4, 5].map((rating) => (
+                      <button
+                        key={rating}
+                        type="button"
+                        onClick={() =>
+                          setDraftScores((prev) => ({ ...prev, [dimNum]: rating }))
+                        }
+                        className={`py-1.5 rounded-lg font-mono font-bold border transition-all cursor-pointer ${
+                          currentVal === rating
+                            ? "bg-[#5145cd] text-white border-[#5145cd]"
+                            : "bg-white text-zinc-700 border-zinc-300 hover:bg-zinc-100"
+                        }`}
+                      >
+                        {rating}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </StudentModal>
+      )}
     </div>
   );
 }

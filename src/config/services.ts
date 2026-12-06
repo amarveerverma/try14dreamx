@@ -26,9 +26,13 @@ export const MVP_SELECTABLE_SERVICE_CODES: readonly ServiceCode[] = [
   "S01",
   "S02",
   "S03",
+  "S04",
   "S05",
   "S06",
+  "S07",
+  "S08",
   "S09",
+  "S10",
 ] as const;
 
 export const CANONICAL_SERVICES: Record<ServiceCode, CanonicalServiceDefinition> = {
@@ -85,8 +89,8 @@ export const CANONICAL_SERVICES: Record<ServiceCode, CanonicalServiceDefinition>
     listPricePaise: 59900,
     deliverable: "Repository architecture scorecard + README polish checklist.",
     shortDescription: "Code architecture critique and project presentation review.",
-    isMvpActive: false,
-    isSelectableForMentors: false,
+    isMvpActive: true,
+    isSelectableForMentors: true,
   },
   S05: {
     code: "S05",
@@ -127,8 +131,8 @@ export const CANONICAL_SERVICES: Record<ServiceCode, CanonicalServiceDefinition>
     listPricePaise: 129900,
     deliverable: "Executive bar-raiser evaluation + strategic ownership analysis.",
     shortDescription: "Executive bar-raiser round simulation for product sense & leadership.",
-    isMvpActive: false,
-    isSelectableForMentors: false,
+    isMvpActive: true,
+    isSelectableForMentors: true,
   },
   S08: {
     code: "S08",
@@ -141,8 +145,8 @@ export const CANONICAL_SERVICES: Record<ServiceCode, CanonicalServiceDefinition>
     listPricePaise: 99900,
     deliverable: "Counter-offer script + total compensation comparison calculator.",
     shortDescription: "Tactical coaching on competing offers, bands, and equity vesting.",
-    isMvpActive: false,
-    isSelectableForMentors: false,
+    isMvpActive: true,
+    isSelectableForMentors: true,
   },
   S09: {
     code: "S09",
@@ -169,8 +173,8 @@ export const CANONICAL_SERVICES: Record<ServiceCode, CanonicalServiceDefinition>
     listPricePaise: 79900,
     deliverable: "Promotion packet template + stakeholder influence & OKR alignment plan.",
     shortDescription: "Tactical plan for next promotion cycle with documented scope.",
-    isMvpActive: false,
-    isSelectableForMentors: false,
+    isMvpActive: true,
+    isSelectableForMentors: true,
   },
 };
 

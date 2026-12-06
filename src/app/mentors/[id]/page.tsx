@@ -1,17 +1,96 @@
 import * as React from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { CANONICAL_SERVICES } from "@/config/services";
 import type { ServiceCode } from "@/lib/supabase/types";
 import {
   MentorProfileView,
   type HydratedMentorProfile,
   type PublicServiceItem,
-  type PublicSlotDay,
 } from "./MentorProfileView";
+import { computePublicSlotDays } from "@/lib/mentors/directory-client";
+import { Lock, ArrowLeft, AlertTriangle } from "lucide-react";
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+interface RpcMentorPayload {
+  access_status?: "not_found" | "forbidden" | "published" | "owner_preview";
+  reason?: string;
+  mentor?: {
+    id: string;
+    slug?: string | null;
+    name: string;
+    avatarUrl?: string | null;
+    employer: string;
+    jobTitle: string;
+    headline?: string | null;
+    bio?: string | null;
+    location?: string | null;
+    languages?: string[];
+    linkedinUrl?: string | null;
+    portfolioUrl?: string | null;
+    experienceYears: number;
+    domains?: string[];
+    skills?: string[];
+    specialization?: string | null;
+    verificationStatus: string;
+    accountStatus: string;
+    isAdvanced: boolean;
+    slaComplianceRate: number;
+    completedSessionsCount: number;
+    rating: number;
+    reviewsCount: number;
+    isPublished: boolean;
+    isPreviewOnly: boolean;
+    hasVerifiedPedigree: boolean;
+    hasActiveStanding: boolean;
+    hasActiveService: boolean;
+    hasActiveSlots: boolean;
+    mentorPublishedToggle: boolean;
+    isAcceptingDirectBookings: boolean;
+    services?: Array<{
+      code: string;
+      customServiceId?: string;
+      title: string;
+      durationMinutes: number;
+      pricePaise: number;
+      isCustomPriced: boolean;
+      deliverable: string;
+    }>;
+    slots?: Array<{
+      id: string;
+      dayOfWeek: number;
+      startTime: string;
+      endTime: string;
+    }>;
+    exceptions?: Array<{
+      exceptionDate: string;
+      exceptionType: string;
+    }>;
+    busyWindows?: Array<{
+      sessionStart: string;
+      sessionEnd: string;
+    }>;
+    workExperiences?: Array<{
+      company: string;
+      role: string;
+      startYear: number | null;
+      endYear: number | null;
+      isCurrent: boolean;
+    }>;
+    education?: Array<{
+      institution: string;
+      degree: string;
+      field: string;
+      graduationYear: number | null;
+    }>;
+    reviews?: Array<{
+      id: string;
+      rating: number;
+      comment: string | null;
+      createdAt: string;
+    }>;
+  };
+}
 
 export default function MentorDetailPage({
   params,
@@ -39,249 +118,142 @@ async function MentorDetailContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await connection();
   const { id } = await params;
-  if (!UUID_REGEX.test(id)) {
+  const identifier = decodeURIComponent(id || "").trim();
+  if (!identifier) {
     notFound();
   }
 
   const supabase = await createClient();
+  const { data: rawRpc, error: rpcErr } = await supabase.rpc(
+    "get_public_mentor_profile",
+    { p_identifier: identifier }
+  );
 
-  const [
-    {
-      data: { user: viewer },
-    },
-    { data: profile },
-    { data: mp },
-  ] = await Promise.all([
-    supabase.auth.getUser(),
-    supabase
-      .from("profiles")
-      .select("id, full_name, avatar_url, role, account_status")
-      .eq("id", id)
-      .maybeSingle(),
-    supabase.from("mentor_profiles").select("*").eq("id", id).maybeSingle(),
-  ]);
+  if (rpcErr) {
+    return (
+      <div className="min-h-screen bg-[#fafafc] pt-28 pb-20 px-4">
+        <div className="max-w-xl mx-auto bg-white border border-rose-200 rounded-3xl p-8 text-center space-y-4">
+          <AlertTriangle className="w-10 h-10 text-rose-600 mx-auto" />
+          <h1 className="text-xl font-extrabold text-[#171717]">
+            500 • Temporary Error Loading Mentor Profile
+          </h1>
+          <p className="text-xs text-[#66666f]">
+            {rpcErr.message || "A database error occurred while resolving this mentor profile."}
+          </p>
+          <div className="flex justify-center gap-3 pt-2">
+            <Link
+              href="/mentors"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5145cd] text-white text-xs font-bold"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to Mentors
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-  if (!profile || !mp) {
+  const payload = (rawRpc || {}) as RpcMentorPayload;
+
+  if (payload.access_status === "not_found" || (!payload.mentor && payload.access_status !== "forbidden")) {
     notFound();
   }
 
-  let viewerRole: string | null = null;
-  if (viewer) {
-    const { data: vp } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", viewer.id)
-      .maybeSingle();
-    viewerRole = vp?.role || null;
+  if (payload.access_status === "forbidden" || !payload.mentor) {
+    return (
+      <div className="min-h-screen bg-[#fafafc] pt-28 pb-20 px-4">
+        <div className="max-w-xl mx-auto bg-white border border-amber-200 rounded-3xl p-8 text-center space-y-4 shadow-2xs">
+          <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <span className="inline-block px-3 py-1 rounded-full bg-amber-50 text-amber-800 font-mono text-[11px] font-bold">
+            HTTP 403 • Access Restricted
+          </span>
+          <h1 className="text-2xl font-extrabold text-[#171717]">
+            Mentor Profile Not Publicly Available
+          </h1>
+          <p className="text-xs text-[#66666f] leading-relaxed max-w-md mx-auto">
+            {payload.reason ||
+              "This mentor profile exists but is not yet published for public booking. Only the profile owner or DreamX administrators may preview unpublished profiles."}
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <Link
+              href="/mentors"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5145cd] text-white text-xs font-bold hover:bg-[#4336be]"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Browse Live Mentors
+            </Link>
+            <Link
+              href="/mentor/login"
+              className="px-4 py-2.5 rounded-xl border border-[#e7e7eb] text-xs font-bold text-[#171717] hover:bg-zinc-50"
+            >
+              Sign In as Mentor Owner
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
-  const isOwnerOrAdmin = viewer?.id === id || viewerRole === "admin";
+  const m = payload.mentor;
+  const missingGates: string[] = [];
+  if (!m.hasVerifiedPedigree) missingGates.push("Pedigree Verification Approval");
+  if (!m.hasActiveStanding) missingGates.push("Active Standing");
+  if (!m.hasActiveService) missingGates.push("Qualified & Active Service");
+  if (!m.hasActiveSlots) missingGates.push("Active Availability Slot");
+  if (!m.mentorPublishedToggle) missingGates.push("Profile Published Toggle (enable in Mentor Profile)");
 
-  const [
-    { data: approvals },
-    { data: customPricing },
-    { data: customServices },
-    { data: slots },
-    { data: exceptions },
-    { data: workExperiences },
-    { data: education },
-    { data: feedbackRows },
-    { count: completedCount },
-  ] = await Promise.all([
-    supabase
-      .from("mentor_service_approvals")
-      .select("*")
-      .eq("mentor_id", id)
-      .eq("status", "approved"),
-    supabase
-      .from("mentor_custom_pricing")
-      .select("service_code, custom_price_paise")
-      .eq("mentor_id", id)
-      .eq("is_active", true),
-    supabase
-      .from("mentor_custom_services")
-      .select("*")
-      .eq("mentor_id", id)
-      .eq("is_active", true),
-    supabase
-      .from("mentor_availability_slots")
-      .select("*")
-      .eq("mentor_id", id)
-      .eq("is_active", true)
-      .order("day_of_week", { ascending: true }),
-    supabase
-      .from("mentor_availability_exceptions")
-      .select("*")
-      .eq("mentor_id", id)
-      .gte("exception_date", new Date().toISOString().slice(0, 10)),
-    supabase
-      .from("mentor_work_experiences")
-      .select("*")
-      .eq("mentor_id", id)
-      .order("sort_order", { ascending: true }),
-    supabase
-      .from("mentor_education")
-      .select("*")
-      .eq("mentor_id", id)
-      .order("sort_order", { ascending: true }),
-    supabase
-      .from("session_feedback")
-      .select("id, rating, feedback_text, created_at")
-      .eq("mentor_id", id)
-      .order("created_at", { ascending: false })
-      .limit(20),
-    supabase
-      .from("bookings")
-      .select("id", { count: "exact", head: true })
-      .eq("mentor_id", id)
-      .eq("status", "completed"),
-  ]);
+  const services: PublicServiceItem[] = (m.services || []).map((s) => ({
+    code: s.code as ServiceCode,
+    customServiceId: s.customServiceId,
+    title: s.title,
+    durationMinutes: Number(s.durationMinutes || 45),
+    pricePaise: Number(s.pricePaise || 49900),
+    isCustomPriced: Boolean(s.isCustomPriced),
+    deliverable: s.deliverable || "",
+  }));
 
-  const activeBookableApprovals = (approvals || []).filter(
-    (a) => a.active_for_bookings && a.direct_booking_enabled
-  );
-
-  const hasVerifiedPedigree = mp.verification_status === "approved";
-  const hasActiveStanding =
-    mp.account_status === "active" && profile.account_status === "active";
-  const hasActiveService = activeBookableApprovals.length > 0;
-  const hasActiveSlots = (slots || []).length > 0;
-  const isFullyPublished =
-    hasVerifiedPedigree &&
-    hasActiveStanding &&
-    hasActiveService &&
-    hasActiveSlots &&
-    mp.is_accepting_direct_bookings;
-
-  if (!isFullyPublished && !isOwnerOrAdmin) {
-    notFound();
-  }
-
-  const customPriceMap = new Map(
-    (customPricing || []).map((c) => [c.service_code, c.custom_price_paise])
-  );
-
-  const servicesToDisplay: PublicServiceItem[] = (
-    isFullyPublished ? activeBookableApprovals : approvals || []
-  ).map((a) => {
-    const code = a.service_code as ServiceCode;
-    const def = CANONICAL_SERVICES[code];
-    const customPaise = customPriceMap.get(code);
-    return {
-      code,
-      title: def?.mvpDisplayTitle || code,
-      durationMinutes: def?.durationMinutes || 45,
-      pricePaise: customPaise ?? def?.listPricePaise ?? 99900,
-      isCustomPriced: Boolean(customPaise),
-      deliverable: def?.deliverable || "Structured 48h Deliverable Report",
-      isActiveForBookings: Boolean(a.active_for_bookings),
-    };
+  // Compute deterministic upcoming 7 days in pure Asia/Kolkata (+05:30) calendar math
+  const upcomingDays = computePublicSlotDays({
+    slots: m.slots || [],
+    exceptions: m.exceptions || [],
+    busyWindows: m.busyWindows || [],
+    daysAhead: 7,
   });
 
-  // Also include Level-2 approved custom services
-  for (const cs of customServices || []) {
-    servicesToDisplay.push({
-      code: "S09", // booking engine base reference while preserving custom display & price
-      customServiceId: cs.id,
-      title: cs.title,
-      durationMinutes: cs.duration_minutes,
-      pricePaise: cs.price_paise,
-      isCustomPriced: true,
-      deliverable: cs.deliverable_spec,
-      isActiveForBookings: Boolean(cs.is_active),
-    });
-  }
-
-  // Generate next 7 IST dates matching active weekly slots and omitting blocked dates
-  const blockedDates = new Set(
-    (exceptions || [])
-      .filter((ex) => ex.exception_type === "blocked")
-      .map((ex) => ex.exception_date)
-  );
-
-  const upcomingDays: PublicSlotDay[] = [];
-  const now = new Date();
-  for (let offset = 1; offset <= 7; offset++) {
-    const dt = new Date(now.getTime() + offset * 24 * 60 * 60 * 1000);
-    const istDateStr = dt.toLocaleDateString("en-CA", {
-      timeZone: "Asia/Kolkata",
-    });
-    if (blockedDates.has(istDateStr)) continue;
-
-    const istDow = new Date(
-      dt.toLocaleString("en-US", { timeZone: "Asia/Kolkata" })
-    ).getDay();
-    const daySlots = (slots || []).filter((s) => s.day_of_week === istDow);
-    if (daySlots.length === 0) continue;
-
-    upcomingDays.push({
-      dateIso: istDateStr,
-      label: dt.toLocaleDateString("en-IN", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        timeZone: "Asia/Kolkata",
-      }),
-      slots: daySlots.map((s) => ({
-        id: s.id,
-        startTime: s.start_time.slice(0, 5),
-        endTime: s.end_time.slice(0, 5),
-      })),
-    });
-  }
-
-  const missingGates: string[] = [];
-  if (!hasVerifiedPedigree) missingGates.push("Employer Pedigree Verification");
-  if (!hasActiveStanding) missingGates.push("Active Account Standing");
-  if (!hasActiveService) missingGates.push("AI Service Qualification & Active Service");
-  if (!hasActiveSlots) missingGates.push("Active Weekly Availability Slot");
-
   const hydrated: HydratedMentorProfile = {
-    id,
-    name: profile.full_name || "DreamX Mentor",
-    avatarUrl: profile.avatar_url || null,
-    employer: mp.verified_company || mp.current_employer,
-    jobTitle: mp.job_title,
-    headline: mp.headline,
-    bio: mp.bio,
-    linkedinUrl: mp.linkedin_url,
-    experienceYears: mp.years_of_experience,
-    domains: mp.domains || [],
-    verificationStatus: mp.verification_status,
-    accountStatus: mp.account_status,
-    isAdvanced:
-      mp.advancement_status === "approved" ||
-      mp.advancement_status === "partially_approved",
-    slaComplianceRate: Number(mp.sla_compliance_rate || 100),
-    completedSessionsCount:
-      completedCount ?? Number(mp.completed_sessions_count || 0),
-    rating: Number(mp.rating || 0),
-    reviewsCount: Number(mp.reviews_count || 0),
-    isPublished: isFullyPublished,
-    isPreviewOnly: !isFullyPublished,
+    id: m.id,
+    slug: m.slug || undefined,
+    name: m.name,
+    avatarUrl: m.avatarUrl || null,
+    employer: m.employer,
+    jobTitle: m.jobTitle,
+    headline: m.headline || null,
+    bio: m.bio || null,
+    location: m.location || null,
+    languages: m.languages || ["English"],
+    linkedinUrl: m.linkedinUrl || null,
+    portfolioUrl: m.portfolioUrl || null,
+    experienceYears: Number(m.experienceYears || 5),
+    domains: m.domains || [],
+    skills: m.skills || [],
+    specialization: m.specialization || null,
+    verificationStatus: m.verificationStatus,
+    isAdvanced: Boolean(m.isAdvanced),
+    slaComplianceRate: Number(m.slaComplianceRate || 100),
+    completedSessionsCount: Number(m.completedSessionsCount || 0),
+    rating: Number(m.rating || 0),
+    reviewsCount: Number(m.reviewsCount || 0),
+    isPublished: Boolean(m.isPublished),
+    isPreviewOnly: Boolean(m.isPreviewOnly),
     missingGates,
-    services: servicesToDisplay,
+    services,
     upcomingDays,
-    workExperiences: (workExperiences || []).map((w) => ({
-      company: w.company_name,
-      role: w.role_title,
-      startYear: w.start_year,
-      endYear: w.end_year,
-      isCurrent: w.is_current,
-    })),
-    education: (education || []).map((e) => ({
-      institution: e.institution_name,
-      degree: e.degree,
-      field: e.field_of_study,
-      graduationYear: e.graduation_year,
-    })),
-    reviews: (feedbackRows || []).map((f) => ({
-      id: f.id,
-      rating: f.rating,
-      comment: f.feedback_text,
-      createdAt: f.created_at,
-    })),
+    workExperiences: m.workExperiences || [],
+    education: m.education || [],
+    reviews: m.reviews || [],
   };
 
   return <MentorProfileView mentor={hydrated} />;

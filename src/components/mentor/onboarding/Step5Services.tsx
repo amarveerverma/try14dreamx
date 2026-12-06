@@ -99,13 +99,13 @@ export function Step5Services({
     <div className="space-y-6">
       <div className="pb-4 border-b border-[#e7e7eb]">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6b4c3b] bg-[#f6f1ed] px-2.5 py-0.5 rounded-full">
-          Step 5 of 10 • Canonical MVP Catalogue
+          Step 5 of 10 • Canonical Services Catalogue (S01–S10)
         </span>
         <h2 className="text-2xl font-extrabold tracking-tight text-[#171717] mt-2">
           Service Selection
         </h2>
         <p className="text-xs sm:text-sm text-[#66666f] mt-1">
-          Select the standardized DreamX MVP services you want to deliver. Platform commission is{" "}
+          Select the standardized DreamX services (S01–S10) you want to deliver. Platform commission is{" "}
           <strong>{PLATFORM_COMMISSION_PERCENT}%</strong> on approved list price — you earn{" "}
           <strong>{MENTOR_PAYOUT_PERCENT}% net</strong> without dilution from candidate discounts. Selecting a service does{" "}
           <strong>not</strong> activate it; each selected service requires verification &amp; AI qualification in Steps 6–7.

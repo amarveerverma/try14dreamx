@@ -281,7 +281,7 @@ export async function POST(request: NextRequest) {
         user_id: uid,
         current_step: 10,
         completed_steps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-        draft_payload: body as unknown as Json,
+        draft_payload: body as unknown as NonNullable<Json>,
         last_saved_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       },

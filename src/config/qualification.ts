@@ -89,3 +89,66 @@ export function isKnownCorporateDomain(email: string): boolean {
   const domain = extractEmailDomain(email);
   return Boolean(domain && VERIFIED_CORPORATE_DOMAINS.has(domain));
 }
+
+export type VerificationDocumentCategory =
+  | "work_proof"
+  | "government_id"
+  | "degree"
+  | "supporting";
+
+export const VERIFICATION_DOC_TYPE_OPTIONS: ReadonlyArray<{
+  value: string;
+  label: string;
+  category: VerificationDocumentCategory;
+}> = [
+  {
+    value: "employment_proof",
+    label: "Experience / Relieving Letter",
+    category: "work_proof",
+  },
+  {
+    value: "offer_letter",
+    label: "Offer / Promotion Letter",
+    category: "work_proof",
+  },
+  {
+    value: "pay_slip_redacted",
+    label: "Redacted Payslip / Form 16",
+    category: "work_proof",
+  },
+  {
+    value: "pan_masked",
+    label: "Masked PAN (Last 4 Only)",
+    category: "government_id",
+  },
+  {
+    value: "aadhaar_masked",
+    label: "Masked Aadhaar / National ID (Last 4 Only)",
+    category: "government_id",
+  },
+  {
+    value: "passport_masked",
+    label: "Masked Passport (Photo Page)",
+    category: "government_id",
+  },
+  {
+    value: "degree_certificate",
+    label: "University Degree",
+    category: "degree",
+  },
+  {
+    value: "supporting_proof",
+    label: "Supporting Verification Document",
+    category: "supporting",
+  },
+] as const;
+
+export const DEFAULT_DOC_TYPE_BY_CATEGORY: Record<
+  VerificationDocumentCategory,
+  string
+> = {
+  work_proof: "employment_proof",
+  government_id: "pan_masked",
+  degree: "degree_certificate",
+  supporting: "supporting_proof",
+};

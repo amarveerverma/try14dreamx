@@ -435,10 +435,10 @@ function VerifyEmailContent() {
                     {resolvedRole === "mentor"
                       ? resolvedOnboarded
                         ? "Enter Mentor Delivery Console"
-                        : "Complete 4-Step Mentor Onboarding"
+                        : "Complete 10-Step Mentor Onboarding"
                       : resolvedOnboarded
                       ? "Enter Student Dashboard"
-                      : "Complete 8-D Candidate Onboarding"}
+                      : "Complete 10-Step Candidate Onboarding"}
                   </span>
                 </div>
               </div>

@@ -490,13 +490,14 @@ function MentorConsoleContent() {
         const employer = mp?.verified_company || mp?.current_employer || app?.current_employer || "";
         const jobTitle = mp?.job_title || app?.job_title || "Engineering Mentor";
 
+        const resolvedSlug = mp?.slug || slugifyName(displayName);
         setRawMentorProfile(
           mp
             ? {
                 ...(mp as Record<string, unknown>),
                 full_name: displayName,
                 displayName,
-                slug: slugifyName(displayName),
+                slug: resolvedSlug,
                 company: employer,
                 verifiedCompany: mp.verified_company || "",
                 role: jobTitle,
@@ -508,7 +509,7 @@ function MentorConsoleContent() {
 
         setProfile({
           displayName,
-          slug: slugifyName(displayName),
+          slug: resolvedSlug,
           headline:
             mp?.headline ||
             app?.headline ||
@@ -522,8 +523,11 @@ function MentorConsoleContent() {
             : "Pending Corporate Verification",
           yearsOfExperience: mp?.years_of_experience ?? app?.years_of_experience ?? 0,
           domains: mp?.domains || app?.domains || [],
-          skills: [],
-          languages: ["English"],
+          skills: Array.isArray(mp?.skills) ? mp.skills : [],
+          languages:
+            Array.isArray(mp?.languages) && mp.languages.length > 0
+              ? mp.languages
+              : ["English"],
           educationSummary: "Verified Engineering Background",
           timezone: "Asia/Kolkata (IST)",
           employmentType:
@@ -765,20 +769,22 @@ function MentorConsoleContent() {
           }))
         );
 
-        // Bookings + Attendance + Student Names
+        // Bookings + Attendance + Student Names (using non-PII counterpart RPC)
         const bookingRows = bookingsRes.data || [];
-        const studentIds = Array.from(
-          new Set(bookingRows.map((b) => b.student_id).filter(Boolean))
-        );
         const bookingIds = bookingRows.map((b) => b.id);
 
-        const [studentsRes, attendanceRes] = await Promise.all([
-          studentIds.length > 0
-            ? supabase
-                .from("profiles")
-                .select("id, full_name")
-                .in("id", studentIds)
-            : Promise.resolve({ data: [] as Array<{ id: string; full_name: string | null }> }),
+        const [counterpartsRes, attendanceRes] = await Promise.all([
+          bookingIds.length > 0
+            ? supabase.rpc("get_booking_counterpart_profiles", {
+                p_booking_ids: bookingIds,
+              })
+            : Promise.resolve({
+                data: [] as Array<{
+                  booking_id: string;
+                  counterpart_id: string;
+                  full_name: string | null;
+                }>,
+              }),
           bookingIds.length > 0
             ? supabase
                 .from("session_attendance")
@@ -794,8 +800,10 @@ function MentorConsoleContent() {
         ]);
 
         const studentNameMap = new Map<string, string>();
-        for (const st of studentsRes.data || []) {
-          studentNameMap.set(st.id, st.full_name || "DreamX Candidate");
+        for (const cp of counterpartsRes.data || []) {
+          if (cp.counterpart_id) {
+            studentNameMap.set(cp.counterpart_id, cp.full_name || "DreamX Candidate");
+          }
         }
 
         const reportByBookingId = new Map<
@@ -867,7 +875,20 @@ function MentorConsoleContent() {
               completedAt:
                 b.status === "completed" ? formatTimeHM(b.updated_at) : undefined,
             },
-            authorizedDocuments: [],
+            authorizedDocuments: b.candidate_resume_url
+              ? [
+                  {
+                    id: `resume-${b.id}`,
+                    title:
+                      b.candidate_resume_url.split("/").pop() ||
+                      "Candidate Resume PDF",
+                    type: "Candidate Resume",
+                    signedUrlExpiresIn: "5m On-Demand Signed URL",
+                    summaryPreview:
+                      "Submitted by candidate for this session. Inspect via Live Session Console.",
+                  },
+                ]
+              : [],
             readinessContext: {
               overallScore: null,
               rubricVersion: "v3.0",
@@ -930,9 +951,9 @@ function MentorConsoleContent() {
             improvementAreas: r.growth_areas || [],
             actionPlan: rawActions.map((act, idx) => ({
               id: String(act.id || `act-${idx}`),
-              action: String(act.action || ""),
+              action: String(act.action || act.task || act.title || ""),
               priority: (act.priority as "High" | "Medium" | "Low") || "Medium",
-              timeframe: String(act.timeframe || "Within 7 days"),
+              timeframe: String(act.timeframe || act.due_in || "Within 7 days"),
             })),
             suggestedNextSteps: [],
             assessmentLimitations:
@@ -1629,7 +1650,12 @@ function MentorConsoleContent() {
     .slice(0, 2)
     .toUpperCase();
 
-  const viewProfileHref = user?.id ? `/mentors/${user.id}` : "/mentors";
+  const viewProfileHref =
+    rawMentorProfile && typeof rawMentorProfile.slug === "string" && rawMentorProfile.slug
+      ? `/mentors/${rawMentorProfile.slug}`
+      : user?.id
+      ? `/mentors/${user.id}`
+      : "/mentors";
 
   return (
     <div className="min-h-screen w-full bg-[#fafafc] text-[#171717] flex">
@@ -1776,6 +1802,13 @@ function MentorConsoleContent() {
               }
               tone={isApplicantMode ? "warning" : "success"}
             />
+
+            <Link
+              href="/mentor/profile"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-[#5145cd] hover:bg-indigo-100 transition-colors"
+            >
+              <span>Edit Profile</span>
+            </Link>
 
             <Link
               href={viewProfileHref}

@@ -50,13 +50,19 @@ export default function LoginPage() {
         setRoleRedirectUrl({ url: "/mentor/login", label: "Go to Mentor Login Portal →" });
         return;
       }
+      if (user.role === "admin") {
+        setError("Access Restricted: Administrator accounts must sign in via the Admin Console.");
+        setRoleRedirectUrl({ url: "/admin", label: "Go to Admin Console →" });
+        return;
+      }
       if (user.role === "student") {
         if (!user.onboarding_completed) {
           router.replace("/dashboard/onboarding");
           return;
         }
         const redirectParam = typeof window !== "undefined"
-          ? new URLSearchParams(window.location.search).get("redirect")
+          ? new URLSearchParams(window.location.search).get("redirect") ||
+            new URLSearchParams(window.location.search).get("returnUrl")
           : null;
         if (
           redirectParam &&
@@ -127,7 +133,8 @@ export default function LoginPage() {
     }
 
     const redirectParam = typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search).get("redirect")
+      ? new URLSearchParams(window.location.search).get("redirect") ||
+        new URLSearchParams(window.location.search).get("returnUrl")
       : null;
 
     const targetUrl = (

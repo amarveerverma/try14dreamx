@@ -87,7 +87,7 @@ export default function BecomeAMentorPage() {
   const [weeklyHours, setWeeklyHours] = React.useState<number>(5);
   const [selectedCategory, setSelectedCategory] = React.useState<string>("All");
 
-  // Dynamic earnings estimation anchored to 80% net payout of the 6 canonical MVP services
+  // Dynamic earnings estimation anchored to 80% net payout of the 10 canonical services
   const avgEarningsPerSession = Math.round(
     SERVICES_CATALOG.reduce((sum, item) => sum + item.mentorTakeInr, 0) / SERVICES_CATALOG.length
   );
@@ -477,7 +477,7 @@ export default function BecomeAMentorPage() {
                 Pre-approved services with fixed baseline pricing.
               </p>
               <p className="text-sm text-[#66666f] mt-1">
-                Every MVP service comes with strict scope boundaries, predefined deliverables, and guaranteed {MENTOR_PAYOUT_PERCENT}% net payouts.
+                Every canonical service comes with strict scope boundaries, predefined deliverables, and guaranteed {MENTOR_PAYOUT_PERCENT}% net payouts.
               </p>
             </div>
 

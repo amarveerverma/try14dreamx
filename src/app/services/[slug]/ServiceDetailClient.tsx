@@ -5,73 +5,126 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { createClient } from "@/lib/supabase/client";
+import { PUBLIC_MENTOR_DISPLAY_RULES } from "@/config/advancement";
 import { type Service } from "@/data/services";
-import { MENTORS } from "@/data/mentors";
+
+interface DirectoryMentorRow {
+  id: string;
+  slug: string;
+  name: string;
+  avatarUrl: string | null;
+  employer: string;
+  jobTitle: string;
+  rating: number;
+  reviewsCount: number;
+  approvedServiceCodes: string[];
+  minPricePaise: number;
+}
+
+function getNextIstDateStrings(count = 4): Array<{ iso: string; day: string; date: string }> {
+  const istOffsetMs = 5.5 * 60 * 60 * 1000;
+  const result: Array<{ iso: string; day: string; date: string }> = [];
+  for (let i = 1; i <= count; i++) {
+    const d = new Date(Date.now() + istOffsetMs + i * 24 * 60 * 60 * 1000);
+    const iso = d.toISOString().slice(0, 10);
+    const day = new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "UTC" }).format(d);
+    const date = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", timeZone: "UTC" }).format(d);
+    result.push({ iso, day, date });
+  }
+  return result;
+}
 
 export function ServiceDetailClient({ service }: { service: Service }) {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const [mentors, setMentors] = React.useState<DirectoryMentorRow[]>([]);
+  const [loadingMentors, setLoadingMentors] = React.useState(true);
   const [selectedMentor, setSelectedMentor] = React.useState<string>("smart-match");
-  const [selectedDateIdx, setSelectedDateIdx] = React.useState(1); // Fri 25 Oct by default
-  const [selectedSlot, setSelectedSlot] = React.useState("08:30 PM");
-  const [secondsRemaining, setSecondsRemaining] = React.useState(14 * 60 + 32);
+  const [dates, setDates] = React.useState<Array<{ iso: string; day: string; date: string }>>([]);
+  const [selectedDateIdx, setSelectedDateIdx] = React.useState(0);
+  const [selectedSlot, setSelectedSlot] = React.useState("19:30 – 20:30 IST");
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = React.useState(false);
   const [isAuthorizing, setIsAuthorizing] = React.useState(false);
+  const [bookingError, setBookingError] = React.useState<string | null>(null);
 
-  const handleAuthorizeSingleBooking = () => {
-    let activeUser = user;
-    if (!activeUser && typeof window !== "undefined") {
+  React.useEffect(() => {
+    setDates(getNextIstDateStrings(4));
+  }, []);
+
+  React.useEffect(() => {
+    let active = true;
+    const loadMentors = async () => {
       try {
-        const stored = localStorage.getItem("dreamx_user");
-        if (stored) activeUser = JSON.parse(stored);
-      } catch {
-        // ignore
+        const supabase = createClient();
+        const { data, error } = await supabase.rpc("get_public_mentor_directory");
+        if (!active || error || !Array.isArray(data)) return;
+        const rows = (data as unknown as DirectoryMentorRow[]).filter(
+          (m) => Array.isArray(m.approvedServiceCodes) && m.approvedServiceCodes.includes(service.code)
+        );
+        setMentors(rows);
+      } finally {
+        if (active) setLoadingMentors(false);
       }
+    };
+    void loadMentors();
+    return () => {
+      active = false;
+    };
+  }, [service.code]);
+
+  const selectedMentorObj = React.useMemo(
+    () => mentors.find((m) => (m.slug || m.id) === selectedMentor) || null,
+    [mentors, selectedMentor]
+  );
+
+  const handleAuthorizeSingleBooking = async () => {
+    setBookingError(null);
+
+    if (selectedMentorObj) {
+      router.push(`/mentors/${selectedMentorObj.slug || selectedMentorObj.id}`);
+      return;
     }
 
-    if (!activeUser) {
+    if (!isAuthenticated || !user) {
       router.push(`/login?redirect=${encodeURIComponent(`/services/${service.slug}`)}`);
       return;
     }
 
     setIsAuthorizing(true);
-    router.push(
-      `/dashboard/bookings?service=${service.code}&mentor=${selectedMentor}&price=${service.price}&slot=${encodeURIComponent(selectedSlot)}&booking=confirmed`
-    );
+    try {
+      const chosenDate = dates[selectedDateIdx]?.iso || dates[0]?.iso;
+      const res = await fetch("/api/smart-match/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          serviceCode: service.code,
+          amountPaise: Math.round(service.price * 100),
+          preferredWindows: [`${chosenDate} · ${selectedSlot}`],
+          preSessionNotes: `Requested via /services/${service.slug}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || "Failed to dispatch Smart Match request.");
+      }
+      setIsCheckoutModalOpen(false);
+      router.push("/dashboard?tab=bookings");
+    } catch (err: unknown) {
+      setBookingError(
+        err instanceof Error ? err.message : "Could not submit booking request."
+      );
+    } finally {
+      setIsAuthorizing(false);
+    }
   };
 
-  const approvedMentors = React.useMemo(() => {
-    const matched = MENTORS.filter((m) =>
-      m.approvedServices.some((s) => s.startsWith(service.code))
-    );
-    return matched.length > 0 ? matched : MENTORS.slice(0, 2);
-  }, [service.code]);
-
-  // 15-Minute Atomic Escrow Lock Countdown Timer
-  React.useEffect(() => {
-    const interval = setInterval(() => {
-      setSecondsRemaining((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const formatTimer = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-  };
-
-  const dates = [
-    { day: "Thu", date: "24 Oct" },
-    { day: "Fri", date: "25 Oct" },
-    { day: "Sat", date: "26 Oct" },
-    { day: "Sun", date: "27 Oct" },
-  ];
+  const approvedMentors = mentors;
 
   const slots = [
-    { time: "07:00 PM", status: "available" },
-    { time: "08:30 PM", status: "active" },
-    { time: "10:00 PM", status: "held" },
+    { time: "10:30 – 11:30 IST", status: "available" },
+    { time: "19:30 – 20:30 IST", status: "available" },
+    { time: "21:00 – 22:00 IST", status: "available" },
   ];
 
   return (
@@ -362,42 +415,68 @@ export function ServiceDetailClient({ service }: { service: Service }) {
                 </div>
 
                 <div className="grid grid-cols-1 gap-2.5">
-                  {approvedMentors.map((m) => (
-                    <label
-                      key={m.slug}
-                      onClick={() => setSelectedMentor(m.slug)}
-                      className={`relative flex items-center gap-3.5 p-3 rounded-xl cursor-pointer transition-all border ${
-                        selectedMentor === m.slug
-                          ? "bg-primary/5 border-2 border-primary shadow-xs"
-                          : "bg-surface-container-low hover:bg-surface-container border-outline-variant/30"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="selected_mentor_choice"
-                        checked={selectedMentor === m.slug}
-                        onChange={() => setSelectedMentor(m.slug)}
-                        className="w-4 h-4 text-primary accent-primary cursor-pointer"
-                      />
-                      <div className="w-10 h-10 rounded-full bg-surface-container-highest overflow-hidden shrink-0 relative">
-                        <Image
-                          src={m.avatar}
-                          alt={m.name}
-                          fill
-                          className="object-cover"
-                          unoptimized
+                  {loadingMentors && (
+                    <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface-variant">
+                      Loading verified mentors approved for {service.code}...
+                    </div>
+                  )}
+                  {!loadingMentors && approvedMentors.length === 0 && (
+                    <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface-variant">
+                      No direct mentors currently have open IST slots for {service.code}. Use Smart Match Dispatch below or browse all mentors.
+                    </div>
+                  )}
+                  {approvedMentors.map((m) => {
+                    const mentorKey = m.slug || m.id;
+                    const showNumericRating =
+                      m.reviewsCount >= PUBLIC_MENTOR_DISPLAY_RULES.minReviewsBeforeShowingRating;
+                    return (
+                      <label
+                        key={m.id}
+                        onClick={() => setSelectedMentor(mentorKey)}
+                        className={`relative flex items-center gap-3.5 p-3 rounded-xl cursor-pointer transition-all border ${
+                          selectedMentor === mentorKey
+                            ? "bg-primary/5 border-2 border-primary shadow-xs"
+                            : "bg-surface-container-low hover:bg-surface-container border-outline-variant/30"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="selected_mentor_choice"
+                          checked={selectedMentor === mentorKey}
+                          onChange={() => setSelectedMentor(mentorKey)}
+                          className="w-4 h-4 text-primary accent-primary cursor-pointer"
                         />
-                      </div>
-                      <div className="flex flex-col min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs sm:text-sm text-on-surface truncate font-bold font-heading">{m.name}</span>
-                          <span className="material-symbols-outlined text-[16px] text-secondary" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
+                        <div className="w-10 h-10 rounded-full bg-primary/10 text-primary overflow-hidden shrink-0 relative flex items-center justify-center font-bold text-xs">
+                          {m.avatarUrl ? (
+                            <Image
+                              src={m.avatarUrl}
+                              alt={m.name}
+                              fill
+                              className="object-cover"
+                              unoptimized
+                            />
+                          ) : (
+                            m.name
+                              .split(" ")
+                              .map((w) => w[0])
+                              .join("")
+                              .slice(0, 2)
+                              .toUpperCase()
+                          )}
                         </div>
-                        <span className="text-xs text-on-surface-variant truncate">{m.role} • {m.company}</span>
-                      </div>
-                      <span className="text-xs text-secondary font-bold shrink-0">{m.rating} ★</span>
-                    </label>
-                  ))}
+                        <div className="flex flex-col min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs sm:text-sm text-on-surface truncate font-bold font-heading">{m.name}</span>
+                            <span className="material-symbols-outlined text-[16px] text-secondary" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
+                          </div>
+                          <span className="text-xs text-on-surface-variant truncate">{m.jobTitle} • {m.employer}</span>
+                        </div>
+                        <span className="text-xs text-secondary font-bold shrink-0">
+                          {showNumericRating ? `${Number(m.rating).toFixed(1)} ★` : "New"}
+                        </span>
+                      </label>
+                    );
+                  })}
 
                   {/* Option B: Smart Match Dispatch */}
                   <label
@@ -426,76 +505,71 @@ export function ServiceDetailClient({ service }: { service: Service }) {
                 </div>
               </div>
 
-              {/* Step 2: Date & Slot Selector with 15m Lock Timer */}
+              {/* Step 2: Date & Slot Selector */}
               <div className="flex flex-col gap-3">
                 <span className="text-xs text-on-surface uppercase font-bold tracking-wider flex items-center gap-2">
                   <span className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center text-[11px] font-bold">2</span>
-                  Select Date &amp; Slot (IST Asia/Kolkata)
+                  {selectedMentorObj
+                    ? "Live IST Slot Calendar on Mentor Profile"
+                    : "Preferred Date & Window (IST Asia/Kolkata)"}
                 </span>
 
-                {/* Date Selector Chips */}
-                <div className="grid grid-cols-4 gap-2 text-center">
-                  {dates.map((d, idx) => (
-                    <button
-                      key={d.date}
-                      type="button"
-                      onClick={() => setSelectedDateIdx(idx)}
-                      className={`flex flex-col items-center py-2 px-1 rounded-xl transition-all cursor-pointer border ${
-                        selectedDateIdx === idx
-                          ? "bg-primary text-on-primary font-bold shadow-xs border-primary"
-                          : "bg-surface-container text-on-surface-variant hover:bg-surface-container-highest border-outline-variant/20"
-                      }`}
-                    >
-                      <span className="text-[11px] uppercase font-normal">{d.day}</span>
-                      <span className="text-xs sm:text-sm font-bold font-heading">{d.date}</span>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Slots */}
-                <div className="grid grid-cols-3 gap-2 pt-1">
-                  {slots.map((s) => {
-                    const isSelected = selectedSlot === s.time;
-                    if (s.status === "held") {
-                      return (
-                        <button
-                          key={s.time}
-                          type="button"
-                          disabled
-                          className="p-2.5 rounded-xl bg-surface-container-highest text-center text-xs font-semibold text-outline cursor-not-allowed opacity-60 border border-outline-variant/20 line-through"
-                        >
-                          {s.time}
-                        </button>
-                      );
-                    }
-                    return (
-                      <button
-                        key={s.time}
-                        type="button"
-                        onClick={() => setSelectedSlot(s.time)}
-                        className={`p-2.5 rounded-xl text-center text-xs font-bold transition-all cursor-pointer border ${
-                          isSelected
-                            ? "bg-primary/10 text-primary border-2 border-primary shadow-xs"
-                            : "bg-surface-container text-on-surface hover:bg-surface-container-highest border-outline-variant/30"
-                        }`}
-                      >
-                        <span>{s.time}</span>
-                        {isSelected && <span className="block text-[10px] text-primary/80 font-mono font-normal">Active Slot</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* 15m Lock Timer Warning */}
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-500/10 text-amber-900 border border-amber-500/20">
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[18px] text-amber-700 animate-spin">history</span>
-                    <span className="text-xs font-medium">Slot held for you:</span>
+                {selectedMentorObj ? (
+                  <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface-variant space-y-1.5">
+                    <p className="font-semibold text-on-surface">
+                      Direct Booking with {selectedMentorObj.name}
+                    </p>
+                    <p>
+                      Click below to view real open IST slots from {selectedMentorObj.name}&apos;s live calendar, acquire a 10-minute atomic hold, and check out securely.
+                    </p>
                   </div>
-                  <span className="text-xs font-mono font-bold text-amber-800">
-                    {formatTimer(secondsRemaining)}
-                  </span>
-                </div>
+                ) : (
+                  <>
+                    {/* Date Selector Chips */}
+                    <div className="grid grid-cols-4 gap-2 text-center">
+                      {dates.map((d, idx) => (
+                        <button
+                          key={d.iso}
+                          type="button"
+                          onClick={() => setSelectedDateIdx(idx)}
+                          className={`flex flex-col items-center py-2 px-1 rounded-xl transition-all cursor-pointer border ${
+                            selectedDateIdx === idx
+                              ? "bg-primary text-on-primary font-bold shadow-xs border-primary"
+                              : "bg-surface-container text-on-surface-variant hover:bg-surface-container-highest border-outline-variant/20"
+                          }`}
+                        >
+                          <span className="text-[11px] uppercase font-normal">{d.day}</span>
+                          <span className="text-xs sm:text-sm font-bold font-heading">{d.date}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Preferred Windows */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                      {slots.map((s) => {
+                        const isSelected = selectedSlot === s.time;
+                        return (
+                          <button
+                            key={s.time}
+                            type="button"
+                            onClick={() => setSelectedSlot(s.time)}
+                            className={`p-2.5 rounded-xl text-center text-xs font-bold transition-all cursor-pointer border ${
+                              isSelected
+                                ? "bg-primary/10 text-primary border-2 border-primary shadow-xs"
+                                : "bg-surface-container text-on-surface hover:bg-surface-container-highest border-outline-variant/30"
+                            }`}
+                          >
+                            <span>{s.time}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-900 border border-amber-500/20 text-xs">
+                      A real 10-minute atomic hold timer begins when a slot or match claim is created in checkout.
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Step 3: Razorpay Escrow Protection Architecture */}
@@ -727,22 +801,30 @@ export function ServiceDetailClient({ service }: { service: Service }) {
                 <div className="flex justify-between text-outline">
                   <span>Mentor:</span>
                   <span className="font-medium text-on-surface">
-                    {(() => {
-                      if (selectedMentor === "smart-match") return "Automated Smart Match";
-                      const chosen = MENTORS.find((m) => m.slug === selectedMentor);
-                      return chosen ? chosen.name : "Automated Smart Match";
-                    })()}
+                    {selectedMentorObj
+                      ? `${selectedMentorObj.name} (${selectedMentorObj.employer})`
+                      : "Automated Smart Match"}
                   </span>
                 </div>
                 <div className="flex justify-between text-outline">
-                  <span>Slot:</span>
-                  <span className="font-medium text-on-surface">{dates[selectedDateIdx].date} ({selectedSlot})</span>
+                  <span>{selectedMentorObj ? "Calendar:" : "Preferred IST:"}</span>
+                  <span className="font-medium text-on-surface">
+                    {selectedMentorObj
+                      ? "Selected on mentor profile"
+                      : `${dates[selectedDateIdx]?.date} (${selectedSlot})`}
+                  </span>
                 </div>
                 <div className="flex justify-between text-outline">
                   <span>Escrow Protection:</span>
                   <span className="text-secondary font-bold">Active (100% / 80% SLA)</span>
                 </div>
               </div>
+
+              {bookingError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                  {bookingError}
+                </div>
+              )}
 
               <p className="text-outline leading-tight">
                 Funds are held in an RBI-compliant nodal escrow account and will not be transferred to the mentor until your 8-dimension scorecard deliverable is verified within 48 hours.
@@ -764,7 +846,13 @@ export function ServiceDetailClient({ service }: { service: Service }) {
                 className="flex-1 py-2.5 px-4 rounded-xl bg-primary text-on-primary text-xs font-bold text-center hover:bg-primary-container shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <span className="material-symbols-outlined text-[16px]">lock</span>
-                <span>{isAuthorizing ? "Securing Escrow..." : `Authorize Escrow (₹${service.price})`}</span>
+                <span>
+                  {isAuthorizing
+                    ? "Dispatching Smart Match..."
+                    : selectedMentorObj
+                    ? "Open Mentor Calendar"
+                    : `Dispatch Smart Match (₹${service.price})`}
+                </span>
               </button>
             </div>
           </div>

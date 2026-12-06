@@ -125,7 +125,7 @@ export function ServicesView({
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-semibold text-[#5145cd]">
                 <Layers className="h-3 w-3" />
-                6 Canonical MVP Services
+                10 Canonical Services
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                 80% Mentor Net • 20% Commission
@@ -135,7 +135,7 @@ export function ServicesView({
               Service Capabilities & AI Qualification
             </h2>
             <p className="mt-1 text-sm text-[#66666f] max-w-3xl">
-              DreamX MVP supports 6 structured services. Pass the AI Service Qualification
+              DreamX supports 10 structured services (S01–S10). Pass the AI Service Qualification
               for each service you wish to offer. Mentors receive 80% of the approved list
               price — candidate platform discounts never reduce your payout.
             </p>
@@ -173,7 +173,7 @@ export function ServicesView({
         )}
       </div>
 
-      {/* 6 Canonical MVP Service Cards */}
+      {/* 10 Canonical Service Cards */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
         {MVP_SERVICES_LIST.map((svc) => {
           const catalogDef = getServiceById(svc.code);
