@@ -31,11 +31,15 @@ async function main() {
   console.log("  RAZORPAY INTEGRATION & LIVE TEST-MODE API CHECKS");
   console.log("====================================================\n");
 
-  const adapter = getPaymentAdapter();
+  const detected = getPaymentAdapter();
   assert(
-    adapter.providerName === "razorpay" && adapter instanceof RazorpayPaymentAdapter,
+    detected.providerName === "razorpay" && detected instanceof RazorpayPaymentAdapter,
     "getPaymentAdapter() selects RazorpayPaymentAdapter with configured keys"
   );
+  if (!(detected instanceof RazorpayPaymentAdapter)) {
+    throw new Error("Expected RazorpayPaymentAdapter");
+  }
+  const adapter: RazorpayPaymentAdapter = detected;
 
   // 1. Minimum amount guard (< 100 paise)
   let rejectedUnder100 = false;
