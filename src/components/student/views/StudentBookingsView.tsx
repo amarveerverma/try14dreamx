@@ -243,6 +243,11 @@ export function StudentBookingsView({
                         }
                       />
                       <span className="text-xs text-zinc-500">· {b.mode}</span>
+                      {b.pricingMode === "custom_offer" && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                          Custom Offer: {formatPaise(b.finalPaidPaise)}
+                        </span>
+                      )}
                       {(b.rescheduleCount ?? 0) > 0 && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-[#5145cd]">
                           <RefreshCw className="h-3 w-3" />
@@ -277,8 +282,9 @@ export function StudentBookingsView({
                     >
                       {isExpanded ? "Hide Details" : "Booking Details"}
                     </button>
-                    {((["Upcoming", "Ready to Join", "Smart Match In Progress"].includes(b.status) &&
+                    {((["Upcoming", "Ready to Join"].includes(b.status) &&
                       !b.isHeld &&
+                      !b.rawStatus?.startsWith("sm_") &&
                       (b.rescheduleCount ?? 0) < 1) ||
                       b.cancellationOutcome === "mentor_cancelled_reschedule_credit") &&
                       onStudentRescheduleBooking && (
@@ -291,8 +297,9 @@ export function StudentBookingsView({
                           Reschedule Slot
                         </button>
                       )}
-                    {["Upcoming", "Ready to Join", "Smart Match In Progress"].includes(b.status) &&
-                      !b.isHeld && (
+                    {["Upcoming", "Ready to Join"].includes(b.status) &&
+                      !b.isHeld &&
+                      !b.rawStatus?.startsWith("sm_") && (
                         <button
                           type="button"
                           onClick={() => setCancelModalBooking(b)}
@@ -349,6 +356,29 @@ export function StudentBookingsView({
                     )}
                   </div>
                 </div>
+
+                {/* Active Smart Match Escrow Protection Banner */}
+                {b.status === "Smart Match In Progress" && (
+                  <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs text-emerald-950 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-emerald-900">
+                        Money 100% Protected in DreamX Escrow ({formatPaise(b.finalPaidPaise)})
+                      </span>
+                      <span className="font-mono text-[11px] text-emerald-800">
+                        Mentors decide: Confirm or Decline
+                      </span>
+                    </div>
+                    {b.issueSummary && (
+                      <p className="text-zinc-800 bg-white/80 rounded-lg border border-emerald-200/80 px-3 py-2">
+                        <strong>Your Issue Shared:</strong> {b.issueSummary}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-emerald-900">
+                      No mentor gets paid until they accept &amp; deliver your session. If unclaimed
+                      at 2 hours, you receive a 100% instant refund option.
+                    </p>
+                  </div>
+                )}
 
                 {/* Live Refund & Reschedule Status Stepper Bar */}
                 <BookingResolutionStepper

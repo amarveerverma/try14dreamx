@@ -98,6 +98,8 @@ export function StudentBookingModal({
   const [preferredWindows, setPreferredWindows] = React.useState<string[]>([]);
   const [newDate, setNewDate] = React.useState<string>("");
   const [newTimeWindow, setNewTimeWindow] = React.useState<string>("19:30 – 20:30 IST");
+  const [issueSummary, setIssueSummary] = React.useState<string>("");
+  const [customPriceInr, setCustomPriceInr] = React.useState<string>("");
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [verifyingMsg, setVerifyingMsg] = React.useState<string>("");
 
@@ -106,6 +108,8 @@ export function StudentBookingModal({
     let active = true;
     setStep("configure");
     setErrorMsg(null);
+    setIssueSummary("");
+    setCustomPriceInr(String(Math.round(service.listPricePaise / 100)));
     setPreferredWindows((prev) =>
       prev.length > 0
         ? prev
@@ -241,6 +245,13 @@ export function StudentBookingModal({
       : service.listPricePaise;
   const pricing = calculateBundlePricing(effectiveListPricePaise, membershipTier, false);
 
+  const customOfferPaise = Math.max(
+    0,
+    Math.round(Number(customPriceInr || 0) * 100)
+  );
+  const activePayablePaise =
+    bookingMode === "Smart Match" ? customOfferPaise : pricing.payablePaise;
+
   const handleAddWindow = () => {
     if (!newDate) {
       setErrorMsg("Select a valid future date in Asia/Kolkata (IST).");
@@ -350,20 +361,28 @@ export function StudentBookingModal({
         const smOutcome = await launchRazorpayCheckout<{
           smartMatch?: { request_id?: string; request_ref?: string };
         }>({
-          description: `Smart Match Escrow — ${service.name}`,
+          description: `Smart Match Escrow Offer — ${service.name}`,
           createOrderBody: {
             purpose: "smart_match",
             serviceCode: service.id,
+            pricingMode: "custom_offer",
+            customOfferPaise: activePayablePaise,
+            issueSummary: issueSummary.trim(),
+            preSessionNotes: issueSummary.trim(),
           },
           verifyBody: {
             purpose: "smart_match",
             serviceCode: service.id,
+            pricingMode: "custom_offer",
+            customOfferPaise: activePayablePaise,
+            issueSummary: issueSummary.trim(),
+            preSessionNotes: issueSummary.trim(),
             preferredWindows,
           },
           onStageChange: setVerifyingMsg,
         });
         if (smOutcome.status === "cancelled") {
-          throw new Error("Smart Match checkout cancelled. No mentors were dispatched.");
+          throw new Error("Smart Match checkout cancelled. No money was charged and no mentors were dispatched.");
         }
         if (smOutcome.status === "failed") {
           throw new Error(smOutcome.error);
@@ -378,10 +397,10 @@ export function StudentBookingModal({
           slotDateLabel: `Preferred: ${preferredWindows[0]?.split(" · ")[0] ?? "Upcoming"}`,
           slotTimeLabel: `${preferredWindows.length} IST window(s) submitted`,
           preferredWindows,
-          listedPricePaise: pricing.subtotalPaise,
-          appliedDiscountLabel: pricing.appliedLabel,
-          discountPaise: pricing.discountPaise,
-          finalPaidPaise: pricing.payablePaise,
+          listedPricePaise: service.listPricePaise,
+          appliedDiscountLabel: "Custom Offer Escrow",
+          discountPaise: Math.max(0, service.listPricePaise - activePayablePaise),
+          finalPaidPaise: activePayablePaise,
         });
         onClose();
       }
@@ -409,16 +428,28 @@ export function StudentBookingModal({
                 setErrorMsg("Please select an approved mentor and an available IST time slot.");
                 return;
               }
-            } else if (preferredWindows.length === 0) {
-              setErrorMsg("Add at least one preferred IST availability window for Smart Match.");
-              return;
+            } else {
+              if (issueSummary.trim().length < 10) {
+                setErrorMsg(
+                  "Please describe the specific issue you are facing (at least 10 characters) so mentors know how to help."
+                );
+                return;
+              }
+              if (!Number.isFinite(customOfferPaise) || customOfferPaise < 19900) {
+                setErrorMsg("Minimum custom Smart Match offer is ₹199.");
+                return;
+              }
+              if (preferredWindows.length === 0) {
+                setErrorMsg("Add at least one preferred IST availability window for Smart Match.");
+                return;
+              }
             }
             setErrorMsg(null);
             setStep("checkout");
           }}
           className="rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3]"
         >
-          Review Price & Policies →
+          Review Offer &amp; Escrow Safety →
         </button>
       </>
     ) : step === "checkout" ? (
@@ -428,15 +459,17 @@ export function StudentBookingModal({
           onClick={() => setStep("configure")}
           className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
         >
-          ← Back to Slot Selection
+          ← Back
         </button>
         <button
           type="button"
           onClick={handlePayAndConfirm}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3]"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] cursor-pointer"
         >
           <Lock className="h-3.5 w-3.5" />
-          Pay {formatPaise(pricing.payablePaise)} & Verify Booking
+          {bookingMode === "Smart Match"
+            ? `Pay ${formatPaise(activePayablePaise)} into Escrow & Send Offer`
+            : `Pay ${formatPaise(activePayablePaise)} & Verify Booking`}
         </button>
       </>
     ) : undefined;
@@ -620,18 +653,72 @@ export function StudentBookingModal({
               )}
             </div>
           ) : (
-            <div className="space-y-3.5">
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50/55 p-3.5 text-xs text-zinc-700 space-y-1">
-                <p className="font-semibold text-indigo-950">
-                  How Smart Match Works (Deterministic MVP)
-                </p>
-                <p>
-                  Your request is sent only to verified mentors approved for{" "}
-                  <strong>{service.name}</strong> who match your preferred IST windows. Wave 2
-                  starts at <strong>30 minutes</strong> if unclaimed. At <strong>2 hours</strong>{" "}
-                  without acceptance, you explicitly choose an open alternative slot or a{" "}
-                  <strong>100% full refund</strong>—DreamX never auto-reschedules you.
-                </p>
+            <div className="space-y-4">
+              {/* Specific Issue Student Is Facing */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="smart-match-issue-input"
+                    className="block text-xs font-semibold text-zinc-900"
+                  >
+                    Specific Issue You Are Facing <span className="text-rose-600">*</span>
+                  </label>
+                  <span className="font-mono text-[11px] text-zinc-500">
+                    {issueSummary.length}/600
+                  </span>
+                </div>
+                <textarea
+                  id="smart-match-issue-input"
+                  rows={3}
+                  maxLength={600}
+                  value={issueSummary}
+                  onChange={(e) => {
+                    setIssueSummary(e.target.value);
+                    if (errorMsg) setErrorMsg(null);
+                  }}
+                  placeholder="Describe what you're stuck on or need reviewed (e.g., failing Tier-1 backend rounds, need targeted resume bullet rewrite & mock feedback)..."
+                  className="w-full rounded-xl border border-zinc-300 bg-zinc-50/70 px-3.5 py-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:border-[#5145cd] focus:outline-none focus:ring-2 focus:ring-[#5145cd]/20"
+                />
+              </div>
+
+              {/* Single Custom Offer Price (INR) */}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="smart-match-custom-price"
+                  className="block text-xs font-semibold text-zinc-900"
+                >
+                  Your Custom Offer Price (Single Amount in INR) <span className="text-rose-600">*</span>
+                </label>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="relative w-full sm:w-52">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-[#5145cd] text-sm">
+                      ₹
+                    </span>
+                    <input
+                      id="smart-match-custom-price"
+                      type="number"
+                      min={199}
+                      step={10}
+                      value={customPriceInr}
+                      onChange={(e) => {
+                        setCustomPriceInr(e.target.value);
+                        if (errorMsg) setErrorMsg(null);
+                      }}
+                      placeholder="449"
+                      className="w-full rounded-xl border-2 border-[#5145cd]/70 bg-white pl-8 pr-3.5 py-2.5 text-sm font-bold text-zinc-900 focus:border-[#5145cd] focus:outline-none"
+                    />
+                  </div>
+                  <div className="text-[11px] text-zinc-600 space-y-0.5">
+                    <p>
+                      Standard catalog rate:{" "}
+                      <strong className="text-zinc-900">{formatPaise(service.listPricePaise)}</strong>{" "}
+                      · Minimum offer: <strong className="text-zinc-900">₹199</strong>
+                    </p>
+                    <p>
+                      Mentors comfortable with your custom price and issue simply Confirm or Decline.
+                    </p>
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -690,6 +777,27 @@ export function StudentBookingModal({
                   Add Window
                 </button>
               </div>
+
+              {/* Zero-Panic Escrow Protection Alert */}
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 p-3.5 flex items-start gap-2.5 text-xs text-emerald-950">
+                <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-bold">
+                    Your {formatPaise(activePayablePaise || 0)} Is 100% Safe in DreamX Escrow
+                  </p>
+                  <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-emerald-900">
+                    <li>
+                      Mentors only review funded offers—<strong>no mentor receives your money</strong>{" "}
+                      until they explicitly accept and complete your session.
+                    </li>
+                    <li>
+                      If no mentor accepts within <strong>2 hours</strong>, your{" "}
+                      <strong>/api/smart-match/timeout</strong> protection triggers an instant{" "}
+                      <strong>100% Razorpay refund</strong> (or lets you pick an open slot).
+                    </li>
+                  </ul>
+                </div>
+              </div>
             </div>
           )}
 
@@ -736,23 +844,70 @@ export function StudentBookingModal({
           </div>
 
           <div className="rounded-xl border border-indigo-200/80 bg-white p-4 space-y-2 text-xs">
-            <p className="font-bold text-zinc-900">Authoritative Price Breakdown (INR)</p>
-            <div className="flex items-center justify-between text-zinc-700">
-              <span>Listed Service Price</span>
-              <span className="font-mono tabular-nums">{formatPaise(pricing.subtotalPaise)}</span>
-            </div>
-            <div className="flex items-center justify-between text-emerald-800">
-              <span>Eligible Discount ({pricing.appliedLabel})</span>
-              <span className="font-mono tabular-nums">-{formatPaise(pricing.discountPaise)}</span>
-            </div>
-            <div className="pt-2 border-t border-zinc-200 flex items-center justify-between text-sm font-bold text-zinc-900">
-              <span>Final Payable Amount</span>
-              <span className="font-mono text-[#4035b3] tabular-nums">
-                {formatPaise(pricing.payablePaise)}
-              </span>
-            </div>
-            <p className="text-[11px] text-zinc-500 pt-1">{pricing.nonStackingExplanation}</p>
+            <p className="font-bold text-zinc-900">
+              {bookingMode === "Smart Match"
+                ? "Custom Escrow Offer Summary (INR)"
+                : "Authoritative Price Breakdown (INR)"}
+            </p>
+            {bookingMode === "Smart Match" ? (
+              <>
+                <div className="flex items-center justify-between text-zinc-700">
+                  <span>Standard Listed Price</span>
+                  <span className="font-mono tabular-nums">
+                    {formatPaise(service.listPricePaise)}
+                  </span>
+                </div>
+                <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 text-zinc-700">
+                  <span className="font-semibold text-zinc-900 block mb-0.5">
+                    Issue Shared with Mentors:
+                  </span>
+                  <span>{issueSummary.trim()}</span>
+                </div>
+                <div className="pt-2 border-t border-zinc-200 flex items-center justify-between text-sm font-bold text-zinc-900">
+                  <span>Custom Offer Payable into Escrow</span>
+                  <span className="font-mono text-[#4035b3] tabular-nums">
+                    {formatPaise(activePayablePaise)}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between text-zinc-700">
+                  <span>Listed Service Price</span>
+                  <span className="font-mono tabular-nums">{formatPaise(pricing.subtotalPaise)}</span>
+                </div>
+                <div className="flex items-center justify-between text-emerald-800">
+                  <span>Eligible Discount ({pricing.appliedLabel})</span>
+                  <span className="font-mono tabular-nums">-{formatPaise(pricing.discountPaise)}</span>
+                </div>
+                <div className="pt-2 border-t border-zinc-200 flex items-center justify-between text-sm font-bold text-zinc-900">
+                  <span>Final Payable Amount</span>
+                  <span className="font-mono text-[#4035b3] tabular-nums">
+                    {formatPaise(pricing.payablePaise)}
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-500 pt-1">{pricing.nonStackingExplanation}</p>
+              </>
+            )}
           </div>
+
+          {bookingMode === "Smart Match" && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 flex items-start gap-2.5 text-xs text-emerald-950">
+              <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold">
+                  Don’t Worry About Your Money — 100% Escrow &amp; 2-Hour Refund Guarantee
+                </p>
+                <p className="text-[11px] text-emerald-900 leading-relaxed">
+                  Your <strong>{formatPaise(activePayablePaise)}</strong> stays securely held in
+                  DreamX Escrow. Mentors review only funded offers and either{" "}
+                  <strong>Confirm</strong> or <strong>Decline</strong>. If no mentor accepts within{" "}
+                  <strong>2 hours</strong>, you get an instant <strong>100% Razorpay refund</strong>{" "}
+                  back to your bank/UPI or can choose an open slot.
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-3.5 space-y-1.5 text-[11px] text-zinc-600">
             <p className="flex items-start gap-1.5">

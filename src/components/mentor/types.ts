@@ -160,7 +160,11 @@ export interface DispatchOffer {
   studentSegment: string;
   targetDomain: string;
   goalSummary: string;
+  issueSummary?: string;
   sessionContextNote: string;
+  offeredAmountPaise?: number;
+  catalogPricePaise?: number;
+  pricingMode?: "fixed" | "custom_offer";
   preferredWindows: PreferredWindow[];
   wave: "Wave 1" | "Wave 2";
   minutesSinceRequest: number;

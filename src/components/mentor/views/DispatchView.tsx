@@ -161,8 +161,15 @@ export function DispatchView({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs text-zinc-500 font-mono">
-                      <span>Elapsed: {offer.minutesSinceRequest}m</span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                      {offer.offeredAmountPaise ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                          {offer.pricingMode === "custom_offer" ? "Custom Offer" : "Escrow"}:{" "}
+                          {formatINR(offer.offeredAmountPaise)} · Your 80%:{" "}
+                          {formatINR(Math.round(offer.offeredAmountPaise * 0.8))}
+                        </span>
+                      ) : null}
+                      <span className="text-zinc-500">Elapsed: {offer.minutesSinceRequest}m</span>
                     </div>
                   </div>
 
@@ -170,11 +177,25 @@ export function DispatchView({
                     {/* Left: Student & Match Context */}
                     <div className="lg:col-span-7 space-y-3 text-xs">
                       <div>
-                        <span className="font-bold text-zinc-900 block mb-1">Student Goal Summary:</span>
+                        <span className="font-bold text-zinc-900 block mb-1">
+                          {offer.pricingMode === "custom_offer"
+                            ? "Specific Issue Student Is Facing:"
+                            : "Student Goal Summary:"}
+                        </span>
                         <p className="text-zinc-700 bg-zinc-50 rounded-xl p-3 border border-zinc-200/80 leading-relaxed">
-                          &ldquo;{offer.goalSummary}&rdquo;
+                          &ldquo;{offer.issueSummary || offer.goalSummary}&rdquo;
                         </p>
                       </div>
+
+                      {offer.catalogPricePaise && offer.offeredAmountPaise ? (
+                        <div className="text-[11px] text-zinc-500">
+                          Catalog Price:{" "}
+                          <strong className="text-zinc-700">
+                            {formatINR(offer.catalogPricePaise)}
+                          </strong>{" "}
+                          · Student Escrow Verified (100% Funded)
+                        </div>
+                      ) : null}
 
                       <div className="flex flex-wrap items-center gap-4 text-zinc-600">
                         <div className="flex items-center gap-1.5">
@@ -237,7 +258,13 @@ export function DispatchView({
                           className="w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-[#5145cd] hover:bg-[#4035b3] disabled:opacity-50 text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2"
                         >
                           <Lock className="w-3.5 h-3.5" />
-                          <span>{isClaiming ? "Claiming Slot Atomically..." : "Confirm & Claim Slot"}</span>
+                          <span>
+                            {isClaiming
+                              ? "Claiming Slot Atomically..."
+                              : offer.offeredAmountPaise
+                              ? `Confirm & Claim (${formatINR(Math.round(offer.offeredAmountPaise * 0.8))})`
+                              : "Confirm & Claim Slot"}
+                          </span>
                         </button>
                         <button
                           type="button"

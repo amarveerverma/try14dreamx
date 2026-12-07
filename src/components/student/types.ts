@@ -137,6 +137,9 @@ export interface StudentBooking {
   appliedDiscountLabel: string;
   discountPaise: number;
   finalPaidPaise: number;
+  pricingMode?: "fixed" | "custom_offer";
+  issueSummary?: string | null;
+  smartMatchTimeoutAt?: string | null;
   paymentStatus:
     | "Payment Pending"
     | "Payment Verified"

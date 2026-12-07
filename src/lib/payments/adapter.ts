@@ -70,6 +70,8 @@ function timingSafeHexEqual(expectedHex: string, providedHex: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
+export const MIN_CUSTOM_SMART_MATCH_OFFER_PAISE = 19900;
+
 export function getRazorpayPlanId(
   plan: "pro" | "elite",
   billingCycle: "monthly" | "yearly"
@@ -371,6 +373,27 @@ export class RazorpayPaymentAdapter implements PaymentAdapter {
       amountPaise: Number(finalPayment.amount || 0),
       status: isSuccess ? "captured" : "failed",
       rawResponse: finalPayment as unknown as Record<string, unknown>,
+    };
+  }
+
+  async fetchOrder(orderId: string): Promise<{
+    id: string;
+    amountPaise: number;
+    status: string;
+    notes: Record<string, string>;
+  }> {
+    const client = this.getClient();
+    const order = await client.orders.fetch(orderId);
+    const rawNotes = (order.notes || {}) as Record<string, unknown>;
+    const normalizedNotes: Record<string, string> = {};
+    for (const [k, v] of Object.entries(rawNotes)) {
+      normalizedNotes[k] = String(v ?? "");
+    }
+    return {
+      id: order.id,
+      amountPaise: Number(order.amount || 0),
+      status: String(order.status || ""),
+      notes: normalizedNotes,
     };
   }
 

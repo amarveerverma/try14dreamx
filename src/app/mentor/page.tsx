@@ -874,7 +874,7 @@ function MentorConsoleContent() {
             id: b.id,
             bookingRef: b.booking_ref,
             serviceId: b.service_code,
-            bookingMode: "Direct",
+            bookingMode: b.booking_ref.includes("SM") ? "Smart Match" : "Direct",
             studentName:
               studentNameMap.get(b.student_id) || "DreamX Candidate",
             studentSegment: "Candidate",
@@ -1182,6 +1182,17 @@ function MentorConsoleContent() {
               )
             : 30;
 
+          const reqExt = (reqRow || {}) as Record<string, unknown>;
+          const offeredAmountPaise = Number(reqRow?.amount_paise || 0);
+          const catalogPricePaise = Number(
+            reqExt.catalog_price_paise || offeredAmountPaise || 0
+          );
+          const pricingMode =
+            reqExt.pricing_mode === "custom_offer" ? "custom_offer" : "fixed";
+          const issueText = String(
+            reqExt.issue_summary || reqRow?.pre_session_notes || ""
+          ).trim();
+
           return {
             id: d.id,
             requestCode: reqRow?.request_ref || d.request_id.slice(0, 8),
@@ -1190,9 +1201,13 @@ function MentorConsoleContent() {
             studentSegment: reqRow?.target_role || "Tech Candidate",
             targetDomain: reqRow?.target_role || "Software Engineering",
             goalSummary:
-              reqRow?.pre_session_notes ||
+              issueText ||
               `Smart Match request for ${reqRow?.service_code || "Mentorship"}`,
+            issueSummary: issueText || undefined,
             sessionContextNote: reqRow?.pre_session_notes || "",
+            offeredAmountPaise: offeredAmountPaise || undefined,
+            catalogPricePaise: catalogPricePaise || undefined,
+            pricingMode,
             preferredWindows: windows.map((w) => ({
               id: w.id,
               label: w.label,

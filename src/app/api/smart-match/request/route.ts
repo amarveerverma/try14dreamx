@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { isRazorpayConfigured, RazorpayPaymentAdapter } from "@/lib/payments/adapter";
+import {
+  isRazorpayConfigured,
+  MIN_CUSTOM_SMART_MATCH_OFFER_PAISE,
+  RazorpayPaymentAdapter,
+} from "@/lib/payments/adapter";
 
 export async function POST(req: NextRequest) {
   try {
@@ -46,6 +50,9 @@ export async function POST(req: NextRequest) {
       preferredWindows,
       targetRole,
       preSessionNotes,
+      issueSummary,
+      pricingMode: rawPricingMode,
+      customOfferPaise,
       resumeUrl,
       isBundle,
       razorpay_order_id,
@@ -53,7 +60,11 @@ export async function POST(req: NextRequest) {
       razorpay_signature,
     } = body;
 
+    const pricingMode = rawPricingMode === "custom_offer" ? "custom_offer" : "fixed";
+    const cleanIssueSummary = String(issueSummary || preSessionNotes || "").trim();
+
     let paymentReference: string | undefined;
+    let verifiedOrderAmountPaise: number | null = null;
     if (isRazorpayConfigured() && process.env.PAYMENT_PROVIDER !== "test_mode") {
       if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
         return NextResponse.json(
@@ -61,7 +72,8 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      const validSig = new RazorpayPaymentAdapter().verifyOrderSignature({
+      const adapter = new RazorpayPaymentAdapter();
+      const validSig = adapter.verifyOrderSignature({
         orderId: String(razorpay_order_id),
         paymentId: String(razorpay_payment_id),
         signature: String(razorpay_signature),
@@ -71,6 +83,16 @@ export async function POST(req: NextRequest) {
           { error: "Invalid Razorpay payment signature." },
           { status: 400 }
         );
+      }
+      if (pricingMode === "custom_offer") {
+        const fetchedOrder = await adapter.fetchOrder(String(razorpay_order_id));
+        if (fetchedOrder.notes.user_id && fetchedOrder.notes.user_id !== user.id) {
+          return NextResponse.json(
+            { error: "Order does not belong to the authenticated student." },
+            { status: 403 }
+          );
+        }
+        verifiedOrderAmountPaise = fetchedOrder.amountPaise;
       }
       paymentReference = String(razorpay_payment_id);
     }
@@ -93,9 +115,34 @@ export async function POST(req: NextRequest) {
       }
     );
     const parsedPricing = pricingData as Record<string, unknown> | null;
-    const authoritativeAmount = parsedPricing?.final_amount_paise
+    const catalogPricePaise = Number(
+      parsedPricing?.list_price_paise || parsedPricing?.final_amount_paise || 0
+    );
+
+    let authoritativeAmount = parsedPricing?.final_amount_paise
       ? Number(parsedPricing.final_amount_paise)
       : Number(amountPaise || 0);
+
+    if (pricingMode === "custom_offer") {
+      authoritativeAmount =
+        verifiedOrderAmountPaise ?? Math.round(Number(customOfferPaise || amountPaise || 0));
+      if (authoritativeAmount < MIN_CUSTOM_SMART_MATCH_OFFER_PAISE) {
+        return NextResponse.json(
+          {
+            error: `Minimum custom Smart Match offer is ₹${Math.round(
+              MIN_CUSTOM_SMART_MATCH_OFFER_PAISE / 100
+            )}.`,
+          },
+          { status: 400 }
+        );
+      }
+      if (cleanIssueSummary.length < 10) {
+        return NextResponse.json(
+          { error: "Please describe the specific issue you are facing (minimum 10 characters)." },
+          { status: 400 }
+        );
+      }
+    }
 
     if (!authoritativeAmount || authoritativeAmount <= 0) {
       return NextResponse.json(
@@ -113,9 +160,12 @@ export async function POST(req: NextRequest) {
         p_amount_paise: authoritativeAmount,
         p_preferred_windows: preferredWindows || [],
         p_target_role: targetRole || null,
-        p_pre_session_notes: preSessionNotes || null,
+        p_pre_session_notes: cleanIssueSummary || preSessionNotes || null,
         p_resume_url: resumeUrl || null,
         p_payment_reference: paymentReference || null,
+        p_pricing_mode: pricingMode,
+        p_catalog_price_paise: catalogPricePaise || null,
+        p_issue_summary: cleanIssueSummary || null,
       }
     );
 

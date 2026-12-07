@@ -210,8 +210,9 @@ export function StudentPortalShell({
         supabase.from("refunds").select("*").order("created_at", { ascending: false }),
         supabase
           .from("smart_match_requests")
-          .select("id, matched_booking_id, status")
-          .eq("student_id", currentUserId),
+          .select("*")
+          .eq("student_id", currentUserId)
+          .order("created_at", { ascending: false }),
       ]);
 
       // 1. Hydrate Student Profile (profiles + student_profiles)
@@ -294,16 +295,23 @@ export function StudentPortalShell({
       }
 
       const refundByBooking = new globalThis.Map<string, NonNullable<typeof refundsRes.data>[number]>();
+      const refundByRequest = new globalThis.Map<string, NonNullable<typeof refundsRes.data>[number]>();
       for (const rf of refundsRes.data || []) {
         if (rf.booking_id && !refundByBooking.has(rf.booking_id)) {
           refundByBooking.set(rf.booking_id, rf);
         }
+        if (rf.request_id && !refundByRequest.has(rf.request_id)) {
+          refundByRequest.set(rf.request_id, rf);
+        }
       }
 
       const smartMatchByBooking = new globalThis.Map<string, NonNullable<typeof smartMatchRes.data>[number]>();
+      const unmatchedSmartMatches: NonNullable<typeof smartMatchRes.data> = [];
       for (const sm of smartMatchRes.data || []) {
         if (sm.matched_booking_id && !smartMatchByBooking.has(sm.matched_booking_id)) {
           smartMatchByBooking.set(sm.matched_booking_id, sm);
+        } else if (!sm.matched_booking_id) {
+          unmatchedSmartMatches.push(sm);
         }
       }
 
@@ -416,9 +424,24 @@ export function StudentPortalShell({
           hasReviewed: reviewedBookingIds.has(b.id),
           listedPricePaise: svc.listPricePaise,
           appliedDiscountLabel:
-            b.amount_paise < svc.listPricePaise ? "Membership / Applied Discount" : "Standard Fee",
+            ((smartMatchByBooking.get(b.id) as Record<string, unknown> | undefined)?.pricing_mode ===
+            "custom_offer"
+              ? "Custom Offer Escrow"
+              : b.amount_paise < svc.listPricePaise
+              ? "Membership / Applied Discount"
+              : "Standard Fee"),
           discountPaise: Math.max(0, svc.listPricePaise - b.amount_paise),
           finalPaidPaise: b.amount_paise || svc.listPricePaise,
+          pricingMode:
+            (smartMatchByBooking.get(b.id) as Record<string, unknown> | undefined)?.pricing_mode ===
+            "custom_offer"
+              ? "custom_offer"
+              : "fixed",
+          issueSummary:
+            ((smartMatchByBooking.get(b.id) as Record<string, unknown> | undefined)
+              ?.issue_summary as string | null) ??
+            b.pre_session_notes ??
+            null,
           paymentStatus: uiPaymentStatus,
           hoursUntilSession: hoursUntil,
           joinPermittedByServer: ["confirmed", "in_progress"].includes(b.status),
@@ -449,7 +472,85 @@ export function StudentPortalShell({
           ],
         };
       });
-      setBookings(mappedBookings);
+
+      const pendingSmartMatchBookings: StudentBooking[] = unmatchedSmartMatches.map((sm) => {
+        const svc = getServiceById(sm.service_code);
+        const smExt = sm as Record<string, unknown>;
+        const smRefund = refundByRequest.get(sm.id);
+        const isTimedOut = sm.status === "timeout_fallback";
+        const isCancelledOrRefunded = sm.status === "cancelled" || sm.status === "refunded";
+        const rawWins = Array.isArray(sm.preferred_windows)
+          ? (sm.preferred_windows as Array<unknown>).map((w) =>
+              typeof w === "string" ? w : String((w as Record<string, unknown>)?.label || "")
+            )
+          : [];
+        const pricingMode = smExt.pricing_mode === "custom_offer" ? "custom_offer" : "fixed";
+        const issueSummary = (smExt.issue_summary as string | null) ?? sm.pre_session_notes ?? null;
+        const catalogPaise = Number(smExt.catalog_price_paise || svc.listPricePaise);
+
+        return {
+          id: sm.id,
+          bookingRef: sm.request_ref,
+          serviceId: sm.service_code,
+          mode: "Smart Match",
+          smartMatchRequestId: sm.id,
+          smartMatchStage: sm.status,
+          smartMatchTimeoutAt: sm.timeout_at,
+          preferredWindows: rawWins.filter(Boolean),
+          mentorName: "Awaiting Verified Mentor Acceptance",
+          mentorVerificationLabel:
+            sm.current_wave === 2 ? "Wave 2 Active" : "Wave 1 Active",
+          dateLabel: rawWins[0]?.split(" · ")[0] || "Preferred IST Window",
+          timeLabel: rawWins[0]?.split(" · ")[1] || `${rawWins.length || 1} window(s)`,
+          durationMinutes: svc.durationMinutes,
+          status: isTimedOut
+            ? "Needs Decision"
+            : isCancelledOrRefunded
+            ? "Cancelled"
+            : "Smart Match In Progress",
+          rawStatus: `sm_${sm.status}`,
+          pricingMode,
+          issueSummary,
+          listedPricePaise: catalogPaise,
+          appliedDiscountLabel:
+            pricingMode === "custom_offer" ? "Custom Offer Escrow" : "Smart Match Standard",
+          discountPaise: Math.max(0, catalogPaise - sm.amount_paise),
+          finalPaidPaise: sm.amount_paise,
+          paymentStatus:
+            smRefund?.status === "completed" || sm.status === "refunded"
+              ? "Refund Completed"
+              : smRefund || sm.status === "cancelled"
+              ? "Refund Initiated"
+              : "Payment Verified",
+          refundTracking: smRefund
+            ? {
+                id: smRefund.id,
+                amountPaise: smRefund.amount_paise,
+                status: smRefund.status,
+                providerRefundId: smRefund.provider_refund_id,
+                refundArn: smRefund.refund_arn,
+                reason: smRefund.reason,
+                createdAt: smRefund.created_at,
+                updatedAt: smRefund.updated_at,
+              }
+            : null,
+          joinPermittedByServer: false,
+          reportStatus: isCancelledOrRefunded ? "Not applicable" : "Awaiting session",
+          timeline: [
+            {
+              timestamp: new Date(sm.created_at).toLocaleString("en-IN", {
+                timeZone: "Asia/Kolkata",
+              }),
+              label:
+                pricingMode === "custom_offer"
+                  ? `Custom offer (${formatPaise(sm.amount_paise)}) placed in DreamX Escrow • Wave ${sm.current_wave} dispatched`
+                  : `Smart Match (${formatPaise(sm.amount_paise)}) placed in DreamX Escrow`,
+            },
+          ],
+        };
+      });
+
+      setBookings([...pendingSmartMatchBookings, ...mappedBookings]);
 
       // 4. Hydrate Real Deliverable Reports
       const mappedReports: StudentReport[] = (reportsRes.data || []).map((rep) => {
@@ -841,8 +942,10 @@ export function StudentPortalShell({
       "success",
       payload.mode === "Direct"
         ? `Booking Confirmed (${newRef})`
-        : `Smart Match Dispatched (${newRef})`,
-      `Verified payment of ${formatPaise(payload.finalPaidPaise)}.`
+        : `Custom Offer Dispatched (${newRef})`,
+      payload.mode === "Direct"
+        ? `Verified payment of ${formatPaise(payload.finalPaidPaise)}.`
+        : `${formatPaise(payload.finalPaidPaise)} is 100% safe in DreamX Escrow. You can claim a full 100% refund at 2h if unmatched.`
     );
     handleNavigate("bookings", newId);
   };

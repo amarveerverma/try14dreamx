@@ -8,7 +8,11 @@ import {
   MembershipPlan,
   ServiceCode,
 } from "@/lib/supabase/types";
-import { isRazorpayConfigured, RazorpayPaymentAdapter } from "@/lib/payments/adapter";
+import {
+  isRazorpayConfigured,
+  MIN_CUSTOM_SMART_MATCH_OFFER_PAISE,
+  RazorpayPaymentAdapter,
+} from "@/lib/payments/adapter";
 
 export async function POST(req: NextRequest) {
   try {
@@ -220,6 +224,11 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const pricingMode = body?.pricingMode === "custom_offer" ? "custom_offer" : "fixed";
+      const cleanIssueSummary = String(
+        body?.issueSummary || body?.preSessionNotes || ""
+      ).trim();
+
       const { data: pricingData } = await supabase.rpc(
         "calculate_mentor_service_checkout_price",
         {
@@ -230,9 +239,42 @@ export async function POST(req: NextRequest) {
         }
       );
       const parsedPricing = pricingData as Record<string, unknown> | null;
-      const authoritativeAmount = parsedPricing?.final_amount_paise
+      const catalogPricePaise = Number(
+        parsedPricing?.list_price_paise || parsedPricing?.final_amount_paise || 0
+      );
+
+      let authoritativeAmount = parsedPricing?.final_amount_paise
         ? Number(parsedPricing.final_amount_paise)
         : 0;
+
+      if (pricingMode === "custom_offer") {
+        if (cleanIssueSummary.length < 10) {
+          return NextResponse.json(
+            { error: "Please describe the specific issue you are facing (minimum 10 characters)." },
+            { status: 400 }
+          );
+        }
+
+        const fetchedOrder = await adapter.fetchOrder(razorpay_order_id);
+        if (fetchedOrder.notes.user_id && fetchedOrder.notes.user_id !== user.id) {
+          return NextResponse.json(
+            { error: "Order does not belong to the authenticated student." },
+            { status: 403 }
+          );
+        }
+        authoritativeAmount = fetchedOrder.amountPaise;
+
+        if (authoritativeAmount < MIN_CUSTOM_SMART_MATCH_OFFER_PAISE) {
+          return NextResponse.json(
+            {
+              error: `Minimum custom Smart Match offer is ₹${Math.round(
+                MIN_CUSTOM_SMART_MATCH_OFFER_PAISE / 100
+              )}.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
 
       if (!authoritativeAmount || authoritativeAmount < 100) {
         return NextResponse.json(
@@ -249,9 +291,12 @@ export async function POST(req: NextRequest) {
           p_amount_paise: authoritativeAmount,
           p_preferred_windows: (body?.preferredWindows || []) as Json,
           p_target_role: body?.targetRole || undefined,
-          p_pre_session_notes: body?.preSessionNotes || undefined,
+          p_pre_session_notes: cleanIssueSummary || body?.preSessionNotes || undefined,
           p_resume_url: body?.resumeUrl || undefined,
           p_payment_reference: razorpay_payment_id,
+          p_pricing_mode: pricingMode,
+          p_catalog_price_paise: catalogPricePaise || undefined,
+          p_issue_summary: cleanIssueSummary || undefined,
         } as never
       );
 

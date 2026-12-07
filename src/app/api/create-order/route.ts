@@ -5,6 +5,7 @@ import { Database, ServiceCode } from "@/lib/supabase/types";
 import {
   getRazorpayPlanId,
   isRazorpayConfigured,
+  MIN_CUSTOM_SMART_MATCH_OFFER_PAISE,
   RazorpayPaymentAdapter,
 } from "@/lib/payments/adapter";
 
@@ -203,7 +204,37 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: priceErr.message }, { status: 400 });
       }
       const parsed = pricingData as Record<string, unknown> | null;
-      authoritativeAmountPaise = Number(parsed?.final_amount_paise || 0);
+      const catalogPricePaise = Number(parsed?.list_price_paise || parsed?.final_amount_paise || 0);
+      const pricingMode = body?.pricingMode === "custom_offer" ? "custom_offer" : "fixed";
+
+      if (pricingMode === "custom_offer") {
+        const customOfferPaise = Math.round(Number(body?.customOfferPaise || 0));
+        const issueSummary = String(body?.issueSummary || body?.preSessionNotes || "").trim();
+        if (!Number.isFinite(customOfferPaise) || customOfferPaise < MIN_CUSTOM_SMART_MATCH_OFFER_PAISE) {
+          return NextResponse.json(
+            {
+              error: `Minimum custom Smart Match offer is ₹${Math.round(
+                MIN_CUSTOM_SMART_MATCH_OFFER_PAISE / 100
+              )}.`,
+            },
+            { status: 400 }
+          );
+        }
+        if (issueSummary.length < 10) {
+          return NextResponse.json(
+            { error: "Please describe the specific issue you are facing (minimum 10 characters)." },
+            { status: 400 }
+          );
+        }
+        authoritativeAmountPaise = customOfferPaise;
+        notes.pricing_mode = "custom_offer";
+        notes.custom_offer_paise = String(customOfferPaise);
+        notes.catalog_price_paise = String(catalogPricePaise);
+      } else {
+        authoritativeAmountPaise = Number(parsed?.final_amount_paise || 0);
+        notes.pricing_mode = "fixed";
+      }
+
       receipt = `sm_${serviceCode}_${Date.now()}`;
       notes.service_code = serviceCode;
     } else {
