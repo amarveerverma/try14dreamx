@@ -13,7 +13,9 @@ import {
   Video,
   XCircle,
   CalendarCheck,
+  RefreshCw,
 } from "lucide-react";
+import { BookingResolutionStepper } from "@/components/bookings/BookingResolutionStepper";
 import { MentorBooking, getServiceById, formatINR } from "../types";
 import { StatusBadge } from "../StatusBadge";
 import { MentorModal } from "../MentorModal";
@@ -135,10 +137,18 @@ export function BookingsView({
                       : "bg-white/94 border-zinc-200/80 hover:bg-white hover:border-zinc-300"
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                      {b.bookingRef}
-                    </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+                        {b.bookingRef}
+                      </span>
+                      {(b.rescheduleCount ?? 0) > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-[#5145cd]">
+                          <RefreshCw className="h-2.5 w-2.5" />
+                          Rescheduled
+                        </span>
+                      )}
+                    </div>
                     <StatusBadge
                       label={b.status}
                       tone={
@@ -172,10 +182,16 @@ export function BookingsView({
           <div className="lg:col-span-7 rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-6 shadow-xs space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-100">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-bold text-indigo-700">{selectedBooking.bookingRef}</span>
                   <span className="text-xs text-zinc-400">•</span>
                   <span className="text-xs font-semibold text-zinc-600">{selectedBooking.bookingMode} Booking</span>
+                  {(selectedBooking.rescheduleCount ?? 0) > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-[#5145cd]">
+                      <RefreshCw className="h-3 w-3" />
+                      Rescheduled by Student
+                    </span>
+                  )}
                 </div>
                 <h2 className="text-lg font-bold text-zinc-900 mt-0.5">
                   {getServiceById(selectedBooking.serviceId).name}
@@ -209,6 +225,26 @@ export function BookingsView({
                 )}
               </div>
             </div>
+
+            {/* Live Cancellation / Reschedule / Refund Status Stepper */}
+            <BookingResolutionStepper
+              finalPaidPaise={
+                selectedBooking.amountPaise ??
+                getServiceById(selectedBooking.serviceId).listPricePaise
+              }
+              status={selectedBooking.status}
+              rawStatus={selectedBooking.rawStatus}
+              paymentStatus={selectedBooking.paymentStatus}
+              dateLabel={selectedBooking.scheduledDate}
+              timeLabel={selectedBooking.scheduledTime}
+              rescheduleCount={selectedBooking.rescheduleCount}
+              rescheduledAt={selectedBooking.rescheduledAt}
+              originalSessionStartIso={selectedBooking.originalSessionStartIso}
+              cancelledByRole={selectedBooking.cancelledByRole}
+              cancellationOutcome={selectedBooking.cancellationOutcome}
+              cancellationReason={selectedBooking.cancellationReason}
+              refundTracking={selectedBooking.refundTracking}
+            />
 
             {/* Session Time & Student Profile Details */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">

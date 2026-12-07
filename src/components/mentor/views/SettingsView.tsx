@@ -17,13 +17,10 @@ import {
   AlertTriangle,
   Sparkles,
   Info,
-  KeyRound,
-  Eye,
-  EyeOff,
   CheckCircle2,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import { PasswordChangeCard } from "@/components/auth/PasswordChangeCard";
 import { StatusBadge } from "../StatusBadge";
 
 export interface SettingsViewProps {
@@ -55,16 +52,6 @@ export function SettingsView({ mentorProfile, onToast }: SettingsViewProps) {
   const [copied, setCopied] = React.useState(false);
   const [saveSuccess, setSaveSuccess] = React.useState(false);
   const [isSavingProfile, setIsSavingProfile] = React.useState(false);
-
-  // Password Update State
-  const [newPassword, setNewPassword] = React.useState("");
-  const [confirmPassword, setConfirmPassword] = React.useState("");
-  const [showPassword, setShowPassword] = React.useState(false);
-  const [isUpdatingPassword, setIsUpdatingPassword] = React.useState(false);
-  const [passwordError, setPasswordError] = React.useState<string | null>(null);
-  const [passwordSuccess, setPasswordSuccess] = React.useState(false);
-
-  const supabase = React.useMemo(() => createClient(), []);
 
   // Notification states
   const [dispatchNotify, setDispatchNotify] = React.useState(
@@ -153,38 +140,6 @@ export function SettingsView({ mentorProfile, onToast }: SettingsViewProps) {
       );
     } finally {
       setIsSavingProfile(false);
-    }
-  };
-
-  const handleUpdatePassword = async () => {
-    setPasswordError(null);
-    setPasswordSuccess(false);
-
-    if (newPassword.length < 8) {
-      setPasswordError("Password must be at least 8 characters long.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError("Passwords do not match.");
-      return;
-    }
-
-    setIsUpdatingPassword(true);
-    try {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) {
-        setPasswordError(error.message || "Failed to update password.");
-      } else {
-        setPasswordSuccess(true);
-        setNewPassword("");
-        setConfirmPassword("");
-        onToast?.("Password updated successfully", "success");
-        setTimeout(() => setPasswordSuccess(false), 4000);
-      }
-    } catch {
-      setPasswordError("Network error while updating password.");
-    } finally {
-      setIsUpdatingPassword(false);
     }
   };
 
@@ -411,81 +366,7 @@ export function SettingsView({ mentorProfile, onToast }: SettingsViewProps) {
       </div>
 
       {/* 4. Account Security & Password Management */}
-      <div className="p-6 rounded-2xl bg-white border border-zinc-200/80 shadow-xs space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-[#5145cd]">
-            <KeyRound className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-zinc-900">Account Security &amp; Password</h2>
-            <p className="text-xs text-zinc-600">
-              Update your account login password with encrypted credential stretching.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 text-xs">
-          <div>
-            <label className="block text-xs font-semibold text-zinc-700 mb-1">
-              New Password
-            </label>
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
-                className="w-full px-4 py-2.5 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-900 text-xs placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:border-[#5145cd] pr-10"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-2.5 text-zinc-400 hover:text-zinc-700"
-              >
-                {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-zinc-700 mb-1">
-              Confirm New Password
-            </label>
-            <input
-              type={showPassword ? "text" : "password"}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Re-enter new password"
-              className="w-full px-4 py-2.5 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-900 text-xs placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:border-[#5145cd]"
-            />
-          </div>
-        </div>
-
-        {passwordError && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
-            <span>{passwordError}</span>
-          </div>
-        )}
-
-        {passwordSuccess && (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-            <span>Password updated successfully.</span>
-          </div>
-        )}
-
-        <div className="flex justify-end pt-1">
-          <button
-            type="button"
-            disabled={isUpdatingPassword || !newPassword}
-            onClick={handleUpdatePassword}
-            className="px-5 py-2.5 rounded-xl bg-[#5145cd] hover:bg-[#4035b3] text-xs font-bold text-white transition shadow-xs disabled:opacity-50 cursor-pointer"
-          >
-            {isUpdatingPassword ? "Updating..." : "Update Password"}
-          </button>
-        </div>
-      </div>
+      <PasswordChangeCard onSuccessToast={(msg) => onToast?.(msg, "success")} />
 
       {/* 5. Statutory DPDP Act Compliance & Data Rights */}
       <div className="p-6 rounded-2xl bg-white border border-zinc-200/80 shadow-xs space-y-6">

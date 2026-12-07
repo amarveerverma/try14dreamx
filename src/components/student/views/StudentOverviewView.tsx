@@ -72,26 +72,34 @@ export function StudentOverviewView({
 
   return (
     <div className="space-y-6 max-w-6xl">
-      {/* 1. Decision Alert Banner (PRD §10.4: Smart Match 2h Timeout Fallback) */}
+      {/* 1. Decision Alert Banner (Mentor Cancelled Choice / Held Payment / Smart Match Timeout) */}
       {needsDecisionBooking && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 backdrop-blur-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <div className="font-bold text-sm text-amber-300">
-                Action Required: Smart Match 2-Hour Window Elapsed ({needsDecisionBooking.bookingRef})
+              <div className="font-bold text-sm text-amber-950">
+                {needsDecisionBooking.cancelledByRole === "mentor"
+                  ? `Action Required: Mentor Cancelled Session (${needsDecisionBooking.bookingRef})`
+                  : needsDecisionBooking.isHeld
+                  ? `Action Required: Complete Payment for Held Slot (${needsDecisionBooking.bookingRef})`
+                  : `Action Required: Smart Match 2-Hour Window Elapsed (${needsDecisionBooking.bookingRef})`}
               </div>
-              <p className="text-xs text-amber-200/80 leading-relaxed">
-                No mentor claimed within the 2-hour window. DreamX never auto-reschedules your slot without explicit consent. Choose an open alternative slot or take an instant 100% full refund.
+              <p className="text-xs text-amber-900 leading-relaxed">
+                {needsDecisionBooking.cancelledByRole === "mentor"
+                  ? "Your mentor had to cancel this session. DreamX never auto-reassigns without your approval—pick a free replacement slot or request a 100% Razorpay refund."
+                  : needsDecisionBooking.isHeld
+                  ? "Your selected slot is temporarily held. Complete Razorpay checkout before the hold timer expires to confirm your booking."
+                  : "No mentor claimed within the 2-hour window. DreamX never auto-reschedules your slot without explicit consent. Choose an open alternative slot or take an instant 100% full refund."}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => onNavigate("bookings", needsDecisionBooking.id)}
-            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs tracking-wide shadow-md transition-all shrink-0 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs tracking-wide shadow-xs transition-all shrink-0 cursor-pointer"
           >
-            Choose Slot or 100% Refund →
+            {needsDecisionBooking.isHeld ? "Complete Checkout →" : "Choose Slot or 100% Refund →"}
           </button>
         </div>
       )}

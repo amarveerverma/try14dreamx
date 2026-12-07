@@ -206,10 +206,26 @@ export interface MentorBooking {
   scheduledTime: string;
   durationMinutes: number;
   status: "Ready to Join" | "Confirmed" | "Completed" | "Cancelled";
-  paymentStatus: "Verified" | "Refund Completed" | "Pending";
+  rawStatus?: string;
+  amountPaise?: number;
+  paymentStatus: "Verified" | "Refund Initiated" | "Refund Completed" | "Pending";
   joinPermittedByServer: boolean;
   meetingProviderLabel: string;
   meetingUrl?: string | null;
+  rescheduleCount?: number;
+  rescheduledAt?: string | null;
+  originalSessionStartIso?: string | null;
+  cancelledByRole?: string | null;
+  cancellationOutcome?: string | null;
+  cancellationReason?: string | null;
+  refundTracking?: {
+    id?: string;
+    amountPaise: number;
+    status: "initiated" | "processing" | "completed" | "failed";
+    providerRefundId?: string | null;
+    refundArn?: string | null;
+    reason?: string | null;
+  } | null;
   attendance: {
     studentJoinedAt?: string;
     mentorJoinedAt?: string;

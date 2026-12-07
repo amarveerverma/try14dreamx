@@ -95,6 +95,17 @@ export interface BookingTimelineEntry {
   label: string;
 }
 
+export interface StudentRefundTracking {
+  id: string;
+  amountPaise: number;
+  status: "initiated" | "processing" | "completed" | "failed";
+  providerRefundId?: string | null;
+  refundArn?: string | null;
+  reason?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StudentBooking {
   id: string;
   bookingRef: string;
@@ -113,6 +124,7 @@ export interface StudentBooking {
     | "Completed"
     | "Cancelled"
     | "Smart Match In Progress";
+  smartMatchRequestId?: string;
   smartMatchStage?: string;
   preferredWindows?: string[];
   fallbackAlternativeSlot?: {
@@ -136,6 +148,13 @@ export interface StudentBooking {
   isHeld?: boolean;
   holdExpiresAt?: string;
   sessionStartIso?: string;
+  rescheduleCount?: number;
+  rescheduledAt?: string | null;
+  originalSessionStartIso?: string | null;
+  cancelledByRole?: string | null;
+  cancellationOutcome?: string | null;
+  cancellationReason?: string | null;
+  refundTracking?: StudentRefundTracking | null;
   hasReviewed?: boolean;
   hoursUntilSession?: number;
   joinPermittedByServer: boolean;

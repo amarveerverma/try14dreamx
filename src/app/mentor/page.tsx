@@ -773,7 +773,7 @@ function MentorConsoleContent() {
         const bookingRows = bookingsRes.data || [];
         const bookingIds = bookingRows.map((b) => b.id);
 
-        const [counterpartsRes, attendanceRes] = await Promise.all([
+        const [counterpartsRes, attendanceRes, refundsRes] = await Promise.all([
           bookingIds.length > 0
             ? supabase.rpc("get_booking_counterpart_profiles", {
                 p_booking_ids: bookingIds,
@@ -795,6 +795,23 @@ function MentorConsoleContent() {
                   booking_id: string;
                   role: string;
                   joined_at: string;
+                }>,
+              }),
+          bookingIds.length > 0
+            ? supabase
+                .from("refunds")
+                .select("*")
+                .in("booking_id", bookingIds)
+                .order("created_at", { ascending: false })
+            : Promise.resolve({
+                data: [] as Array<{
+                  id: string;
+                  booking_id: string | null;
+                  amount_paise: number;
+                  status: "initiated" | "processing" | "completed" | "failed";
+                  provider_refund_id: string | null;
+                  refund_arn: string | null;
+                  reason: string;
                 }>,
               }),
         ]);
@@ -823,6 +840,16 @@ function MentorConsoleContent() {
           bookingById.set(b.id, b);
         }
 
+        const refundByBookingId = new Map<
+          string,
+          NonNullable<typeof refundsRes.data>[number]
+        >();
+        for (const rf of refundsRes.data || []) {
+          if (rf.booking_id && !refundByBookingId.has(rf.booking_id)) {
+            refundByBookingId.set(rf.booking_id, rf);
+          }
+        }
+
         const mappedBookings: MentorBooking[] = bookingRows.map((b) => {
           const attRows = (attendanceRes.data || []).filter(
             (a) => a.booking_id === b.id
@@ -830,12 +857,14 @@ function MentorConsoleContent() {
           const studentJoin = attRows.find((a) => a.role === "student");
           const mentorJoin = attRows.find((a) => a.role === "mentor");
           const linkedReport = reportByBookingId.get(b.id);
+          const linkedRefund = refundByBookingId.get(b.id);
+          const bExt = b as Record<string, unknown>;
           const mappedReportStatus: MentorBooking["reportStatus"] =
             linkedReport?.report_status === "submitted"
               ? "Report delivered"
               : linkedReport?.report_status === "revision_requested"
               ? "Revision requested"
-              : b.status.startsWith("cancelled")
+              : b.status.startsWith("cancelled") || b.status === "refunded"
               ? "Not applicable"
               : b.status === "completed"
               ? "Report pending"
@@ -856,15 +885,35 @@ function MentorConsoleContent() {
             scheduledTime: formatTimeHM(b.session_start),
             durationMinutes: b.duration_minutes,
             status: mapBookingStatus(b.status, b.session_start),
+            rawStatus: b.status,
+            amountPaise: b.amount_paise,
             paymentStatus:
-              b.payment_status === "captured"
-                ? "Verified"
-                : b.payment_status === "refunded"
+              linkedRefund?.status === "completed"
                 ? "Refund Completed"
+                : linkedRefund || b.payment_status === "refunded"
+                ? "Refund Initiated"
+                : b.payment_status === "captured"
+                ? "Verified"
                 : "Pending",
             joinPermittedByServer: b.status === "confirmed" || b.status === "in_progress",
             meetingProviderLabel: "Video Session Link",
             meetingUrl: b.meeting_url,
+            rescheduleCount: Number(bExt.reschedule_count ?? 0),
+            rescheduledAt: (bExt.rescheduled_at as string | null) ?? null,
+            originalSessionStartIso: (bExt.original_session_start as string | null) ?? null,
+            cancelledByRole: (bExt.cancelled_by_role as string | null) ?? null,
+            cancellationOutcome: (bExt.cancellation_outcome as string | null) ?? null,
+            cancellationReason: (bExt.cancellation_reason as string | null) ?? null,
+            refundTracking: linkedRefund
+              ? {
+                  id: linkedRefund.id,
+                  amountPaise: linkedRefund.amount_paise,
+                  status: linkedRefund.status,
+                  providerRefundId: linkedRefund.provider_refund_id,
+                  refundArn: linkedRefund.refund_arn,
+                  reason: linkedRefund.reason,
+                }
+              : null,
             attendance: {
               studentJoinedAt: studentJoin?.joined_at
                 ? formatTimeHM(studentJoin.joined_at)

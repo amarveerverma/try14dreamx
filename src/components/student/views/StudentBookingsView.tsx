@@ -11,8 +11,12 @@ import {
   CheckCircle2,
   HelpCircle,
   MessageSquareWarning,
+  RefreshCw,
+  ShieldAlert,
   Star,
 } from "lucide-react";
+import { HydratedBookingSlot } from "@/lib/mentors/directory-client";
+import { BookingResolutionStepper } from "@/components/bookings/BookingResolutionStepper";
 import { StudentModal } from "../ui/StudentModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
 import { StudentBooking, getServiceById, formatPaise } from "../types";
@@ -22,7 +26,17 @@ export interface StudentBookingsViewProps {
   initialSelectedId?: string;
   onChooseFallbackSlot: (bookingId: string) => void;
   onChooseFallbackRefund: (bookingId: string) => void;
-  onStudentCancelBooking: (bookingId: string) => void;
+  onStudentCancelBooking: (bookingId: string) => Promise<void> | void;
+  onStudentRescheduleBooking?: (
+    bookingId: string,
+    newSessionStart: string,
+    newSessionEnd: string,
+    newSlotId?: string | null
+  ) => Promise<{ ok: boolean; error?: string }>;
+  onChooseMentorCancelledOption?: (
+    bookingId: string,
+    choice: "refund" | "reschedule_credit"
+  ) => Promise<{ ok: boolean; error?: string }>;
   onSubmitPostSessionIssue: (bookingId: string, issueText: string) => void;
   onJoinSessionToast: (bookingRef: string) => void;
   onJoinSession?: (booking: StudentBooking) => void;
@@ -42,6 +56,8 @@ export function StudentBookingsView({
   onChooseFallbackSlot,
   onChooseFallbackRefund,
   onStudentCancelBooking,
+  onStudentRescheduleBooking,
+  onChooseMentorCancelledOption,
   onSubmitPostSessionIssue,
   onJoinSessionToast,
   onJoinSession,
@@ -54,6 +70,18 @@ export function StudentBookingsView({
     initialSelectedId ?? null
   );
   const [cancelModalBooking, setCancelModalBooking] = React.useState<StudentBooking | null>(null);
+  const [isCancelling, setIsCancelling] = React.useState(false);
+
+  const [rescheduleModalBooking, setRescheduleModalBooking] = React.useState<StudentBooking | null>(
+    null
+  );
+  const [openSlots, setOpenSlots] = React.useState<HydratedBookingSlot[]>([]);
+  const [slotsLoading, setSlotsLoading] = React.useState(false);
+  const [slotsError, setSlotsError] = React.useState<string | null>(null);
+  const [selectedSlotId, setSelectedSlotId] = React.useState<string | null>(null);
+  const [isRescheduling, setIsRescheduling] = React.useState(false);
+  const [choiceLoadingBookingId, setChoiceLoadingBookingId] = React.useState<string | null>(null);
+
   const [issueModalBooking, setIssueModalBooking] = React.useState<StudentBooking | null>(null);
   const [issueDescription, setIssueDescription] = React.useState<string>("");
   const [issueError, setIssueError] = React.useState<string | null>(null);
@@ -69,6 +97,29 @@ export function StudentBookingsView({
       setSelectedBookingId(initialSelectedId);
     }
   }, [initialSelectedId]);
+
+  const openRescheduleModal = async (booking: StudentBooking) => {
+    setRescheduleModalBooking(booking);
+    setSelectedSlotId(null);
+    setSlotsError(null);
+    setOpenSlots([]);
+    setSlotsLoading(true);
+    try {
+      const res = await fetch(`/api/bookings/reschedule?bookingId=${encodeURIComponent(booking.id)}`, {
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        setSlotsError(json.error || "Could not load mentor's open slots.");
+      } else {
+        setOpenSlots(Array.isArray(json.openSlots) ? json.openSlots : []);
+      }
+    } catch {
+      setSlotsError("Network error while fetching open mentor slots.");
+    } finally {
+      setSlotsLoading(false);
+    }
+  };
 
   const filteredBookings = bookings.filter((b) => {
     if (activeFilter === "upcoming" && !["Upcoming", "Ready to Join"].includes(b.status))
@@ -192,6 +243,12 @@ export function StudentBookingsView({
                         }
                       />
                       <span className="text-xs text-zinc-500">· {b.mode}</span>
+                      {(b.rescheduleCount ?? 0) > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-[#5145cd]">
+                          <RefreshCw className="h-3 w-3" />
+                          Rescheduled
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs sm:text-sm text-zinc-700">
                       Mentor: <strong className="text-zinc-900">{b.mentorName}</strong>
@@ -220,6 +277,30 @@ export function StudentBookingsView({
                     >
                       {isExpanded ? "Hide Details" : "Booking Details"}
                     </button>
+                    {((["Upcoming", "Ready to Join", "Smart Match In Progress"].includes(b.status) &&
+                      !b.isHeld &&
+                      (b.rescheduleCount ?? 0) < 1) ||
+                      b.cancellationOutcome === "mentor_cancelled_reschedule_credit") &&
+                      onStudentRescheduleBooking && (
+                        <button
+                          type="button"
+                          onClick={() => openRescheduleModal(b)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-[#5145cd] hover:bg-indigo-100 cursor-pointer"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          Reschedule Slot
+                        </button>
+                      )}
+                    {["Upcoming", "Ready to Join", "Smart Match In Progress"].includes(b.status) &&
+                      !b.isHeld && (
+                        <button
+                          type="button"
+                          onClick={() => setCancelModalBooking(b)}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                        >
+                          Cancel Booking
+                        </button>
+                      )}
                     {b.isHeld && onCompleteHeldCheckout && (
                       <button
                         type="button"
@@ -268,6 +349,77 @@ export function StudentBookingsView({
                     )}
                   </div>
                 </div>
+
+                {/* Live Refund & Reschedule Status Stepper Bar */}
+                <BookingResolutionStepper
+                  finalPaidPaise={b.finalPaidPaise}
+                  status={b.status}
+                  rawStatus={b.rawStatus}
+                  paymentStatus={b.paymentStatus}
+                  dateLabel={b.dateLabel}
+                  timeLabel={b.timeLabel}
+                  rescheduleCount={b.rescheduleCount}
+                  rescheduledAt={b.rescheduledAt}
+                  originalSessionStartIso={b.originalSessionStartIso}
+                  cancelledByRole={b.cancelledByRole}
+                  cancellationOutcome={b.cancellationOutcome}
+                  cancellationReason={b.cancellationReason}
+                  refundTracking={b.refundTracking}
+                />
+
+                {/* Mentor-Cancelled Explicit Choice Banner */}
+                {b.cancelledByRole === "mentor" &&
+                  b.cancellationOutcome === "mentor_cancelled_choice_pending" && (
+                    <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50/90 p-4 space-y-3">
+                      <div className="flex items-start gap-2.5 text-xs text-amber-950">
+                        <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-bold">
+                            Mentor Cancelled This Session — Your Explicit Choice Is Required
+                          </p>
+                          <p className="mt-0.5">
+                            {b.cancellationReason
+                              ? `Mentor note: "${b.cancellationReason}". `
+                              : ""}
+                            DreamX never auto-reassigns or silently holds your funds. Choose a free
+                            replacement slot with {b.mentorName} or take an instant 100% refund of{" "}
+                            <strong className="font-mono">{formatPaise(b.finalPaidPaise)}</strong>:
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        {onStudentRescheduleBooking && (
+                          <button
+                            type="button"
+                            onClick={() => openRescheduleModal(b)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] cursor-pointer"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" />
+                            Pick Free New Slot (₹0 Extra)
+                          </button>
+                        )}
+                        {onChooseMentorCancelledOption && (
+                          <button
+                            type="button"
+                            disabled={choiceLoadingBookingId === b.id}
+                            onClick={async () => {
+                              setChoiceLoadingBookingId(b.id);
+                              try {
+                                await onChooseMentorCancelledOption(b.id, "refund");
+                              } finally {
+                                setChoiceLoadingBookingId(null);
+                              }
+                            }}
+                            className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 disabled:opacity-60 cursor-pointer"
+                          >
+                            {choiceLoadingBookingId === b.id
+                              ? "Initiating Refund..."
+                              : `Request 100% Razorpay Refund (${formatPaise(b.finalPaidPaise)})`}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                 {/* 2-Hour Timeout Decision Box */}
                 {b.status === "Needs Decision" && b.fallbackAlternativeSlot && (
@@ -390,14 +542,25 @@ export function StudentBookingsView({
 
                       {["Upcoming", "Ready to Join", "Smart Match In Progress"].includes(
                         b.status
-                      ) && (
-                        <button
-                          type="button"
-                          onClick={() => setCancelModalBooking(b)}
-                          className="w-full rounded-xl border border-rose-200 bg-rose-50/60 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                        >
-                          Cancel Booking / View Refund Rule
-                        </button>
+                      ) && !b.isHeld && (
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          {(b.rescheduleCount ?? 0) < 1 && onStudentRescheduleBooking && (
+                            <button
+                              type="button"
+                              onClick={() => openRescheduleModal(b)}
+                              className="flex-1 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-semibold text-[#5145cd] hover:bg-indigo-100 cursor-pointer"
+                            >
+                              Reschedule Slot
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setCancelModalBooking(b)}
+                            className="flex-1 rounded-xl border border-rose-200 bg-rose-50/60 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                          >
+                            Cancel / Refund Rule
+                          </button>
+                        </div>
                       )}
 
                       {b.status === "Completed" && !b.complaintSubmitted && (
@@ -430,68 +593,255 @@ export function StudentBookingsView({
         </div>
       )}
 
-      {/* Cancellation Modal */}
+      {/* Pre-Cancellation Policy Alert Modal */}
       <StudentModal
         open={!!cancelModalBooking}
-        onClose={() => setCancelModalBooking(null)}
+        onClose={() => {
+          if (!isCancelling) setCancelModalBooking(null);
+        }}
         title={
           cancelModalBooking
             ? `Cancel Booking ${cancelModalBooking.bookingRef}`
             : "Cancel Booking"
         }
-        subtitle="Review applicable DreamX cancellation terms before confirming."
+        subtitle="Review exact refund & slot consequences before confirming cancellation."
         footer={
           cancelModalBooking && (
             <>
               <button
                 type="button"
+                disabled={isCancelling}
                 onClick={() => setCancelModalBooking(null)}
-                className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700"
+                className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 cursor-pointer"
               >
                 Keep Booking
               </button>
-              {(cancelModalBooking.hoursUntilSession ?? 2) >= 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onStudentCancelBooking(cancelModalBooking.id);
+              {(cancelModalBooking.rescheduleCount ?? 0) < 1 &&
+                onStudentRescheduleBooking &&
+                (cancelModalBooking.hoursUntilSession ?? 2) >= 1 && (
+                  <button
+                    type="button"
+                    disabled={isCancelling}
+                    onClick={() => {
+                      const target = cancelModalBooking;
+                      setCancelModalBooking(null);
+                      void openRescheduleModal(target);
+                    }}
+                    className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-[#5145cd] hover:bg-indigo-100 cursor-pointer"
+                  >
+                    Reschedule Instead (Free)
+                  </button>
+                )}
+              <button
+                type="button"
+                disabled={isCancelling}
+                onClick={async () => {
+                  setIsCancelling(true);
+                  try {
+                    await onStudentCancelBooking(cancelModalBooking.id);
                     setCancelModalBooking(null);
-                  }}
-                  className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
-                >
-                  Confirm Cancellation (100% Refund)
-                </button>
-              )}
+                  } finally {
+                    setIsCancelling(false);
+                  }
+                }}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+              >
+                {isCancelling
+                  ? "Cancelling..."
+                  : (cancelModalBooking.hoursUntilSession ?? 2) >= 1
+                  ? "Confirm Cancel (100% Refund)"
+                  : "Confirm Late Cancel (₹0 Refund)"}
+              </button>
             </>
           )
         }
       >
-        {cancelModalBooking &&
-          ((cancelModalBooking.hoursUntilSession ?? 2) >= 1 ? (
-            <div className="space-y-3 text-xs sm:text-sm">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-950 flex items-start gap-2">
+        {cancelModalBooking && (
+          <div className="space-y-3 text-xs sm:text-sm">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-700 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <strong>{cancelModalBooking.mentorName}</strong> · {cancelModalBooking.dateLabel} at{" "}
+                {cancelModalBooking.timeLabel}
+              </span>
+              <span className="font-mono font-bold text-zinc-900">
+                Paid: {formatPaise(cancelModalBooking.finalPaidPaise)}
+              </span>
+            </div>
+
+            {(cancelModalBooking.hoursUntilSession ?? 2) >= 1 ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-950 flex items-start gap-2.5">
                 <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
-                <p>
-                  <strong>Eligible for 100% Full Refund (PRD 12.1):</strong> Because your session is
-                  more than 1 hour away, cancelling initiates a 100% refund of{" "}
-                  <strong>{formatPaise(cancelModalBooking.finalPaidPaise)}</strong>. Refund
-                  initiation and bank settlement are tracked separately.
-                </p>
+                <div className="space-y-1">
+                  <p className="font-bold">Eligible for 100% Full Refund (1+ Hour Prior Rule)</p>
+                  <p>
+                    Cancelling now frees the mentor slot and automatically triggers a{" "}
+                    <strong>100% refund of {formatPaise(cancelModalBooking.finalPaidPaise)}</strong>{" "}
+                    to your original payment method. Bank/UPI settlement completes in 5–7 business
+                    days and is tracked on your booking card.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-950 flex items-start gap-2.5">
+                <ShieldAlert className="h-4 w-4 text-rose-700 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-bold">
+                    Within 1 Hour of Session Start — ₹0 Automatic Refund Policy
+                  </p>
+                  <p>
+                    Because your session begins in less than 1 hour, cancelling releases the slot
+                    with <strong>0% automatic refund (₹0 returned)</strong>. For genuine documented
+                    emergencies, keep or cancel this booking and raise a Support exception ticket.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </StudentModal>
+
+      {/* Pre-Reschedule Policy Alert & Slot Picker Modal */}
+      <StudentModal
+        open={!!rescheduleModalBooking}
+        onClose={() => {
+          if (!isRescheduling) setRescheduleModalBooking(null);
+        }}
+        title={
+          rescheduleModalBooking
+            ? `Reschedule Session ${rescheduleModalBooking.bookingRef}`
+            : "Reschedule Session"
+        }
+        subtitle="Move your booking to another open IST slot at ₹0 additional fee."
+        footer={
+          rescheduleModalBooking && (
+            <>
+              <button
+                type="button"
+                disabled={isRescheduling}
+                onClick={() => setRescheduleModalBooking(null)}
+                className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 cursor-pointer"
+              >
+                Keep Current Slot
+              </button>
+              <button
+                type="button"
+                disabled={
+                  isRescheduling ||
+                  !selectedSlotId ||
+                  !onStudentRescheduleBooking ||
+                  ((rescheduleModalBooking.hoursUntilSession ?? 2) < 1 &&
+                    rescheduleModalBooking.cancellationOutcome !==
+                      "mentor_cancelled_choice_pending" &&
+                    rescheduleModalBooking.cancellationOutcome !==
+                      "mentor_cancelled_reschedule_credit")
+                }
+                onClick={async () => {
+                  if (!rescheduleModalBooking || !selectedSlotId || !onStudentRescheduleBooking) {
+                    return;
+                  }
+                  const chosen = openSlots.find((s) => s.id === selectedSlotId);
+                  if (!chosen?.sessionStartIso || !chosen?.sessionEndIso) {
+                    setSlotsError("Selected slot is missing schedule timestamps. Pick another.");
+                    return;
+                  }
+                  setIsRescheduling(true);
+                  setSlotsError(null);
+                  try {
+                    const result = await onStudentRescheduleBooking(
+                      rescheduleModalBooking.id,
+                      chosen.sessionStartIso,
+                      chosen.sessionEndIso,
+                      chosen.availabilitySlotId
+                    );
+                    if (result.ok) {
+                      setRescheduleModalBooking(null);
+                    } else if (result.error) {
+                      setSlotsError(result.error);
+                    }
+                  } finally {
+                    setIsRescheduling(false);
+                  }
+                }}
+                className="rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-50 cursor-pointer"
+              >
+                {isRescheduling ? "Locking New Slot..." : "Confirm Reschedule (₹0 Extra)"}
+              </button>
+            </>
+          )
+        }
+      >
+        {rescheduleModalBooking && (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/75 p-3.5 text-indigo-950 flex items-start gap-2.5">
+              <HelpCircle className="h-4 w-4 text-[#5145cd] shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold">Reschedule Terms (1-Hour Policy)</p>
+                <ul className="list-disc pl-4 space-y-0.5 text-indigo-900">
+                  <li>
+                    <strong>Free 1-Time Reschedule:</strong> Uses your 1 free reschedule allowance
+                    (₹0 extra fee; your {formatPaise(rescheduleModalBooking.finalPaidPaise)} payment
+                    transfers directly).
+                  </li>
+                  <li>
+                    <strong>1-Hour Cutoff:</strong> Available up to 1 hour before session start (or
+                    anytime after a mentor-initiated cancellation).
+                  </li>
+                  <li>
+                    Your current slot (<strong>{rescheduleModalBooking.dateLabel} · {rescheduleModalBooking.timeLabel}</strong>) releases immediately once confirmed.
+                  </li>
+                </ul>
               </div>
             </div>
-          ) : (
-            <div className="space-y-3 text-xs sm:text-sm">
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 flex items-start gap-2">
-                <HelpCircle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
-                <p>
-                  <strong>Less Than 1 Hour Before Session (frontend.md 13.3 & PRD 12.2):</strong>{" "}
-                  Automatic full-refund cancellation applies up to 1 hour before start. For urgent
-                  emergencies within 1 hour of the session, please submit a documented exception
-                  request to DreamX Support rather than assuming an automatic refund.
-                </p>
+
+            {(rescheduleModalBooking.hoursUntilSession ?? 2) < 1 &&
+              rescheduleModalBooking.cancellationOutcome !== "mentor_cancelled_choice_pending" &&
+              rescheduleModalBooking.cancellationOutcome !==
+                "mentor_cancelled_reschedule_credit" && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 font-semibold">
+                  Automatic rescheduling is closed within 1 hour of the session start time.
+                </div>
+              )}
+
+            {slotsLoading ? (
+              <div className="py-6 text-center text-zinc-500">
+                Loading live open IST slots for {rescheduleModalBooking.mentorName}...
               </div>
-            </div>
-          ))}
+            ) : slotsError ? (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-700 font-medium">
+                {slotsError}
+              </div>
+            ) : openSlots.length === 0 ? (
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-center text-zinc-600">
+                No open upcoming slots found for {rescheduleModalBooking.mentorName}. You can cancel
+                for a full 100% refund (&ge; 1h prior) and book another verified mentor.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-60 overflow-y-auto overflow-x-hidden p-1">
+                <p className="font-semibold text-zinc-900">Select New IST Slot:</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {openSlots.map((slot) => {
+                    const isSelected = selectedSlotId === slot.id;
+                    return (
+                      <button
+                        key={slot.id}
+                        type="button"
+                        onClick={() => setSelectedSlotId(slot.id)}
+                        className={`text-left rounded-xl border p-3 transition-colors cursor-pointer ${
+                          isSelected
+                            ? "border-[#5145cd] bg-indigo-50 ring-2 ring-[#5145cd]/20"
+                            : "border-zinc-200 bg-white hover:border-zinc-300"
+                        }`}
+                      >
+                        <p className="font-bold text-zinc-900">{slot.dateLabel}</p>
+                        <p className="text-zinc-600 mt-0.5">{slot.timeLabel}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </StudentModal>
 
       {/* Post-Session Issue Modal */}

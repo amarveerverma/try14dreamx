@@ -178,6 +178,8 @@ export function StudentPortalShell({
         notifRes,
         membershipRes,
         directoryRes,
+        refundsRes,
+        smartMatchRes,
       ] = await Promise.all([
         fetch("/api/student/profile", { cache: "no-store" }),
         supabase
@@ -205,6 +207,11 @@ export function StudentPortalShell({
         fetch("/api/student/notifications", { cache: "no-store" }),
         supabase.rpc("get_user_membership", { p_user_id: currentUserId }),
         supabase.rpc("get_public_mentor_directory"),
+        supabase.from("refunds").select("*").order("created_at", { ascending: false }),
+        supabase
+          .from("smart_match_requests")
+          .select("id, matched_booking_id, status")
+          .eq("student_id", currentUserId),
       ]);
 
       // 1. Hydrate Student Profile (profiles + student_profiles)
@@ -286,6 +293,20 @@ export function StudentPortalShell({
         }
       }
 
+      const refundByBooking = new globalThis.Map<string, NonNullable<typeof refundsRes.data>[number]>();
+      for (const rf of refundsRes.data || []) {
+        if (rf.booking_id && !refundByBooking.has(rf.booking_id)) {
+          refundByBooking.set(rf.booking_id, rf);
+        }
+      }
+
+      const smartMatchByBooking = new globalThis.Map<string, NonNullable<typeof smartMatchRes.data>[number]>();
+      for (const sm of smartMatchRes.data || []) {
+        if (sm.matched_booking_id && !smartMatchByBooking.has(sm.matched_booking_id)) {
+          smartMatchByBooking.set(sm.matched_booking_id, sm);
+        }
+      }
+
       // 3. Hydrate Real Bookings
       const rawBookings = bookingsRes.data || [];
       const nowMs = Date.now();
@@ -293,28 +314,48 @@ export function StudentPortalShell({
         const svc = getServiceById(b.service_code);
         const cp = counterpartByBooking.get(b.id);
         const matchedReport = reportByBooking.get(b.id);
+        const matchedRefund = refundByBooking.get(b.id);
+        const matchedSmartMatch = smartMatchByBooking.get(b.id);
+        const bExt = b as Record<string, unknown>;
         const startDate = b.session_start ? new Date(b.session_start) : null;
-        const hoursUntil = startDate
-          ? Math.round((startDate.getTime() - nowMs) / 3600000)
-          : undefined;
+        const hoursUntil = startDate ? (startDate.getTime() - nowMs) / 3600000 : undefined;
         const isHeld = b.status === "held" && b.payment_status === "unpaid";
+
+        const cancelledByRole = (bExt.cancelled_by_role as string | null) ?? null;
+        const cancellationOutcome = (bExt.cancellation_outcome as string | null) ?? null;
+        const cancellationReason = (bExt.cancellation_reason as string | null) ?? null;
+        const rescheduleCount = Number(bExt.reschedule_count ?? 0);
+        const rescheduledAt = (bExt.rescheduled_at as string | null) ?? null;
+        const originalSessionStartIso = (bExt.original_session_start as string | null) ?? null;
+
+        const isMentorCancelledChoicePending =
+          b.status === "cancelled" &&
+          cancelledByRole === "mentor" &&
+          cancellationOutcome === "mentor_cancelled_choice_pending";
 
         const uiStatus: StudentBooking["status"] =
           b.status === "in_progress"
             ? "Ready to Join"
+            : isMentorCancelledChoicePending || isHeld
+            ? "Needs Decision"
             : b.status === "confirmed"
             ? "Upcoming"
             : b.status === "completed"
             ? "Completed"
             : b.status === "cancelled" || b.status === "refunded"
             ? "Cancelled"
-            : isHeld
-            ? "Needs Decision"
             : "Upcoming";
 
         const uiPaymentStatus: StudentBooking["paymentStatus"] =
-          b.payment_status === "refunded"
+          matchedRefund?.status === "completed"
             ? "Refund Completed"
+            : matchedRefund && (matchedRefund.status === "initiated" || matchedRefund.status === "processing")
+            ? "Refund Initiated"
+            : cancellationOutcome === "mentor_cancelled_refunded" ||
+              cancellationOutcome === "student_cancelled_full_refund" ||
+              cancellationOutcome === "admin_cancelled_full_refund" ||
+              b.payment_status === "refunded"
+            ? "Refund Initiated"
             : b.payment_status === "captured"
             ? "Payment Verified"
             : "Payment Pending";
@@ -324,6 +365,8 @@ export function StudentPortalShell({
           bookingRef: b.booking_ref,
           serviceId: b.service_code,
           mode: b.booking_ref.includes("SM") ? "Smart Match" : "Direct",
+          smartMatchRequestId: matchedSmartMatch?.id,
+          smartMatchStage: matchedSmartMatch?.status,
           mentorId: b.mentor_id,
           mentorName:
             cp?.full_name ||
@@ -352,6 +395,24 @@ export function StudentPortalShell({
           isHeld,
           holdExpiresAt: b.hold_expires_at || undefined,
           sessionStartIso: b.session_start,
+          rescheduleCount,
+          rescheduledAt,
+          originalSessionStartIso,
+          cancelledByRole,
+          cancellationOutcome,
+          cancellationReason,
+          refundTracking: matchedRefund
+            ? {
+                id: matchedRefund.id,
+                amountPaise: matchedRefund.amount_paise,
+                status: matchedRefund.status,
+                providerRefundId: matchedRefund.provider_refund_id,
+                refundArn: matchedRefund.refund_arn,
+                reason: matchedRefund.reason,
+                createdAt: matchedRefund.created_at,
+                updatedAt: matchedRefund.updated_at,
+              }
+            : null,
           hasReviewed: reviewedBookingIds.has(b.id),
           listedPricePaise: svc.listPricePaise,
           appliedDiscountLabel:
@@ -801,56 +862,121 @@ export function StudentPortalShell({
     handleNavigate("bookings");
   };
 
-  const handleChooseFallbackSlot = (bookingId: string) => {
+  const handleChooseFallbackSlot = async (bookingId: string) => {
     const booking = bookings.find((b) => b.id === bookingId);
-    const mentorName = booking?.fallbackAlternativeSlot?.mentorName ?? "your verified mentor";
-    setBookings((prev) =>
-      prev.map((b) =>
-        b.id !== bookingId || !b.fallbackAlternativeSlot
-          ? b
-          : {
-              ...b,
-              status: "Upcoming",
-              smartMatchStage: "Mentor accepted",
-              mentorName: b.fallbackAlternativeSlot.mentorName,
-              mentorVerificationLabel: b.fallbackAlternativeSlot.mentorVerificationLabel,
-              dateLabel: b.fallbackAlternativeSlot.dateLabel,
-              timeLabel: b.fallbackAlternativeSlot.timeLabel,
-              timeline: [
-                ...b.timeline,
-                {
-                  timestamp: "Just now (IST)",
-                  label: `Student explicitly confirmed open slot with ${b.fallbackAlternativeSlot.mentorName}`,
-                },
-              ],
-            }
-      )
-    );
-    showToast("success", "Alternative Open Slot Confirmed", `Your session with ${mentorName} is confirmed.`);
+    if (!booking?.smartMatchRequestId) {
+      showToast("warning", "Smart Match Record Unavailable", "Unable to locate the Smart Match request ID.");
+      return;
+    }
+    try {
+      const res = await fetch("/api/smart-match/timeout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId: booking.smartMatchRequestId, choice: "choose_open_slot" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast("danger", "Could Not Switch Slot", json.error || "Unable to confirm alternative slot.");
+        return;
+      }
+      await reloadStudentPortal();
+      showToast("success", "Alternative Open Slot Selected", "Pick your preferred open slot to lock in your session.");
+    } catch {
+      showToast("danger", "Network Error", "Could not confirm open slot right now.");
+    }
   };
 
-  const handleChooseFallbackRefund = (bookingId: string) => {
-    setBookings((prev) =>
-      prev.map((b) =>
-        b.id === bookingId
-          ? {
-              ...b,
-              status: "Cancelled",
-              smartMatchStage: "Refund requested",
-              paymentStatus: "Refund Initiated",
-              reportStatus: "Not applicable",
-              timeline: [
-                ...b.timeline,
-                {
-                  timestamp: "Just now (IST)",
-                  label: "Student explicitly selected 100% full refund after 2h Smart Match timeout",
-                },
-              ],
-            }
-          : b
-      )
-    );
-    showToast("info", "100% Full Refund Initiated", "Refund initiation recorded; settlement follows provider confirmation.");
+  const handleChooseFallbackRefund = async (bookingId: string) => {
+    const booking = bookings.find((b) => b.id === bookingId);
+    if (!booking?.smartMatchRequestId) {
+      showToast("warning", "Smart Match Record Unavailable", "Unable to locate the Smart Match request ID.");
+      return;
+    }
+    try {
+      const res = await fetch("/api/smart-match/timeout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId: booking.smartMatchRequestId, choice: "refund" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast("danger", "Refund Request Failed", json.error || "Unable to initiate refund.");
+        return;
+      }
+      await reloadStudentPortal();
+      showToast("info", "100% Full Refund Initiated", "Refund status bar updated on your booking card.");
+    } catch {
+      showToast("danger", "Network Error", "Could not request refund right now.");
+    }
+  };
+
+  const handleStudentRescheduleBooking = async (
+    bookingId: string,
+    newSessionStart: string,
+    newSessionEnd: string,
+    newSlotId?: string | null
+  ): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await fetch("/api/bookings/reschedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingId,
+          newSessionStart,
+          newSessionEnd,
+          newSlotId: newSlotId || null,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        const msg = json.error || "Unable to reschedule booking.";
+        showToast("danger", "Reschedule Declined", msg);
+        return { ok: false, error: msg };
+      }
+      await reloadStudentPortal();
+      showToast(
+        "success",
+        "Session Rescheduled",
+        "Your booking moved to the new IST slot with ₹0 extra charge."
+      );
+      return { ok: true };
+    } catch {
+      const msg = "Network error while rescheduling booking.";
+      showToast("danger", "Network Error", msg);
+      return { ok: false, error: msg };
+    }
+  };
+
+  const handleMentorCancelledChoice = async (
+    bookingId: string,
+    choice: "refund" | "reschedule_credit"
+  ): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await fetch("/api/cancellation/choice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId, choice }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = json.error || "Unable to record your choice.";
+        showToast("danger", "Action Failed", msg);
+        return { ok: false, error: msg };
+      }
+      await reloadStudentPortal();
+      showToast(
+        choice === "refund" ? "info" : "success",
+        choice === "refund" ? "100% Refund Requested" : "Free Reschedule Credit Claimed",
+        choice === "refund"
+          ? "Razorpay refund initiated; track settlement steps on your booking card."
+          : "Pick any open slot with ₹0 extra payment."
+      );
+      return { ok: true };
+    } catch {
+      const msg = "Network error while submitting cancellation choice.";
+      showToast("danger", "Network Error", msg);
+      return { ok: false, error: msg };
+    }
   };
 
   const handleCancelBooking = async (bookingId: string) => {
@@ -1704,6 +1830,8 @@ export function StudentPortalShell({
                 onChooseFallbackSlot={handleChooseFallbackSlot}
                 onChooseFallbackRefund={handleChooseFallbackRefund}
                 onStudentCancelBooking={handleCancelBooking}
+                onStudentRescheduleBooking={handleStudentRescheduleBooking}
+                onChooseMentorCancelledOption={handleMentorCancelledChoice}
                 onSubmitPostSessionIssue={handleSubmitPostSessionIssue}
                 onJoinSessionToast={(ref) =>
                   showToast(
