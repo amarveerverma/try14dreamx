@@ -530,7 +530,7 @@ export function ServiceInterviewClient({
             </h1>
             <p className="text-xs text-[#66666f] leading-relaxed">
               You will answer {blueprint.questions.length} realistic candidate scenarios designed specifically for{" "}
-              <strong>{serviceCode}</strong>. Transcripts are stored securely in your DreamX mentor record, evaluated server-side by Gemini AI across Technical Rigor (40%), Coaching Clarity (35%), and Hiring-Bar Alignment (25%), and audited by Trust Desk reviewers if needed.
+              <strong>{serviceCode}</strong>. Transcripts are stored securely in your DreamX mentor record, evaluated server-side by the DreamX Evaluation Engine across Technical Rigor (40%), Coaching Clarity (35%), and Hiring-Bar Alignment (25%), and audited by Trust Desk reviewers if needed.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="p-3.5 rounded-xl bg-[#fafafc] border border-[#e7e7eb]">
@@ -724,7 +724,7 @@ export function ServiceInterviewClient({
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      Evaluating with Gemini AI...
+                      Evaluating...
                     </>
                   ) : (
                     <>

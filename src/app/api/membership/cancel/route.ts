@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { Database } from "@/lib/supabase/types";
+import { isRazorpayConfigured, RazorpayPaymentAdapter } from "@/lib/payments/adapter";
 
 export async function POST() {
   try {
@@ -37,6 +38,30 @@ export async function POST() {
         { error: "Authentication required to manage membership." },
         { status: 401 }
       );
+    }
+
+    // If backed by a Razorpay Subscription ID, cancel at cycle end cleanly in Razorpay
+    const { data: activeSub } = await supabase
+      .from("user_subscriptions")
+      .select("provider_subscription_id")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (
+      activeSub?.provider_subscription_id?.startsWith("sub_") &&
+      isRazorpayConfigured()
+    ) {
+      try {
+        await new RazorpayPaymentAdapter().cancelSubscription(
+          activeSub.provider_subscription_id,
+          true
+        );
+      } catch {
+        // Proceed with DB cycle-end cancellation even if Razorpay sub already cancelled
+      }
     }
 
     // Call cancel_membership_subscription stored procedure

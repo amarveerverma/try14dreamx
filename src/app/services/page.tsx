@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { launchRazorpayCheckout } from "@/lib/payments/razorpay-client";
 
 interface ServiceCardData {
   id: string;
@@ -310,41 +311,47 @@ export default function ServicesCatalogPage() {
     setPurchaseError(null);
 
     try {
-      const res = await fetch("/api/bundle/purchase", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          serviceCodes: selectedServices.map((s) => s.code),
-          studentId: activeUser.id,
-        }),
+      const serviceCodes = selectedServices.map((s) => s.code);
+      const outcome = await launchRazorpayCheckout<{
+        bundle?: { bundle_ref?: string };
+        message?: string;
+      }>({
+        description: `DreamX Custom 3-Service Bundle (${serviceCodes.join(", ")})`,
+        prefill: {
+          name: activeUser.name,
+          email: activeUser.email,
+          contact: activeUser.phone,
+        },
+        createOrderBody: {
+          purpose: "bundle",
+          serviceCodes,
+        },
+        verifyBody: {
+          purpose: "bundle",
+          serviceCodes,
+        },
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        if (res.status === 401) {
-          if (typeof window !== "undefined") {
-            localStorage.setItem(
-              "dreamx_pending_bundle",
-              JSON.stringify(selectedServices.map((s) => s.code))
-            );
-          }
-          router.push(`/login?redirect=${encodeURIComponent("/services?auto_open=bundle")}`);
-          return;
-        }
-        setPurchaseError(data.error || "Failed to initiate escrow checkout.");
-      } else {
-        if (typeof window !== "undefined") {
-          localStorage.removeItem("dreamx_pending_bundle");
-        }
-        setPurchaseSuccess(
-          data.message ||
-            `Bundle ${data.bundle?.bundle_ref || ""} confirmed! 3 session credits added to your vault under 80% Escrow Guarantee.`
-        );
-        setTimeout(() => {
-          setIsModalOpen(false);
-          router.push("/dashboard/bookings?bundle=confirmed");
-        }, 1800);
+      if (outcome.status === "cancelled") {
+        setPurchaseError("Payment cancelled. Select Pay whenever you are ready to complete bundle checkout.");
+        return;
       }
+      if (outcome.status === "failed") {
+        setPurchaseError(outcome.error);
+        return;
+      }
+
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("dreamx_pending_bundle");
+      }
+      setPurchaseSuccess(
+        outcome.data?.message ||
+          `Bundle ${outcome.data?.bundle?.bundle_ref || ""} confirmed! 3 session credits added to your vault under 80% Escrow Guarantee.`
+      );
+      setTimeout(() => {
+        setIsModalOpen(false);
+        router.push("/dashboard/bookings?bundle=confirmed");
+      }, 1800);
     } catch (err: unknown) {
       setPurchaseError(err instanceof Error ? err.message : "Network error during checkout.");
     } finally {

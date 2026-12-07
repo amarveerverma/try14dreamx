@@ -251,7 +251,7 @@ export function Step7Qualification({
           AI Service Qualification
         </h2>
         <p className="text-xs sm:text-sm text-[#66666f] mt-1">
-          Each selected service is evaluated server-side by Gemini AI across Technical Rigor (40%), Coaching Clarity (35%), and Hiring-Bar Alignment (25%). Scores &ge;
+          Each selected service is evaluated server-side by the DreamX Evaluation Engine across Technical Rigor (40%), Coaching Clarity (35%), and Hiring-Bar Alignment (25%). Scores &ge;
           {AI_QUALIFICATION_THRESHOLDS.autoApproveScore}% auto-approve; 70–84% route to Trust Desk human review; &lt;70% trigger a{" "}
           {AI_QUALIFICATION_THRESHOLDS.retakeCooldownDays}-day retake cooldown.
         </p>
@@ -710,7 +710,7 @@ export function Step7Qualification({
                           {submittingEval ? (
                             <>
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              <span>Evaluating with Gemini...</span>
+                              <span>Evaluating...</span>
                             </>
                           ) : (
                             <>

@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { launchRazorpayCheckout } from "@/lib/payments/razorpay-client";
 import { PUBLIC_MENTOR_DISPLAY_RULES } from "@/config/advancement";
 import type { ServiceCode } from "@/lib/supabase/types";
 import {
@@ -101,6 +102,7 @@ interface HeldBookingOrder {
   holdExpiresAt?: string;
   provider: string;
   orderId: string;
+  keyId?: string;
   paymentSessionId?: string;
   checkoutUrl?: string;
 }
@@ -259,8 +261,9 @@ export function MentorProfileView({
         bookingRef,
         amountPaise: Number(data.amountPaise || selectedService.pricePaise),
         holdExpiresAt: data.holdExpiresAt,
-        provider: data.paymentOrder?.provider || "cashfree",
+        provider: data.paymentOrder?.provider || "razorpay",
         orderId: data.paymentOrder?.orderId || bookingRef,
+        keyId: data.paymentOrder?.keyId,
         paymentSessionId: data.paymentOrder?.paymentSessionId,
         checkoutUrl: data.paymentOrder?.checkoutUrl,
       };
@@ -276,6 +279,63 @@ export function MentorProfileView({
       });
     } finally {
       setClaiming(false);
+    }
+  };
+
+  const handlePayWithRazorpay = async () => {
+    if (!heldOrder) return;
+    setClaimMsg(null);
+    setConfirming(true);
+    try {
+      const outcome = await launchRazorpayCheckout({
+        description: `${selectedService?.title || "Mentorship Session"} (${heldOrder.bookingRef})`,
+        prefill: {
+          name: user?.name,
+          email: user?.email,
+          contact: user?.phone,
+        },
+        preCreated: {
+          mode: "order",
+          order_id: heldOrder.orderId,
+          amount: heldOrder.amountPaise,
+          currency: "INR",
+          key_id: heldOrder.keyId,
+        },
+        verifyBody: {
+          purpose: "booking",
+          bookingId: heldOrder.bookingId,
+        },
+      });
+
+      if (outcome.status === "cancelled") {
+        setClaimMsg({
+          type: "error",
+          text: `Payment cancelled. Slot hold (${heldOrder.bookingRef}) remains active until expiry — click Pay when ready.`,
+        });
+        return;
+      }
+      if (outcome.status === "failed") {
+        setClaimMsg({
+          type: "error",
+          text: outcome.error,
+        });
+        return;
+      }
+
+      const ref = heldOrder.bookingRef;
+      setConfirmedRef(ref);
+      setHeldOrder(null);
+      setClaimMsg({
+        type: "success",
+        text: `Payment verified & booking confirmed! Reference: ${ref}. Manage this session in your Student Dashboard.`,
+      });
+    } catch (err: unknown) {
+      setClaimMsg({
+        type: "error",
+        text: err instanceof Error ? err.message : "Payment verification failed.",
+      });
+    } finally {
+      setConfirming(false);
     }
   };
 
@@ -785,6 +845,23 @@ export function MentorProfileView({
                         </>
                       )}
                     </button>
+                  ) : heldOrder.provider === "razorpay" ? (
+                    <button
+                      type="button"
+                      disabled={confirming}
+                      onClick={handlePayWithRazorpay}
+                      className="w-full py-2.5 rounded-xl bg-[#5145cd] hover:bg-[#4336be] text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      {confirming ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" /> Verifying Razorpay Payment...
+                        </>
+                      ) : (
+                        <>
+                          <CreditCard className="w-4 h-4" /> Pay ₹{Math.round(heldOrder.amountPaise / 100)} &amp; Confirm Booking
+                        </>
+                      )}
+                    </button>
                   ) : (
                     <div className="space-y-2">
                       {heldOrder.checkoutUrl ? (
@@ -792,7 +869,7 @@ export function MentorProfileView({
                           href={heldOrder.checkoutUrl}
                           className="w-full py-2.5 rounded-xl bg-[#5145cd] hover:bg-[#4336be] text-white text-xs font-bold inline-flex items-center justify-center gap-2"
                         >
-                          <CreditCard className="w-4 h-4" /> Proceed to Cashfree Checkout
+                          <CreditCard className="w-4 h-4" /> Proceed to Checkout
                         </a>
                       ) : (
                         <Link

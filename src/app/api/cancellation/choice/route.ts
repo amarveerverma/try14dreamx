@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { Database } from "@/lib/supabase/types";
+import { executeRazorpayRefund } from "@/lib/payments/razorpay-refund";
 
 export async function POST(req: NextRequest) {
   try {
@@ -66,7 +67,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json(choiceResult);
+    const resObj =
+      choiceResult && typeof choiceResult === "object"
+        ? (choiceResult as Record<string, unknown>)
+        : {};
+    const amountPaise = Number(resObj.amount_paise || 0);
+    const razorpayRefund =
+      choice === "refund" && amountPaise > 0
+        ? await executeRazorpayRefund({
+            bookingId,
+            refundId: resObj.refund_id ? String(resObj.refund_id) : null,
+            amountPaise,
+            reason: "Mentor cancellation student refund choice",
+          })
+        : null;
+
+    return NextResponse.json({
+      ...resObj,
+      razorpayRefund,
+    });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to record choice.";
     return NextResponse.json({ error: message }, { status: 500 });

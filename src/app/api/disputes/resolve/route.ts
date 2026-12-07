@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { Database } from "@/lib/supabase/types";
+import { executeRazorpayRefund } from "@/lib/payments/razorpay-refund";
 
 export async function POST(req: NextRequest) {
   try {
@@ -68,7 +69,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json(resolutionResult);
+    const resObj =
+      resolutionResult && typeof resolutionResult === "object"
+        ? (resolutionResult as Record<string, unknown>)
+        : {};
+    const refundPaise = Number(resObj.refund_paise || 0);
+    let razorpayRefund = null;
+    if (substantiated && refundPaise > 0) {
+      const { data: disputeRow } = await supabase
+        .from("disputes")
+        .select("booking_id")
+        .eq("id", disputeId)
+        .maybeSingle();
+      if (disputeRow?.booking_id) {
+        razorpayRefund = await executeRazorpayRefund({
+          bookingId: disputeRow.booking_id,
+          refundId: resObj.refund_id ? String(resObj.refund_id) : null,
+          amountPaise: refundPaise,
+          reason: `Dispute refund: ${rulingNotes}`,
+        });
+      }
+    }
+
+    return NextResponse.json({
+      ...resObj,
+      razorpayRefund,
+    });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to resolve dispute.";
     return NextResponse.json({ error: message }, { status: 500 });

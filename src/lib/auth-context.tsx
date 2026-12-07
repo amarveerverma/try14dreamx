@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { createClient } from "./supabase/client";
+import { launchRazorpayCheckout } from "./payments/razorpay-client";
 
 export type UserRole = "student" | "mentor" | "admin";
 export type MembershipTier = "free" | "pro" | "elite";
@@ -490,21 +491,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const upgradeMembership = async (tier: "pro" | "elite", annual = false) => {
-    try {
-      const res = await fetch("/api/membership/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          plan: tier,
-          billingCycle: annual ? "yearly" : "monthly",
-        }),
-      });
+    const billingCycle = annual ? "yearly" : "monthly";
+    const outcome = await launchRazorpayCheckout({
+      description: `DreamX ${tier.toUpperCase()} (${annual ? "Annual" : "Monthly"})`,
+      prefill: {
+        name: user?.name,
+        email: user?.email,
+        contact: user?.phone,
+      },
+      createOrderBody: {
+        purpose: "membership",
+        plan: tier,
+        billingCycle,
+      },
+      verifyBody: {
+        purpose: "membership",
+        plan: tier,
+        billingCycle,
+      },
+    });
 
-      if (res.ok && user) {
-        await fetchProfile(user.id, user.email);
-      }
-    } catch (err) {
-      console.warn("Failed to subscribe membership:", err);
+    if (outcome.status === "cancelled") {
+      throw new Error("Payment cancelled before activation.");
+    }
+    if (outcome.status === "failed") {
+      throw new Error(outcome.error);
+    }
+
+    if (user) {
+      await fetchProfile(user.id, user.email);
     }
   };
 

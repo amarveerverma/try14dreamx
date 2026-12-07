@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { isRazorpayConfigured, RazorpayPaymentAdapter } from "@/lib/payments/adapter";
 
 export async function POST(req: NextRequest) {
   try {
@@ -47,7 +48,32 @@ export async function POST(req: NextRequest) {
       preSessionNotes,
       resumeUrl,
       isBundle,
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
     } = body;
+
+    let paymentReference: string | undefined;
+    if (isRazorpayConfigured() && process.env.PAYMENT_PROVIDER !== "test_mode") {
+      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+        return NextResponse.json(
+          { error: "Verified Razorpay escrow payment is required to dispatch Smart Match." },
+          { status: 400 }
+        );
+      }
+      const validSig = new RazorpayPaymentAdapter().verifyOrderSignature({
+        orderId: String(razorpay_order_id),
+        paymentId: String(razorpay_payment_id),
+        signature: String(razorpay_signature),
+      });
+      if (!validSig) {
+        return NextResponse.json(
+          { error: "Invalid Razorpay payment signature." },
+          { status: 400 }
+        );
+      }
+      paymentReference = String(razorpay_payment_id);
+    }
 
     if (!serviceCode) {
       return NextResponse.json(
@@ -89,6 +115,7 @@ export async function POST(req: NextRequest) {
         p_target_role: targetRole || null,
         p_pre_session_notes: preSessionNotes || null,
         p_resume_url: resumeUrl || null,
+        p_payment_reference: paymentReference || null,
       }
     );
 

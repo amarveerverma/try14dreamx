@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { executeRazorpayRefund } from "@/lib/payments/razorpay-refund";
 
 export async function POST(req: NextRequest) {
   try {
@@ -66,7 +67,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json(result);
+    const resObj =
+      result && typeof result === "object"
+        ? (result as Record<string, unknown>)
+        : {};
+    const amountPaise = Number(resObj.amount_paise || 0);
+    const razorpayRefund =
+      choice === "refund" && amountPaise > 0
+        ? await executeRazorpayRefund({
+            requestId,
+            amountPaise,
+            reason: "Smart Match 2-Hour Timeout refund",
+          })
+        : null;
+
+    return NextResponse.json({
+      ...resObj,
+      razorpayRefund,
+    });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to resolve Smart Match timeout.";
     return NextResponse.json({ error: message }, { status: 500 });

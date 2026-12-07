@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { launchRazorpayCheckout } from "@/lib/payments/razorpay-client";
 import {
   type PublicDirectoryMentor,
   type HydratedBookingSlot,
@@ -44,10 +45,6 @@ function getIstDateOffsetIso(daysAhead: number): string {
 
 function createTestPaymentRef(orderId: string): string {
   return `test_pay_${orderId}_${Date.now()}`;
-}
-
-function redirectExternalCheckout(url: string): void {
-  window.location.assign(url);
 }
 
 export interface BookingConfirmationPayload {
@@ -301,10 +298,33 @@ export function StudentBookingModal({
           if (!confirmRes.ok) {
             throw new Error(confirmData?.error || "Payment confirmation failed.");
           }
+        } else if (provider === "razorpay") {
+          setVerifyingMsg("Opening Razorpay Checkout...");
+          const rzpOutcome = await launchRazorpayCheckout({
+            description: `${service.name} (${claimData.bookingRef})`,
+            preCreated: {
+              mode: "order",
+              order_id: orderId,
+              amount: Number(claimData.amountPaise || pricing.payablePaise),
+              currency: "INR",
+              key_id: claimData.paymentOrder?.keyId,
+            },
+            verifyBody: {
+              purpose: "booking",
+              bookingId: claimData.bookingId,
+            },
+            onStageChange: setVerifyingMsg,
+          });
+          if (rzpOutcome.status === "cancelled") {
+            throw new Error("Payment cancelled. Your slot hold remains active for 10 minutes under My Bookings.");
+          }
+          if (rzpOutcome.status === "failed") {
+            throw new Error(rzpOutcome.error);
+          }
         } else {
           onClose();
           if (claimData.paymentOrder?.checkoutUrl) {
-            redirectExternalCheckout(claimData.paymentOrder.checkoutUrl);
+            window.location.assign(claimData.paymentOrder.checkoutUrl);
           } else {
             router.push(`/dashboard/bookings?order_id=${encodeURIComponent(orderId)}`);
           }
@@ -326,21 +346,30 @@ export function StudentBookingModal({
         });
         onClose();
       } else {
-        setVerifyingMsg("Dispatching Smart Match Wave 1 to verified mentors...");
-        const smRes = await fetch("/api/smart-match/request", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        setVerifyingMsg("Opening Razorpay Escrow Checkout for Smart Match...");
+        const smOutcome = await launchRazorpayCheckout<{
+          smartMatch?: { request_id?: string; request_ref?: string };
+        }>({
+          description: `Smart Match Escrow — ${service.name}`,
+          createOrderBody: {
+            purpose: "smart_match",
             serviceCode: service.id,
-            amountPaise: pricing.payablePaise,
+          },
+          verifyBody: {
+            purpose: "smart_match",
+            serviceCode: service.id,
             preferredWindows,
-          }),
+          },
+          onStageChange: setVerifyingMsg,
         });
-        const smData = await smRes.json();
-        if (!smRes.ok) {
-          throw new Error(smData?.error || "Failed to dispatch Smart Match request.");
+        if (smOutcome.status === "cancelled") {
+          throw new Error("Smart Match checkout cancelled. No mentors were dispatched.");
+        }
+        if (smOutcome.status === "failed") {
+          throw new Error(smOutcome.error);
         }
 
+        const smData = smOutcome.data?.smartMatch || {};
         onBookingConfirmed({
           bookingId: smData.request_id,
           bookingRef: smData.request_ref,
@@ -352,7 +381,7 @@ export function StudentBookingModal({
           listedPricePaise: pricing.subtotalPaise,
           appliedDiscountLabel: pricing.appliedLabel,
           discountPaise: pricing.discountPaise,
-          finalPaidPaise: Number(smData.amountPaise || pricing.payablePaise),
+          finalPaidPaise: pricing.payablePaise,
         });
         onClose();
       }

@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { createClient } from "@/lib/supabase/client";
+import { launchRazorpayCheckout } from "@/lib/payments/razorpay-client";
 import {
   LayoutDashboard,
   Compass,
@@ -916,17 +917,28 @@ export function StudentPortalShell({
 
   const handleCompleteHeldCheckout = async (booking: StudentBooking) => {
     try {
-      const res = await fetch("/api/checkout/confirm", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const outcome = await launchRazorpayCheckout({
+        description: `Held Session Checkout (${booking.bookingRef})`,
+        prefill: {
+          name: user?.name,
+          email: user?.email,
+          contact: user?.phone,
+        },
+        createOrderBody: {
+          purpose: "booking",
           bookingId: booking.id,
-          paymentReference: `PAY-RESUME-${Date.now()}`,
-        }),
+        },
+        verifyBody: {
+          purpose: "booking",
+          bookingId: booking.id,
+        },
       });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast("warning", "Checkout Not Completed", json.error || "Requires active payment verification.");
+      if (outcome.status === "cancelled") {
+        showToast("warning", "Checkout Cancelled", "Payment was dismissed before completion.");
+        return;
+      }
+      if (outcome.status === "failed") {
+        showToast("danger", "Payment Failed", outcome.error);
         return;
       }
       await reloadStudentPortal();
@@ -1074,21 +1086,53 @@ export function StudentPortalShell({
   };
 
   const handleChangeMembership = async (tier: "Free" | "Pro" | "Elite", interval: "monthly" | "annual") => {
-    const res = await fetch("/api/membership/subscribe", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        plan: tier.toLowerCase(),
-        billingCycle: interval === "annual" ? "yearly" : "monthly",
-      }),
+    const planSlug = tier.toLowerCase();
+    const billingCycle = interval === "annual" ? "yearly" : "monthly";
+
+    if (planSlug === "free") {
+      const res = await fetch("/api/membership/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: "free", billingCycle }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast("danger", "Membership Change Failed", json.error || "Unable to update membership.");
+        return;
+      }
+      await reloadStudentPortal();
+      showToast("success", "Switched to Free Plan", json.message);
+      return;
+    }
+
+    const outcome = await launchRazorpayCheckout<{ message?: string }>({
+      description: `DreamX ${tier} Membership (${interval === "annual" ? "Annual" : "Monthly"})`,
+      prefill: {
+        name: user?.name,
+        email: user?.email,
+        contact: user?.phone,
+      },
+      createOrderBody: {
+        purpose: "membership",
+        plan: planSlug,
+        billingCycle,
+      },
+      verifyBody: {
+        purpose: "membership",
+        plan: planSlug,
+        billingCycle,
+      },
     });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      showToast("danger", "Membership Change Failed", json.error || "Unable to update membership.");
+    if (outcome.status === "cancelled") {
+      showToast("info", "Checkout Cancelled", "Membership upgrade was cancelled.");
+      return;
+    }
+    if (outcome.status === "failed") {
+      showToast("danger", "Membership Payment Failed", outcome.error);
       return;
     }
     await reloadStudentPortal();
-    showToast("success", `Switched to ${tier} Plan`, json.message);
+    showToast("success", `Switched to ${tier} Plan`, outcome.data?.message || "Membership active.");
   };
 
   const handleToggleCancelRenewal = async () => {

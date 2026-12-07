@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { launchRazorpayCheckout } from "@/lib/payments/razorpay-client";
 
 interface ServiceItem {
   id: string;
@@ -221,22 +222,39 @@ export default function MembershipPage() {
   const appliedDiscountPct = serverPricing ? serverPricing.discountPercentage : isBundleUnlocked ? 5 : 0;
 
   const handlePurchaseBundle = async () => {
+    if (!user) {
+      router.push(`/login?redirect=${encodeURIComponent("/membership")}`);
+      return;
+    }
     setIsPurchasing(true);
     try {
       const selectedCodes = selectedItems.map((i) => i.code);
-      const res = await fetch("/api/bundle/purchase", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const outcome = await launchRazorpayCheckout<{ message?: string }>({
+        description: `DreamX 3-Service Bundle (${selectedCodes.join(", ")})`,
+        prefill: {
+          name: user.name,
+          email: user.email,
+          contact: user.phone,
+        },
+        createOrderBody: {
+          purpose: "bundle",
           serviceCodes: selectedCodes,
-        }),
+        },
+        verifyBody: {
+          purpose: "bundle",
+          serviceCodes: selectedCodes,
+        },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error || "Failed to purchase bundle.");
+      if (outcome.status === "cancelled") {
+        showToast("Checkout cancelled. Bundle not purchased.");
+      } else if (outcome.status === "failed") {
+        showToast(outcome.error);
       } else {
         setIsCheckoutModalOpen(false);
-        showToast(data.message || "Bundle purchased! 3 session credits added to your vault.");
+        showToast(
+          outcome.data?.message ||
+            "Bundle purchased! 3 session credits added to your vault."
+        );
       }
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : "Error purchasing bundle.");
