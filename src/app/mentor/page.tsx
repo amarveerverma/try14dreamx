@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/client";
 import { MentorModal } from "@/components/mentor/MentorModal";
 import { StatusBadge } from "@/components/mentor/StatusBadge";
 import { parseSmartMatchWindows } from "@/lib/mentors/smart-match-windows";
+import { AnimatePresence, motion } from "framer-motion";
+import { PageTransition, ShimmerCardSkeleton } from "@/components/ui/motion";
 import {
   AccountStandingActionItem,
   DEFAULT_MENTOR_PROFILE,
@@ -1751,18 +1753,18 @@ function MentorConsoleContent() {
       : "/mentors";
 
   return (
-    <div className="min-h-screen w-full bg-[#fafafc] text-[#171717] flex">
+    <div className="min-h-screen w-full bg-[#FCFCFD] text-[#0F172A] flex">
       {/* Left Navigation Sidebar (Crisp White SaaS Panel) */}
       <aside
         className={`${
           sidebarCollapsed ? "w-20" : "w-64"
-        } shrink-0 border-r border-[#e7e7eb] bg-white flex flex-col justify-between transition-all duration-200 hidden md:flex`}
+        } shrink-0 border-r border-[#E2E8F0] bg-white flex flex-col justify-between transition-all duration-200 hidden md:flex`}
       >
         <div>
           {/* Brand Header */}
-          <div className="h-16 px-4 border-b border-[#e7e7eb] flex items-center justify-between">
+          <div className="h-16 px-4 border-b border-[#E2E8F0] flex items-center justify-between">
             <Link href="/mentor" className="flex items-center gap-2.5 min-w-0">
-              <div className="h-8 w-8 rounded-lg bg-[#5145cd] flex items-center justify-center text-white font-bold text-xs shrink-0">
+              <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-xs shadow-[#6366F1]/25">
                 DX
               </div>
               {!sidebarCollapsed && (
@@ -1800,16 +1802,16 @@ function MentorConsoleContent() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`w-full flex items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                  className={`tactile w-full flex items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
                     isActive
-                      ? "bg-[#eef0ff] text-[#5145cd] font-semibold"
-                      : "text-[#66666f] hover:bg-[#fafafc] hover:text-[#171717]"
+                      ? "bg-[#EEF2FF] text-[#6366F1] font-semibold"
+                      : "text-[#475569] hover:bg-[#F9F9FB] hover:text-[#0F172A]"
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
-                        isActive ? "text-[#5145cd]" : "text-zinc-400"
+                        isActive ? "text-[#6366F1]" : "text-zinc-400"
                       }`}
                     />
                     {!sidebarCollapsed && (
@@ -1817,7 +1819,7 @@ function MentorConsoleContent() {
                     )}
                   </span>
                   {!sidebarCollapsed && item.badge ? (
-                    <span className="rounded-full bg-[#5145cd] px-2 py-0.5 text-[10px] font-bold text-white">
+                    <span className="rounded-full bg-[#6366F1] px-2 py-0.5 text-[10px] font-bold text-white">
                       {item.badge}
                     </span>
                   ) : null}
@@ -2022,14 +2024,13 @@ function MentorConsoleContent() {
         {/* Workspace Canvas */}
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
           {isLoadingWorkspace ? (
-            <div className="rounded-xl bg-white border border-[#e7e7eb] p-12 flex flex-col items-center justify-center space-y-3">
-              <div className="h-8 w-8 border-2 border-[#5145cd] border-t-transparent rounded-full animate-spin" />
-              <p className="text-xs font-medium text-[#66666f]">
-                Loading live Mentor Operating System records...
-              </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3].map((k) => (
+                <ShimmerCardSkeleton key={k} />
+              ))}
             </div>
           ) : (
-            <>
+            <PageTransition transitionKey={activeTab}>
               {activeTab === "overview" && (
                 <OverviewView
                   profile={profile}
@@ -2184,7 +2185,7 @@ function MentorConsoleContent() {
                   onToast={(msg, tone) => showToast(msg, tone || "info")}
                 />
               )}
-            </>
+            </PageTransition>
           )}
         </main>
       </div>
@@ -2217,27 +2218,35 @@ function MentorConsoleContent() {
       </MentorModal>
 
       {/* Toast Notification */}
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl border border-[#e7e7eb] bg-white px-4 py-3 shadow-lg text-xs font-medium text-[#171717]">
-          <CheckCircle2
-            className={`h-4 w-4 shrink-0 ${
-              toast.tone === "danger"
-                ? "text-rose-600"
-                : toast.tone === "warning"
-                ? "text-amber-600"
-                : "text-emerald-600"
-            }`}
-          />
-          <span>{toast.message}</span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="text-zinc-400 hover:text-[#171717] ml-1"
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.2 }}
+            className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 shadow-lg text-xs font-medium text-[#0F172A]"
           >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+            <CheckCircle2
+              className={`h-4 w-4 shrink-0 ${
+                toast.tone === "danger"
+                  ? "text-rose-600"
+                  : toast.tone === "warning"
+                  ? "text-amber-600"
+                  : "text-emerald-600"
+              }`}
+            />
+            <span>{toast.message}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="tactile text-zinc-400 hover:text-[#0F172A] ml-1 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

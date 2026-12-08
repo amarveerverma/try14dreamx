@@ -576,7 +576,7 @@ export function ServiceDetailClient({ service }: { service: Service }) {
                           key={d.iso}
                           type="button"
                           onClick={() => setSelectedDateIdx(idx)}
-                          className={`flex flex-col items-center py-2 px-1 rounded-xl transition-all cursor-pointer border ${
+                          className={`tactile flex flex-col items-center py-2 px-1 rounded-xl transition-all cursor-pointer border ${
                             selectedDateIdx === idx
                               ? "bg-primary text-on-primary font-bold shadow-xs border-primary"
                               : "bg-surface-container text-on-surface-variant hover:bg-surface-container-highest border-outline-variant/20"
@@ -597,7 +597,7 @@ export function ServiceDetailClient({ service }: { service: Service }) {
                             key={s.time}
                             type="button"
                             onClick={() => setSelectedSlot(s.time)}
-                            className={`p-2.5 rounded-xl text-center text-xs font-bold transition-all cursor-pointer border ${
+                            className={`tactile tactile-target p-2.5 rounded-xl text-center text-xs font-bold transition-all cursor-pointer border ${
                               isSelected
                                 ? "bg-primary/10 text-primary border-2 border-primary shadow-xs"
                                 : "bg-surface-container text-on-surface hover:bg-surface-container-highest border-outline-variant/30"
@@ -673,7 +673,7 @@ export function ServiceDetailClient({ service }: { service: Service }) {
                 <button
                   type="button"
                   onClick={() => setIsCheckoutModalOpen(true)}
-                  className="w-full bg-primary hover:bg-primary-container text-on-primary py-3.5 px-6 rounded-xl font-bold text-sm transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 group cursor-pointer"
+                  className="tactile tactile-target w-full bg-[#6366F1] hover:bg-[#4F46E5] text-white py-3.5 px-6 rounded-xl font-bold text-sm transition-all shadow-md shadow-[#6366F1]/25 hover:shadow-lg flex items-center justify-center gap-2 group cursor-pointer"
                 >
                   <span>Proceed to Razorpay Escrow Checkout</span>
                   <span className="material-symbols-outlined text-[20px] transition-transform group-hover:translate-x-1">arrow_forward</span>

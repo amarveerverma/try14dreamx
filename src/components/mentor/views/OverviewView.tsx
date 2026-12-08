@@ -25,6 +25,7 @@ import {
   getServiceById,
 } from "../types";
 import { StatusBadge } from "../StatusBadge";
+import { MotionCard, AnimatedNumber } from "@/components/ui/motion";
 
 interface OverviewViewProps {
   profile: MentorProfileData;
@@ -80,11 +81,11 @@ export function OverviewView({
   return (
     <div className="space-y-6">
       {/* Top Welcome Card */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-6 shadow-xs relative overflow-hidden">
+      <MotionCard className="p-6 relative overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">
                 Good evening, {profile.displayName}
               </h1>
               {isApplicantMode ? (
@@ -101,7 +102,7 @@ export function OverviewView({
                 </span>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-zinc-600 max-w-2xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#475569] max-w-2xl leading-relaxed">
               {profile.headline}
             </p>
           </div>
@@ -110,15 +111,15 @@ export function OverviewView({
             <button
               type="button"
               onClick={() => onNavigate("availability")}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 transition-colors shadow-2xs"
+              className="tactile tactile-target inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#F9F9FB] transition-colors shadow-2xs cursor-pointer"
             >
-              <Calendar className="w-4 h-4 text-zinc-500" />
+              <Calendar className="w-4 h-4 text-[#475569]" />
               <span>Manage IST Availability</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigate("dispatch")}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#5145cd] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] transition-colors shadow-2xs"
+              className="tactile tactile-target inline-flex items-center gap-1.5 rounded-xl bg-[#6366F1] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#4F46E5] transition-colors shadow-2xs shadow-[#6366F1]/25 cursor-pointer"
             >
               <Zap className="w-4 h-4" />
               <span>Dispatch Queue ({pendingOffers.length})</span>
@@ -138,11 +139,11 @@ export function OverviewView({
             </div>
           </div>
         )}
-      </div>
+      </MotionCard>
 
       {/* Immediate Session Attention Banner */}
       {urgentBooking && (
-        <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/90 via-purple-50/60 to-white p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <MotionCard className="border-[#E6E4FE] bg-gradient-to-r from-[#EEF2FF] via-[#F5F3FF] to-white p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-xl bg-[#5145cd] text-white flex items-center justify-center shrink-0 shadow-xs">
               <Sparkles className="w-5 h-5" />
@@ -168,49 +169,49 @@ export function OverviewView({
           <button
             type="button"
             onClick={() => onNavigate("sessions", urgentBooking.id)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#5145cd] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#4035b3] transition-all shadow-md shrink-0"
+            className="tactile tactile-target inline-flex items-center justify-center gap-2 rounded-xl bg-[#6366F1] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#4F46E5] transition-all shadow-md shadow-[#6366F1]/25 shrink-0 cursor-pointer"
           >
             <span>Open Session Console</span>
             <ArrowRight className="w-4 h-4" />
           </button>
-        </div>
+        </MotionCard>
       )}
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Pending Dispatch */}
-        <div
+        <MotionCard
           onClick={() => onNavigate("dispatch")}
-          className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 shadow-xs hover:border-[#5145cd]/40 hover:shadow-md transition-all cursor-pointer space-y-3"
+          className="p-5 hover:border-[#6366F1]/40 cursor-pointer space-y-3"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-[#475569] uppercase tracking-wider">
               Pending Offers
             </span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-[#5145cd]">
+            <div className="w-8 h-8 rounded-xl bg-[#EEF2FF] border border-[#E6E4FE] flex items-center justify-center text-[#6366F1]">
               <Zap className="w-4 h-4" />
             </div>
           </div>
           <div>
-            <div className="text-2xl font-black text-zinc-900 tracking-tight">
-              {pendingOffers.length}
+            <div className="text-2xl font-black font-mono text-[#0F172A] tracking-tight">
+              <AnimatedNumber value={pendingOffers.length} />
             </div>
-            <p className="text-xs text-zinc-500 mt-1 flex items-center gap-1">
-              <span className="font-semibold text-indigo-600">
+            <p className="text-xs text-[#475569] mt-1 flex items-center gap-1">
+              <span className="font-semibold text-[#6366F1]">
                 {pendingOffers.filter((o) => o.wave === "Wave 1").length} in Wave 1
               </span>
               <span>· Atomic claim</span>
             </p>
           </div>
-        </div>
+        </MotionCard>
 
         {/* Card 2: Upcoming Sessions */}
-        <div
+        <MotionCard
           onClick={() => onNavigate("bookings")}
-          className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 shadow-xs hover:border-[#5145cd]/40 hover:shadow-md transition-all cursor-pointer space-y-3"
+          className="p-5 hover:border-[#6366F1]/40 cursor-pointer space-y-3"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-[#475569] uppercase tracking-wider">
               Upcoming Sessions
             </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
@@ -218,22 +219,22 @@ export function OverviewView({
             </div>
           </div>
           <div>
-            <div className="text-2xl font-black text-zinc-900 tracking-tight">
-              {upcomingBookings.length}
+            <div className="text-2xl font-black font-mono text-[#0F172A] tracking-tight">
+              <AnimatedNumber value={upcomingBookings.length} />
             </div>
-            <p className="text-xs text-zinc-500 mt-1">
+            <p className="text-xs text-[#475569] mt-1">
               Next: {upcomingBookings[0]?.scheduledDate || "None scheduled"}
             </p>
           </div>
-        </div>
+        </MotionCard>
 
         {/* Card 3: Reports Due */}
-        <div
+        <MotionCard
           onClick={() => onNavigate("reports")}
-          className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 shadow-xs hover:border-[#5145cd]/40 hover:shadow-md transition-all cursor-pointer space-y-3"
+          className="p-5 hover:border-[#6366F1]/40 cursor-pointer space-y-3"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-[#475569] uppercase tracking-wider">
               Reports Due (48h SLA)
             </span>
             <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
@@ -241,10 +242,10 @@ export function OverviewView({
             </div>
           </div>
           <div>
-            <div className="text-2xl font-black text-zinc-900 tracking-tight">
-              {dueReports.length}
+            <div className="text-2xl font-black font-mono text-[#0F172A] tracking-tight">
+              <AnimatedNumber value={dueReports.length} />
             </div>
-            <p className="text-xs text-zinc-500 mt-1">
+            <p className="text-xs text-[#475569] mt-1">
               {dueReports.length > 0 ? (
                 <span className="font-semibold text-amber-700">Action needed within SLA</span>
               ) : (
@@ -252,30 +253,34 @@ export function OverviewView({
               )}
             </p>
           </div>
-        </div>
+        </MotionCard>
 
         {/* Card 4: Verified Gross Basis */}
-        <div
+        <MotionCard
           onClick={() => onNavigate("earnings")}
-          className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 shadow-xs hover:border-[#5145cd]/40 hover:shadow-md transition-all cursor-pointer space-y-3"
+          className="p-5 hover:border-[#6366F1]/40 cursor-pointer space-y-3"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-[#475569] uppercase tracking-wider">
               Verified Gross Basis
             </span>
-            <div className="w-8 h-8 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F3FF] border border-[#E6E4FE] flex items-center justify-center text-[#8B5CF6]">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
           <div>
-            <div className="text-2xl font-black text-zinc-900 tracking-tight">
-              {formatINR(totalVerifiedPaise)}
+            <div className="text-2xl font-black font-mono text-[#0F172A] tracking-tight">
+              <AnimatedNumber
+                value={Math.round(totalVerifiedPaise / 100)}
+                prefix="₹"
+                indianFormat
+              />
             </div>
-            <p className="text-xs text-zinc-500 mt-1">
+            <p className="text-xs text-[#475569] mt-1">
               Unreduced by student discounts (PRD §7.3)
             </p>
           </div>
-        </div>
+        </MotionCard>
       </div>
 
       {/* Split Section: Bookings & Dispatch */}

@@ -621,7 +621,7 @@ export default function ServicesCatalogPage() {
                 type="button"
                 onClick={() => setIsModalOpen(true)}
                 disabled={bundleCount !== 3}
-                className={`text-xs font-bold px-4 sm:px-5 py-2.5 rounded-lg transition-all inline-flex items-center gap-2 cursor-pointer ${
+                className={`tactile tactile-target text-xs font-bold px-4 sm:px-5 py-2.5 rounded-lg transition-all inline-flex items-center gap-2 cursor-pointer ${
                   bundleCount === 3
                     ? "bg-primary text-on-primary shadow-md hover:bg-primary-container"
                     : "bg-primary text-on-primary opacity-40 cursor-not-allowed"
@@ -753,10 +753,10 @@ export default function ServicesCatalogPage() {
               return (
                 <article
                   key={svc.code}
-                  className={`bg-surface-container-lowest rounded-2xl shadow-xs p-6 flex flex-col justify-between hover:shadow-md transition-shadow relative border ${
+                  className={`motion-card rounded-2xl p-6 flex flex-col justify-between relative ${
                     svc.isPopular
-                      ? "ring-2 ring-primary/30 border-primary/40"
-                      : "border-outline-variant/40"
+                      ? "ring-2 ring-[#6366F1]/30 border-[#6366F1]/40"
+                      : ""
                   }`}
                 >
                   {svc.isPopular && (

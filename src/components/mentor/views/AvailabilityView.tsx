@@ -3,6 +3,7 @@
 import * as React from "react";
 import { StatusBadge } from "../StatusBadge";
 import { WeeklySlot, DateException, MentorBooking } from "../types";
+import { MotionCard, MotionTabs } from "@/components/ui/motion";
 import { getIstDateOffsetIso } from "@/lib/mentors/smart-match-windows";
 import {
   Calendar,
@@ -282,7 +283,7 @@ export function AvailabilityView({
   return (
     <div className="space-y-6">
       {/* Top Bar */}
-      <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6">
+      <MotionCard className="p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -292,52 +293,36 @@ export function AvailabilityView({
                 tone={weeklyHours > 0 ? "success" : "warning"}
               />
             </div>
-            <h2 className="mt-2 text-lg font-bold text-[#171717]">
+            <h2 className="mt-2 text-lg font-bold text-[#0F172A]">
               Availability Rules & Session Calendar
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-[#66666f]">
+            <p className="mt-1 text-xs sm:text-sm text-[#475569]">
               Manage recurring weekly windows, date-specific blocks or overrides, and inspect upcoming confirmed bookings.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { id: "weekly", label: "Weekly Slots", icon: Clock },
-                { id: "calendar", label: "Month Calendar", icon: LayoutGrid },
-                { id: "agenda", label: "Agenda & Exceptions", icon: List },
-              ] as const
-            ).map((mode) => {
-              const Icon = mode.icon;
-              const active = viewMode === mode.id;
-              return (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() => setViewMode(mode.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold border transition-colors ${
-                    active
-                      ? "bg-[#5145cd] text-white border-[#5145cd]"
-                      : "bg-[#fafafc] text-[#171717] border-[#e7e7eb] hover:bg-zinc-100"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{mode.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <MotionTabs
+            layoutId="mentor-availability-mode-tabs"
+            size="sm"
+            value={viewMode}
+            onChange={(mode) => setViewMode(mode)}
+            items={[
+              { id: "weekly" as const, label: "Weekly Slots", icon: <Clock className="h-3.5 w-3.5" /> },
+              { id: "calendar" as const, label: "Month Calendar", icon: <LayoutGrid className="h-3.5 w-3.5" /> },
+              { id: "agenda" as const, label: "Agenda & Exceptions", icon: <List className="h-3.5 w-3.5" /> },
+            ]}
+          />
         </div>
 
         {/* Standing / Global Booking Mode Switches */}
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-[#e7e7eb]">
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-[#E2E8F0]">
           <button
             type="button"
             onClick={() => setAcceptDirect((v) => !v)}
-            className={`flex items-center justify-between rounded-lg border px-4 py-3 text-left transition-colors ${
+            className={`tactile flex items-center justify-between rounded-lg border px-4 py-3 text-left transition-colors cursor-pointer ${
               acceptDirect
                 ? "border-emerald-200 bg-emerald-50/60"
-                : "border-[#e7e7eb] bg-[#fafafc]"
+                : "border-[#E2E8F0] bg-[#F9F9FB]"
             }`}
           >
             <div>
@@ -358,10 +343,10 @@ export function AvailabilityView({
           <button
             type="button"
             onClick={() => setAcceptSmart((v) => !v)}
-            className={`flex items-center justify-between rounded-lg border px-4 py-3 text-left transition-colors ${
+            className={`tactile flex items-center justify-between rounded-lg border px-4 py-3 text-left transition-colors cursor-pointer ${
               acceptSmart
-                ? "border-indigo-200 bg-indigo-50/60"
-                : "border-[#e7e7eb] bg-[#fafafc]"
+                ? "border-[#E6E4FE] bg-[#EEF2FF]/60"
+                : "border-[#E2E8F0] bg-[#F9F9FB]"
             }`}
           >
             <div>
@@ -405,7 +390,7 @@ export function AvailabilityView({
                 type="button"
                 disabled={goingOnlineBusy}
                 onClick={() => handleGoLiveToday("next3h")}
-                className="rounded-lg bg-[#5145cd] hover:bg-[#4035b3] text-white px-3 py-2 text-xs font-bold shadow-xs disabled:opacity-50 cursor-pointer"
+                className="tactile tactile-target rounded-lg bg-[#6366F1] hover:bg-[#4F46E5] text-white px-3 py-2 text-xs font-bold shadow-xs shadow-[#6366F1]/25 disabled:opacity-50 cursor-pointer"
               >
                 {goingOnlineBusy ? "Opening..." : "Open Next 3 Hours Today"}
               </button>
@@ -413,25 +398,25 @@ export function AvailabilityView({
                 type="button"
                 disabled={goingOnlineBusy}
                 onClick={() => handleGoLiveToday("tonight")}
-                className="rounded-lg border border-indigo-300 bg-white hover:bg-indigo-50 text-[#5145cd] px-3 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                className="tactile tactile-target rounded-lg border border-[#E6E4FE] bg-white hover:bg-[#EEF2FF] text-[#6366F1] px-3 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
               >
                 Open Tonight (19:00–22:00 IST)
               </button>
             </div>
           </div>
         )}
-      </div>
+      </MotionCard>
 
       {/* Mode 1: Recurring Weekly Schedule */}
       {viewMode === "weekly" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-4">
+          <div className="lg:col-span-2 rounded-2xl bg-white border border-[#E2E8F0] p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold text-[#171717]">
+                <h3 className="text-sm font-bold text-[#0F172A]">
                   Recurring Weekly Windows
                 </h3>
-                <p className="text-xs text-[#66666f]">
+                <p className="text-xs text-[#475569]">
                   Students only see enabled windows after buffer & notice guards.
                 </p>
               </div>
@@ -439,7 +424,7 @@ export function AvailabilityView({
                 type="button"
                 disabled={isSavingSlots}
                 onClick={handlePersistWeekly}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-60 transition-colors"
+                className="tactile tactile-target inline-flex items-center gap-1.5 rounded-lg bg-[#6366F1] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4F46E5] disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {isSavingSlots ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

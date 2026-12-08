@@ -16,6 +16,7 @@ import {
   History,
   RefreshCw,
 } from "lucide-react";
+import { MotionCard, MotionTabs, ShimmerCardSkeleton } from "@/components/ui/motion";
 
 interface ApplicationRow {
   id: string;
@@ -307,18 +308,18 @@ export default function AdminVerificationPage() {
   };
 
   return (
-    <div className="p-6 lg:p-8 space-y-6 text-[#171717]">
+    <div className="p-6 lg:p-8 space-y-6 text-[#0F172A]">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-[#e7e7eb] rounded-2xl p-6 shadow-2xs">
+      <MotionCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#5145cd]">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6366F1]">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Trust &amp; Safety Operations</span>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight mt-1">
+          <h1 className="text-2xl font-extrabold tracking-tight mt-1 text-[#0F172A]">
             Mentor Verification &amp; Qualification Desk
           </h1>
-          <p className="text-xs text-[#66666f] mt-1">
+          <p className="text-xs text-[#475569] mt-1">
             Audit corporate credentials, inspect signed Storage proofs, review 70–84% AI assessments, and resolve mentor appeals.
           </p>
         </div>
@@ -327,12 +328,12 @@ export default function AdminVerificationPage() {
           type="button"
           onClick={loadQueue}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#e7e7eb] bg-[#fafafc] hover:bg-white text-xs font-bold cursor-pointer self-start"
+          className="tactile tactile-target inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#E2E8F0] bg-[#F9F9FB] hover:bg-white text-xs font-bold cursor-pointer self-start"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           Refresh Queue
         </button>
-      </div>
+      </MotionCard>
 
       {!hasServiceRoleKey && (
         <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
@@ -358,51 +359,29 @@ export default function AdminVerificationPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setTab("pedigree")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
-            tab === "pedigree"
-              ? "bg-[#5145cd] text-white"
-              : "bg-white border border-[#e7e7eb] text-[#66666f]"
-          }`}
-        >
-          Pedigree Dossiers ({applications.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("qualification")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
-            tab === "qualification"
-              ? "bg-[#5145cd] text-white"
-              : "bg-white border border-[#e7e7eb] text-[#66666f]"
-          }`}
-        >
-          AI Qualification Queue (
-          {assessments.filter((a) => a.status === "review_required").length}{" "}
-          review)
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("appeals")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
-            tab === "appeals"
-              ? "bg-[#5145cd] text-white"
-              : "bg-white border border-[#e7e7eb] text-[#66666f]"
-          }`}
-        >
-          Qualification Appeals (
-          {appeals.filter((a) => a.status === "pending").length} open)
-        </button>
-      </div>
+      <MotionTabs
+        layoutId="admin-verification-tabs"
+        size="sm"
+        value={tab}
+        onChange={(t) => setTab(t)}
+        items={[
+          { id: "pedigree" as const, label: `Pedigree Dossiers (${applications.length})` },
+          {
+            id: "qualification" as const,
+            label: `AI Qualification Queue (${assessments.filter((a) => a.status === "review_required").length} review)`,
+          },
+          {
+            id: "appeals" as const,
+            label: `Qualification Appeals (${appeals.filter((a) => a.status === "pending").length} open)`,
+          },
+        ]}
+      />
 
       {loading ? (
-        <div className="bg-white border border-[#e7e7eb] rounded-2xl p-12 flex flex-col items-center justify-center">
-          <Loader2 className="w-6 h-6 animate-spin text-[#5145cd] mb-2" />
-          <span className="text-xs text-[#66666f] font-mono">
-            Loading verification records...
-          </span>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3].map((k) => (
+            <ShimmerCardSkeleton key={k} />
+          ))}
         </div>
       ) : tab === "pedigree" ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

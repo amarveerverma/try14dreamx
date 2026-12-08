@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import {
   MENTOR_PAYOUT_PERCENT,
   PLATFORM_COMMISSION_PERCENT,
@@ -149,8 +150,31 @@ export function Step10Submission({
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-extrabold text-[#171717]">
-              <CheckCircle2 className="h-5 w-5 text-[#16834a]" />
+            <div className="flex items-center gap-2.5 text-sm font-extrabold text-[#0F172A]">
+              <svg
+                viewBox="0 0 24 24"
+                className="h-6 w-6 text-[#10B981] shrink-0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <motion.circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.45, ease: "easeOut" }}
+                />
+                <motion.path
+                  d="M8.5 12.5 L11 15 L15.8 9.5"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.35, delay: 0.2, ease: "easeOut" }}
+                />
+              </svg>
               <span>
                 Mentor Onboarding Submitted
                 {submitSuccessAppId ? ` (${submitSuccessAppId})` : ""}

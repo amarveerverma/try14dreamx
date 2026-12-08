@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { MotionCard, PageTransition } from "@/components/ui/motion";
 import {
   Mail,
   Lock,
@@ -163,8 +164,8 @@ function MentorLoginContent() {
         </div>
 
         {/* Right Clean White Login Card */}
-        <div className="lg:col-span-6">
-          <div className="bg-white border border-[#e7e7eb] rounded-3xl p-7 sm:p-9 shadow-sm">
+        <PageTransition className="lg:col-span-6">
+          <MotionCard className="bg-white border border-[#E2E8F0] rounded-3xl p-7 sm:p-9 shadow-sm">
             <div className="mb-6">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#5145cd]/10 text-[#5145cd] text-[11px] font-bold uppercase tracking-wider mb-3">
                 <span>Mentor Authentication</span>
@@ -185,7 +186,7 @@ function MentorLoginContent() {
             </div>
 
             {errorMsg && (
-              <div className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2.5">
+              <div className="animate-shake mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
                 <span>{errorMsg}</span>
               </div>
@@ -195,7 +196,7 @@ function MentorLoginContent() {
               type="button"
               onClick={handleGoogleSignIn}
               disabled={oauthLoading || submitting}
-              className="w-full py-2.5 px-4 rounded-xl bg-white border border-[#e7e7eb] hover:bg-[#fafafc] text-[#171717] font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
+              className="tactile tactile-target w-full py-2.5 px-4 rounded-xl bg-white border border-[#E2E8F0] hover:bg-[#F9F9FB] text-[#0F172A] font-semibold text-sm flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"
             >
               {oauthLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-[#5145cd]" />
@@ -290,7 +291,7 @@ function MentorLoginContent() {
               <button
                 type="submit"
                 disabled={submitting || oauthLoading}
-                className="w-full py-3 px-5 rounded-xl bg-[#5145cd] hover:bg-[#4336be] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer disabled:opacity-60"
+                className="tactile tactile-target w-full py-3 px-5 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-60"
               >
                 {submitting ? (
                   <>
@@ -305,8 +306,8 @@ function MentorLoginContent() {
                 )}
               </button>
             </form>
-          </div>
-        </div>
+          </MotionCard>
+        </PageTransition>
       </div>
     </div>
   );

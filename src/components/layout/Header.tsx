@@ -3,12 +3,23 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { Menu, Search, Sparkles, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { openCommandPalette } from "@/components/ui/motion/CommandPalette";
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [scrolled, setScrolled] = React.useState(false);
   const pathname = usePathname();
   const { user, role, isLoading } = useAuth();
+
+  React.useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const isAuthPage =
     pathname === "/login" ||
@@ -28,23 +39,23 @@ export function Header() {
   }
 
   const navLinks = [
-    { name: "How It Works", href: "/how-it-works" },
+    { name: "How It Works", href: pathname === "/" ? "#how-it-works" : "/how-it-works" },
     { name: "Services", href: "/services" },
     { name: "Mentors", href: "/mentors" },
     { name: "Become a Mentor", href: "/become-a-mentor" },
-    { name: "Readiness Model", href: "/dashboard/readiness" },
     { name: "Membership", href: "/membership" },
   ];
 
   const dashboardRoute =
     role === "admin" ? "/admin" : role === "mentor" ? "/mentor" : "/dashboard";
-  const userInitials = (user?.name || "Account")
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((n) => n[0] || "")
-    .join("")
-    .slice(0, 2)
-    .toUpperCase() || "DX";
+  const userInitials =
+    (user?.name || "Account")
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((n) => n[0] || "")
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "DX";
 
   const dashboardLabel =
     role === "mentor"
@@ -55,35 +66,44 @@ export function Header() {
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 w-full z-50 bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-surface-container">
-        <div className="h-16 sm:h-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex items-center justify-between gap-3 sm:gap-6">
+      <header className="fixed top-0 left-0 right-0 w-full z-50 px-3 sm:px-6 pt-3 pointer-events-none">
+        <div
+          className={`pointer-events-auto max-w-7xl mx-auto h-14 sm:h-16 px-3.5 sm:px-5 rounded-2xl border transition-all duration-200 flex items-center justify-between gap-3 ${
+            scrolled
+              ? "bg-white/90 backdrop-blur-xl border-[#E2E8F0] shadow-[0_12px_30px_-10px_rgba(15,23,42,0.12)]"
+              : "bg-white/75 backdrop-blur-lg border-[#E2E8F0]/80 shadow-[0_4px_20px_-8px_rgba(15,23,42,0.06)]"
+          }`}
+        >
           {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-primary-container flex items-center justify-center text-on-primary font-bold text-base sm:text-lg font-heading shadow-xs">
+          <Link href="/" className="tactile flex items-center gap-2.5 shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] flex items-center justify-center text-white font-extrabold text-sm shadow-[0_2px_8px_rgba(99,102,241,0.35)]">
               D
             </div>
             <div className="flex flex-col">
-              <span className="font-bold text-base sm:text-lg text-on-surface tracking-tight leading-none font-heading">
-                Dream<span className="text-primary">X</span>
+              <span className="font-extrabold text-sm sm:text-base text-[#0F172A] tracking-tight leading-none">
+                Dream<span className="text-[#6366F1]">X</span>
               </span>
-              <span className="text-[9px] sm:text-[10px] text-outline tracking-wider uppercase scale-90 origin-left mt-0.5 font-semibold">
+              <span className="text-[9px] text-[#475569] tracking-wider uppercase font-semibold mt-0.5">
                 Career Acceleration
               </span>
             </div>
           </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-4 xl:gap-7" aria-label="Main Navigation">
+          {/* Floating Pill Navigation */}
+          <nav
+            className="hidden lg:flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F9F9FB]/90 p-1"
+            aria-label="Main Navigation"
+          >
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
               return (
                 <Link
                   key={link.name}
                   href={link.href}
-                  className={`text-xs xl:text-sm transition-colors whitespace-nowrap ${
+                  className={`tactile px-3.5 py-1.5 rounded-full text-xs transition-colors whitespace-nowrap ${
                     isActive
-                      ? "text-on-surface font-bold"
-                      : "text-on-surface-variant hover:text-on-surface font-medium"
+                      ? "bg-white text-[#0F172A] font-bold shadow-xs border border-[#E2E8F0]"
+                      : "text-[#475569] hover:text-[#0F172A] hover:bg-white/70 font-medium"
                   }`}
                 >
                   {link.name}
@@ -93,138 +113,185 @@ export function Header() {
           </nav>
 
           {/* Right Action Controls */}
-          <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={openCommandPalette}
+              aria-label="Open Quick Navigation Command Palette"
+              className="tactile hidden sm:inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F9F9FB] hover:bg-[#EEF2FF] hover:border-[#6366F1]/30 px-2.5 py-1.5 text-xs text-[#475569] hover:text-[#4F46E5] cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline font-medium">Quick Jump</span>
+              <kbd className="font-mono text-[10px] font-semibold bg-white border border-[#E2E8F0] rounded px-1.5 py-0.5 text-[#0F172A]">
+                ⌘K
+              </kbd>
+            </button>
+
             {isLoading ? (
-              <div className="w-8 h-8 sm:w-9 sm:h-9 bg-surface-container rounded-full animate-pulse" />
+              <div className="w-8 h-8 rounded-full shimmer-surface" />
             ) : user ? (
               <Link
                 href={dashboardRoute}
                 aria-label="Open Profile Dashboard"
                 title={dashboardLabel}
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-xs shadow-xs hover:opacity-90 transition-opacity overflow-hidden"
+                className="tactile inline-flex items-center gap-2 rounded-xl bg-[#EEF2FF] border border-[#6366F1]/25 pl-1.5 pr-3 py-1 text-xs font-bold text-[#4F46E5] hover:bg-[#E6E4FE]"
               >
-                {user.avatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={user.avatar}
-                    alt={user.name || "Profile"}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  userInitials || "DX"
-                )}
+                <span className="w-7 h-7 rounded-lg bg-[#6366F1] text-white flex items-center justify-center font-bold text-[11px] overflow-hidden">
+                  {user.avatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={user.avatar}
+                      alt={user.name || "Profile"}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    userInitials
+                  )}
+                </span>
+                <span className="hidden sm:inline">{dashboardLabel}</span>
               </Link>
             ) : (
               <>
                 <Link
                   href="/login"
-                  className="hidden md:inline-flex text-xs font-bold text-on-surface-variant hover:text-on-surface transition-colors px-2.5 py-2"
+                  className="tactile hidden md:inline-flex text-xs font-semibold text-[#475569] hover:text-[#0F172A] px-2.5 py-2 rounded-xl hover:bg-[#F9F9FB]"
                 >
-                  Candidate Sign In
+                  Sign In
                 </Link>
 
                 <Link
                   href="/mentor/login"
-                  className="hidden lg:inline-flex text-xs font-bold text-[#5145cd] hover:text-[#3828b5] transition-colors px-2.5 py-2"
+                  className="tactile hidden xl:inline-flex text-xs font-semibold text-[#6366F1] hover:text-[#4F46E5] px-2.5 py-2 rounded-xl hover:bg-[#EEF2FF]"
                 >
-                  Mentor Sign In
+                  Mentor Login
                 </Link>
 
                 <Link
                   href="/signup"
-                  className="inline-flex items-center justify-center bg-primary text-on-primary text-xs font-bold px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-lg shadow-[0_1px_3px_0_rgba(23,23,23,0.04)] hover:bg-primary-container hover:text-on-primary-container transition-colors whitespace-nowrap"
+                  className="tactile inline-flex items-center justify-center gap-1.5 bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-bold px-3.5 sm:px-4 py-2 rounded-xl shadow-[0_2px_10px_-2px_rgba(99,102,241,0.5)] whitespace-nowrap"
                 >
-                  Get Started
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Get Started Free</span>
                 </Link>
               </>
             )}
 
             {/* Mobile Hamburger Toggle */}
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-1.5 sm:p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container focus:outline-none"
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="tactile lg:hidden p-2 rounded-xl text-[#475569] hover:text-[#0F172A] hover:bg-[#F9F9FB] cursor-pointer"
               aria-label="Toggle mobile menu"
             >
-              <span className="material-symbols-outlined text-[22px] sm:text-[24px]">
-                {mobileMenuOpen ? "close" : "menu"}
-              </span>
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
       </header>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden flex">
-          <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <div className="relative ml-auto w-full max-w-sm bg-surface h-full shadow-2xl p-6 flex flex-col justify-between z-50 overflow-y-auto">
-            <div className="space-y-6">
-              <div className="flex items-center justify-between pb-4 border-b border-surface-container">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center font-bold">
-                    D
+      {/* Smooth Mobile Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 lg:hidden flex"
+          >
+            <div
+              className="fixed inset-0 bg-slate-950/45 backdrop-blur-xs"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <motion.div
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", stiffness: 360, damping: 34 }}
+              className="relative ml-auto w-full max-w-xs bg-white h-full shadow-2xl p-6 flex flex-col justify-between z-50 overflow-y-auto border-l border-[#E2E8F0]"
+            >
+              <div className="space-y-6">
+                <div className="flex items-center justify-between pb-4 border-b border-[#E2E8F0]">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] text-white flex items-center justify-center font-extrabold text-sm">
+                      D
+                    </div>
+                    <span className="font-extrabold text-base text-[#0F172A]">
+                      Dream<span className="text-[#6366F1]">X</span>
+                    </span>
                   </div>
-                  <span className="font-bold text-lg text-on-surface font-heading">
-                    Dream<span className="text-primary">X</span>
-                  </span>
-                </div>
-                <button
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="p-1.5 rounded-md text-on-surface-variant hover:bg-surface-container"
-                >
-                  <span className="material-symbols-outlined text-lg">close</span>
-                </button>
-              </div>
-
-              {/* Navigation Links */}
-              <nav className="flex flex-col space-y-1">
-                {navLinks.map((link) => (
-                  <Link
-                    key={link.name}
-                    href={link.href}
+                  <button
+                    type="button"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors"
+                    className="p-2 rounded-xl text-[#475569] hover:bg-[#F9F9FB] cursor-pointer"
                   >
-                    {link.name}
-                  </Link>
-                ))}
-              </nav>
-            </div>
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
 
-            {!isLoading && !user && (
-              <div className="pt-6 border-t border-surface-container space-y-3">
-                <Link
-                  href="/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full block py-2.5 text-center text-xs font-bold text-on-surface bg-surface-container hover:bg-surface-container-high rounded-lg transition-colors"
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openCommandPalette();
+                  }}
+                  className="tactile w-full flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F9F9FB] px-3.5 py-2.5 text-xs font-semibold text-[#475569]"
                 >
-                  Candidate Sign In
-                </Link>
-                <Link
-                  href="/mentor/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full block py-2.5 text-center text-xs font-bold text-[#5145cd] bg-surface-container hover:bg-surface-container-high rounded-lg transition-colors"
-                >
-                  Mentor Sign In
-                </Link>
-                <Link
-                  href="/signup"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full block py-2.5 text-center text-xs font-bold text-on-primary bg-primary hover:bg-primary-container rounded-lg transition-colors shadow-xs"
-                >
-                  Get Started — Candidate
-                </Link>
+                  <span className="inline-flex items-center gap-2">
+                    <Search className="w-3.5 h-3.5 text-[#6366F1]" />
+                    Quick Jump Search
+                  </span>
+                  <kbd className="font-mono text-[10px] bg-white border border-[#E2E8F0] rounded px-1.5 py-0.5">
+                    ⌘K
+                  </kbd>
+                </button>
+
+                <nav className="flex flex-col space-y-1">
+                  {navLinks.map((link) => (
+                    <Link
+                      key={link.name}
+                      href={link.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="tactile px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#0F172A] hover:bg-[#EEF2FF] hover:text-[#4F46E5] transition-colors"
+                    >
+                      {link.name}
+                    </Link>
+                  ))}
+                </nav>
               </div>
-            )}
-          </div>
-        </div>
-      )}
 
-      {/* Spacer to prevent content from slipping under fixed header */}
-      <div className="h-16 sm:h-20 shrink-0" aria-hidden="true" />
+              {!isLoading && !user && (
+                <div className="pt-6 border-t border-[#E2E8F0] space-y-2.5">
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="tactile tactile-target w-full flex items-center justify-center py-2.5 text-xs font-bold text-[#0F172A] bg-[#F9F9FB] border border-[#E2E8F0] rounded-xl"
+                  >
+                    Candidate Sign In
+                  </Link>
+                  <Link
+                    href="/mentor/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="tactile tactile-target w-full flex items-center justify-center py-2.5 text-xs font-bold text-[#6366F1] bg-[#EEF2FF] rounded-xl"
+                  >
+                    Mentor Sign In
+                  </Link>
+                  <Link
+                    href="/signup"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="tactile tactile-target w-full flex items-center justify-center py-2.5 text-xs font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] rounded-xl shadow-xs"
+                  >
+                    Get Started Free
+                  </Link>
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Spacer for fixed floating navbar */}
+      <div className="h-[76px] sm:h-[84px] shrink-0" aria-hidden="true" />
     </>
   );
 }

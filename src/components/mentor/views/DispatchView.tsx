@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { DispatchOffer, getServiceById, formatINR } from "../types";
 import { StatusBadge } from "../StatusBadge";
+import { MotionCard, MotionTabs } from "@/components/ui/motion";
 
 interface DispatchViewProps {
   isApplicantMode: boolean;
@@ -53,60 +54,46 @@ export function DispatchView({
   return (
     <div className="space-y-6">
       {/* 1. Top Header Banner */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs">
+      <MotionCard className="p-5 sm:p-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold text-[#5145cd] bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+              <span className="font-mono text-xs font-bold text-[#6366F1] bg-[#EEF2FF] px-2 py-0.5 rounded border border-[#E6E4FE]">
                 PRD §10.1–§10.4
               </span>
-              <span className="text-xs text-zinc-500 font-semibold">Deterministic Smart Match Engine</span>
+              <span className="text-xs text-[#475569] font-semibold">Deterministic Smart Match Engine</span>
             </div>
-            <h1 className="mt-1 text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
+            <h1 className="mt-1 text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">
               Smart Match Dispatch Offers
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-zinc-600 max-w-3xl leading-relaxed">
+            <p className="mt-1 text-xs sm:text-sm text-[#475569] max-w-3xl leading-relaxed">
               Algorithmic dispatch offers matching your approved services, domain expertise, and weekly IST calendar. First-to-claim atomic locks prevent concurrent race conditions.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab("pending")}
-              className={`rounded-xl px-4 py-2 text-xs font-bold transition-all ${
-                activeTab === "pending"
-                  ? "bg-[#5145cd] text-white shadow-xs"
-                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200/80"
-              }`}
-            >
-              Pending Offers ({pendingOffers.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("resolved")}
-              className={`rounded-xl px-4 py-2 text-xs font-bold transition-all ${
-                activeTab === "resolved"
-                  ? "bg-[#5145cd] text-white shadow-xs"
-                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200/80"
-              }`}
-            >
-              Resolved History ({resolvedOffers.length})
-            </button>
-          </div>
+          <MotionTabs
+            layoutId="mentor-dispatch-tabs"
+            size="sm"
+            value={activeTab}
+            onChange={(tab) => setActiveTab(tab)}
+            items={[
+              { id: "pending" as const, label: `Pending Offers (${pendingOffers.length})` },
+              { id: "resolved" as const, label: `Resolved History (${resolvedOffers.length})` },
+            ]}
+          />
         </div>
 
         {/* Dispatch SLA Rule Banner */}
-        <div className="mt-4 rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-3.5 flex items-start gap-3 text-xs text-zinc-700">
-          <Clock className="w-4 h-4 text-[#5145cd] shrink-0 mt-0.5" />
+        <div className="mt-4 rounded-xl border border-[#E6E4FE] bg-[#EEF2FF]/60 p-3.5 flex items-start gap-3 text-xs text-[#475569]">
+          <Clock className="w-4 h-4 text-[#6366F1] shrink-0 mt-0.5" />
           <div className="space-y-0.5">
-            <span className="font-bold text-zinc-900">Confirmed Dispatch Timing:</span>
-            <p className="text-zinc-600">
+            <span className="font-bold text-[#0F172A]">Confirmed Dispatch Timing:</span>
+            <p className="text-[#475569]">
               Wave 1 dispatches exclusively to top-tier qualified mentors for the first 30 minutes. Wave 2 opens wider eligibility. At 120 minutes without claim, the candidate chooses an open slot or 100% full refund.
             </p>
           </div>
         </div>
-      </div>
+      </MotionCard>
 
       {/* 2. Offers List */}
       {activeTab === "pending" ? (
@@ -246,10 +233,10 @@ export function DispatchView({
                                 onClick={() =>
                                   setSelectedWindowMap((prev) => ({ ...prev, [offer.id]: win.id }))
                                 }
-                                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center justify-between cursor-pointer ${
+                                className={`tactile w-full text-left px-3 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center justify-between cursor-pointer ${
                                   isSelected
-                                    ? "bg-indigo-50/80 border-[#5145cd] text-[#4035b3] shadow-xs"
-                                    : "bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50"
+                                    ? "bg-[#EEF2FF] border-[#6366F1] text-[#4F46E5] shadow-xs"
+                                    : "bg-white border-[#E2E8F0] text-[#475569] hover:bg-[#F9F9FB]"
                                 }`}
                               >
                                 <span className="flex items-center gap-2">
@@ -273,7 +260,7 @@ export function DispatchView({
                           type="button"
                           disabled={isApplicantMode || isClaiming}
                           onClick={() => handleClaim(offer)}
-                          className="w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-[#5145cd] hover:bg-[#4035b3] disabled:opacity-50 text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2"
+                          className="tactile tactile-target w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 text-white text-xs font-bold transition-all shadow-md shadow-[#6366F1]/25 flex items-center justify-center gap-2 cursor-pointer"
                         >
                           <Lock className="w-3.5 h-3.5" />
                           <span>
@@ -287,7 +274,7 @@ export function DispatchView({
                         <button
                           type="button"
                           onClick={() => onDeclineOffer(offer.id)}
-                          className="w-full sm:w-auto py-2.5 px-4 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-600 text-xs font-bold transition-all"
+                          className="tactile tactile-target w-full sm:w-auto py-2.5 px-4 rounded-xl bg-white border border-[#E2E8F0] hover:bg-[#F9F9FB] text-[#475569] text-xs font-bold transition-all cursor-pointer"
                         >
                           Decline
                         </button>

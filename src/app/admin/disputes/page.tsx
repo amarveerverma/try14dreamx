@@ -18,6 +18,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { MotionCard, AnimatedNumber } from "@/components/ui/motion";
 
 export default function AdminDisputesPage() {
   const supabase = React.useMemo(() => createClient(), []);
@@ -106,17 +107,17 @@ export default function AdminDisputesPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#e7e7eb] text-[#1c1b1b] hover:bg-gray-50 text-xs font-semibold shadow-xs transition-colors"
+            className="tactile tactile-target inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F9F9FB] text-xs font-semibold shadow-xs transition-colors cursor-pointer"
           >
-            <Download className="w-4 h-4 text-gray-500" />
+            <Download className="w-4 h-4 text-[#475569]" />
             <span>Export Dispute Manifest (CSV)</span>
           </button>
 
           <Link
             href="/refunds"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#e7e7eb] text-[#1c1b1b] hover:bg-gray-50 text-xs font-semibold shadow-xs transition-colors"
+            className="tactile tactile-target inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F9F9FB] text-xs font-semibold shadow-xs transition-colors"
           >
-            <FileText className="w-4 h-4 text-[#3828b5]" />
+            <FileText className="w-4 h-4 text-[#6366F1]" />
             <span>Arbitration Manual &amp; SLAs</span>
           </Link>
         </div>
@@ -125,7 +126,7 @@ export default function AdminDisputesPage() {
       {/* 2. 3 Telemetry Bento Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Metric 1 */}
-        <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs flex flex-col justify-between">
+        <MotionCard className="p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-gray-400">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
@@ -134,8 +135,11 @@ export default function AdminDisputesPage() {
               <AlertTriangle className="w-4 h-4 text-red-500" />
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b]">
-                {activeDisputes.length} {activeDisputes.length === 1 ? "Case" : "Cases"}
+              <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A]">
+                <AnimatedNumber
+                  value={activeDisputes.length}
+                  suffix={activeDisputes.length === 1 ? " Case" : " Cases"}
+                />
               </span>
               <span
                 className={`text-xs font-bold px-2 py-0.5 rounded border ${
@@ -157,10 +161,10 @@ export default function AdminDisputesPage() {
             <span>0 overdue cases</span>
             <span className="text-[#16834a] font-bold">Avg turnaround: 14.4h</span>
           </div>
-        </div>
+        </MotionCard>
 
         {/* Metric 2 */}
-        <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs flex flex-col justify-between">
+        <MotionCard className="p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-gray-400">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
@@ -169,8 +173,14 @@ export default function AdminDisputesPage() {
               <RotateCcw className="w-4 h-4 text-[#16834a]" />
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b]">
-                ₹{resolvedDisputes.reduce((acc, d) => acc + (d.refund_amount_paise || 0) / 100, 0)}
+              <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A]">
+                <AnimatedNumber
+                  value={Math.round(
+                    resolvedDisputes.reduce((acc, d) => acc + (d.refund_amount_paise || 0) / 100, 0)
+                  )}
+                  prefix="₹"
+                  indianFormat
+                />
               </span>
               <span className="text-xs font-bold text-[#16834a] bg-[#eaf5ef] px-2 py-0.5 rounded">
                 Live Disgorged
@@ -184,19 +194,19 @@ export default function AdminDisputesPage() {
             <span className="text-[#16834a] font-bold">100% restored via Nodal Route</span>
             <span className="font-mono text-gray-400">RPZ-Route #NOD-99</span>
           </div>
-        </div>
+        </MotionCard>
 
         {/* Metric 3 */}
-        <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs flex flex-col justify-between">
+        <MotionCard className="p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-gray-400">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
                 Platform Dispute Rate
               </span>
-              <ShieldCheck className="w-4 h-4 text-[#3828b5]" />
+              <ShieldCheck className="w-4 h-4 text-[#6366F1]" />
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b]">
+              <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A]">
                 {disputes.length > 0 ? `${((activeDisputes.length / disputes.length) * 100).toFixed(2)}%` : "0.00%"}
               </span>
               <span className="text-xs font-bold text-[#16834a] bg-[#eaf5ef] px-2 py-0.5 rounded">
@@ -208,10 +218,10 @@ export default function AdminDisputesPage() {
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-600">
-            <span className="font-bold text-[#3828b5]">100% Dual-Signed Protocol</span>
+            <span className="font-bold text-[#6366F1]">100% Dual-Signed Protocol</span>
             <span className="font-mono text-gray-400 font-semibold">PRD §21 Compliant</span>
           </div>
-        </div>
+        </MotionCard>
       </div>
 
       {/* 3. In-Depth Active Dispute Case Card */}

@@ -1,96 +1,124 @@
 @import "tailwindcss";
 
 @theme {
-  --color-surface: #fcf9f8;
-  --color-surface-dim: #dcd9d9;
-  --color-surface-bright: #fcf9f8;
-  --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f6f3f2;
-  --color-surface-container: #f0eded;
-  --color-surface-container-high: #eae7e7;
-  --color-surface-container-highest: #e5e2e1;
-  --color-surface-variant: #e5e2e1;
-  --color-on-surface: #1c1b1b;
-  --color-on-surface-variant: #474554;
-  --color-inverse-surface: #313030;
-  --color-inverse-on-surface: #f3f0ef;
-  --color-outline: #777585;
-  --color-outline-variant: #c8c4d6;
-  --color-surface-tint: #5549d1;
-  --color-primary: #3828b5;
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Frontend.md Design Tokens */
+  --color-primary: #6366f1;
+  --color-primary-hover: #4f46e5;
+  --color-primary-container: #4f46e5;
+  --color-primary-tint: #e6e4fe;
+  --color-primary-subtle: #eef2ff;
   --color-on-primary: #ffffff;
-  --color-primary-container: #5145cd;
-  --color-on-primary-container: #d2ceff;
-  --color-inverse-primary: #c5c0ff;
-  --color-primary-fixed: #e3dfff;
-  --color-primary-fixed-dim: #c5c0ff;
-  --color-on-primary-fixed: #130068;
-  --color-on-primary-fixed-variant: #3c2cb8;
-  --color-secondary: #006d3a;
+  --color-on-primary-container: #ffffff;
+  --color-primary-fixed: #e6e4fe;
+  --color-primary-fixed-dim: #c7d2fe;
+  --color-on-primary-fixed: #1e1b4b;
+  --color-on-primary-fixed-variant: #4f46e5;
+
+  --color-accent: #8b5cf6;
+  --color-accent-hover: #7c3aed;
+  --color-accent-subtle: #f5f3ff;
+
+  --color-surface: #ffffff;
+  --color-surface-dim: #e2e8f0;
+  --color-surface-bright: #fcfcfd;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f9f9fb;
+  --color-surface-container: #f1f5f9;
+  --color-surface-container-high: #e2e8f0;
+  --color-surface-container-highest: #cbd5e1;
+  --color-surface-variant: #f1f5f9;
+  --color-background: #fcfcfd;
+
+  --color-on-surface: #0f172a;
+  --color-on-background: #0f172a;
+  --color-on-surface-variant: #475569;
+  --color-inverse-surface: #0f172a;
+  --color-inverse-on-surface: #f8fafc;
+  --color-outline: #64748b;
+  --color-outline-variant: #e2e8f0;
+  --color-surface-tint: #6366f1;
+
+  --color-secondary: #10b981;
   --color-on-secondary: #ffffff;
-  --color-secondary-container: #91f5b0;
-  --color-on-secondary-container: #00723d;
-  --color-secondary-fixed: #94f7b2;
-  --color-secondary-fixed-dim: #78db98;
-  --color-on-secondary-fixed: #00210e;
-  --color-on-secondary-fixed-variant: #00522b;
-  --color-tertiary: #00408f;
+  --color-secondary-container: #d1fae5;
+  --color-on-secondary-container: #065f46;
+
+  --color-tertiary: #4f46e5;
   --color-on-tertiary: #ffffff;
-  --color-tertiary-container: #1257b8;
-  --color-on-tertiary-container: #c1d3ff;
-  --color-tertiary-fixed: #d8e2ff;
-  --color-tertiary-fixed-dim: #aec6ff;
-  --color-on-tertiary-fixed: #001a42;
-  --color-on-tertiary-fixed-variant: #004396;
-  --color-error: #ba1a1a;
+  --color-tertiary-container: #e6e4fe;
+  --color-on-tertiary-container: #312e81;
+
+  --color-error: #ef4444;
   --color-on-error: #ffffff;
-  --color-error-container: #ffdad6;
-  --color-on-error-container: #93000a;
-  --color-background: #fcf9f8;
-  --color-on-background: #1c1b1b;
+  --color-error-container: #fee2e2;
+  --color-on-error-container: #991b1b;
 }
 
 @layer base {
   :root {
-    --background: #fafafc;
-    --foreground: #1c1b1b;
+    --background: #fcfcfd;
+    --foreground: #0f172a;
 
-    /* DreamX Design System Tokens */
+    /* DreamX Unified Design Tokens */
+    --brand-primary: #6366f1;
+    --brand-primary-hover: #4f46e5;
+    --brand-primary-tint: #e6e4fe;
+    --brand-primary-subtle: #eef2ff;
+    --brand-accent: #8b5cf6;
+    --brand-accent-hover: #7c3aed;
+    --brand-accent-subtle: #f5f3ff;
+
     --brand-50: #eef2ff;
-    --brand-100: #e0e7ff;
+    --brand-100: #e6e4fe;
     --brand-500: #6366f1;
-    --brand-600: #5145cd;
-    --brand-700: #4035b3;
-    --brand-900: #1e1b4b;
+    --brand-600: #4f46e5;
+    --brand-700: #4338ca;
+    --brand-900: #0f172a;
 
-    /* Neutrals */
+    /* Ink & Surface Tokens */
+    --ink: #0f172a;
+    --ink-secondary: #475569;
     --surface: #ffffff;
-    --surface-muted: #f7f7f8;
-    --surface-dim: #ebebed;
-    --surface-container-high: #eae7e7;
-    --border: #e7e7eb;
-    --text-primary: #171717;
-    --text-secondary: #66666f;
-    --text-muted: #8b8b95;
+    --surface-muted: #f9f9fb;
+    --surface-dim: #f1f5f9;
+    --surface-container-high: #e2e8f0;
+    --border: #e2e8f0;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
 
-    /* Semantic status colors */
-    --semantic-success: #16834a;
-    --semantic-success-bg: #ebf7ee;
-    --semantic-warning: #a7670b;
-    --semantic-warning-bg: #fef6e7;
-    --semantic-danger: #c43b3b;
-    --semantic-danger-bg: #fdf2f2;
-    --semantic-info: #2864c5;
-    --semantic-info-bg: #eef4fd;
+    /* Semantic Status Colors */
+    --semantic-success: #10b981;
+    --semantic-success-bg: #ecfdf5;
+    --semantic-warning: #f59e0b;
+    --semantic-warning-bg: #fffbeb;
+    --semantic-danger: #ef4444;
+    --semantic-danger-bg: #fef2f2;
+    --semantic-info: #6366f1;
+    --semantic-info-bg: #eef2ff;
 
-    --radius-sm: 6px;
-    --radius-md: 10px;
+    /* Elevation Shadows */
+    --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05), 0 1px 3px 0 rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -4px rgba(99, 102, 241, 0.12);
+    --shadow-lg: 0 20px 40px -12px rgba(15, 23, 42, 0.14), 0 8px 20px -6px rgba(99, 102, 241, 0.16);
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
     --radius-lg: 16px;
+  }
+
+  html {
+    scroll-behavior: smooth;
   }
 
   body {
     background-color: var(--background);
-    color: var(--foreground);
+    color: var(--ink);
+    font-family: var(--font-sans);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
   }
@@ -98,7 +126,7 @@
 
 /* Material Symbols icon helper */
 .material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
+  font-family: "Material Symbols Outlined";
   font-weight: normal;
   font-style: normal;
   font-size: 24px;
@@ -109,7 +137,7 @@
   white-space: nowrap;
   word-wrap: normal;
   direction: ltr;
-  -webkit-font-feature-settings: 'liga';
+  -webkit-font-feature-settings: "liga";
   -webkit-font-smoothing: antialiased;
 }
 
@@ -117,4 +145,195 @@
 .tnum {
   font-feature-settings: "tnum";
   font-variant-numeric: tabular-nums;
+}
+
+/* Tactile button interaction */
+.tactile {
+  transition: transform 100ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+  will-change: transform;
+}
+
+.tactile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (max-width: 767px) {
+  .tactile-target {
+    min-height: 44px;
+  }
+}
+
+/* Spotlight MotionCard surface */
+.motion-card {
+  position: relative;
+  box-shadow: var(--shadow-sm);
+  transition: transform 150ms ease-out,
+    box-shadow 180ms ease-out,
+    border-color 180ms ease-out;
+  will-change: transform;
+}
+
+.motion-card::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(99, 102, 241, 0.085),
+    rgba(139, 92, 246, 0.035) 42%,
+    transparent 72%
+  );
+  z-index: 1;
+}
+
+.motion-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: rgba(99, 102, 241, 0.28);
+}
+
+.motion-card:hover::before {
+  opacity: 1;
+}
+
+/* Dark variant spotlight */
+.motion-card-dark {
+  position: relative;
+  transition: transform 150ms ease-out,
+    box-shadow 180ms ease-out,
+    border-color 180ms ease-out;
+  will-change: transform;
+}
+
+.motion-card-dark::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(99, 102, 241, 0.18),
+    rgba(139, 92, 246, 0.08) 42%,
+    transparent 74%
+  );
+  z-index: 1;
+}
+
+.motion-card-dark:hover {
+  transform: translateY(-2px);
+  border-color: rgba(139, 92, 246, 0.45);
+}
+
+.motion-card-dark:hover::before {
+  opacity: 1;
+}
+
+/* Shimmer loading animation (1500ms smooth sweep) */
+@keyframes dreamx-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.shimmer-surface {
+  background: linear-gradient(
+    90deg,
+    #f1f5f9 0%,
+    #e6e4fe 45%,
+    #f1f5f9 90%
+  );
+  background-size: 200% 100%;
+  animation: dreamx-shimmer 1500ms linear infinite;
+}
+
+/* Marquee animation */
+@keyframes dreamx-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: dreamx-marquee 28s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* FAQ CSS Grid-Row smooth accordion */
+.faq-accordion-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.faq-accordion-content[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.faq-accordion-inner {
+  overflow: hidden;
+}
+
+/* Validation Error Shake */
+@keyframes dreamx-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+.animate-shake {
+  animation: dreamx-shake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .motion-card,
+  .motion-card::before,
+  .motion-card-dark,
+  .motion-card-dark::before,
+  .tactile,
+  .faq-accordion-content,
+  .animate-marquee,
+  .shimmer-surface,
+  .animate-shake {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
 }

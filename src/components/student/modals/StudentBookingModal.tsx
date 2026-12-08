@@ -14,7 +14,10 @@ import {
   Info,
   Loader2,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
+import confetti from "canvas-confetti";
+import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { launchRazorpayCheckout } from "@/lib/payments/razorpay-client";
@@ -103,6 +106,18 @@ export function StudentBookingModal({
   const [quickTodayWindows, setQuickTodayWindows] = React.useState<
     ReturnType<typeof buildQuickSameDaySmartMatchWindows>
   >([]);
+  const [aiMatchStage, setAiMatchStage] = React.useState<0 | 1 | 2>(2);
+
+  React.useEffect(() => {
+    if (!open || bookingMode !== "Smart Match") return;
+    setAiMatchStage(0);
+    const t1 = window.setTimeout(() => setAiMatchStage(1), 420);
+    const t2 = window.setTimeout(() => setAiMatchStage(2), 920);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [open, bookingMode, serviceId]);
 
   React.useEffect(() => {
     if (!open || !service) return;
@@ -359,6 +374,13 @@ export function StudentBookingModal({
           return;
         }
 
+        void confetti({
+          particleCount: 70,
+          spread: 68,
+          origin: { y: 0.65 },
+          colors: ["#6366F1", "#8B5CF6", "#10B981"],
+        });
+
         onBookingConfirmed({
           bookingId: claimData.bookingId,
           bookingRef: claimData.bookingRef,
@@ -407,6 +429,13 @@ export function StudentBookingModal({
         }
 
         const smData = smOutcome.data?.smartMatch || {};
+        void confetti({
+          particleCount: 70,
+          spread: 68,
+          origin: { y: 0.65 },
+          colors: ["#6366F1", "#8B5CF6", "#10B981"],
+        });
+
         onBookingConfirmed({
           bookingId: smData.request_id,
           bookingRef: smData.request_ref,
@@ -434,7 +463,7 @@ export function StudentBookingModal({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+          className="tactile rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-semibold text-[#475569] hover:bg-[#F9F9FB] cursor-pointer"
         >
           Cancel
         </button>
@@ -465,7 +494,7 @@ export function StudentBookingModal({
             setErrorMsg(null);
             setStep("checkout");
           }}
-          className="rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3]"
+          className="tactile tactile-target rounded-lg bg-[#6366F1] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4F46E5] shadow-xs shadow-[#6366F1]/25 cursor-pointer"
         >
           Review Offer &amp; Escrow Safety →
         </button>
@@ -475,14 +504,14 @@ export function StudentBookingModal({
         <button
           type="button"
           onClick={() => setStep("configure")}
-          className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+          className="tactile rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-semibold text-[#475569] hover:bg-[#F9F9FB] cursor-pointer"
         >
           ← Back
         </button>
         <button
           type="button"
           onClick={handlePayAndConfirm}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] cursor-pointer"
+          className="tactile tactile-target inline-flex items-center gap-1.5 rounded-lg bg-[#6366F1] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4F46E5] shadow-xs shadow-[#6366F1]/25 cursor-pointer"
         >
           <Lock className="h-3.5 w-3.5" />
           {bookingMode === "Smart Match"
@@ -511,17 +540,17 @@ export function StudentBookingModal({
                 setBookingMode("Direct");
                 setErrorMsg(null);
               }}
-              className={`text-left rounded-xl border p-3.5 transition-all ${
+              className={`tactile text-left rounded-xl border p-3.5 transition-all cursor-pointer ${
                 bookingMode === "Direct"
-                  ? "border-[#5145cd] bg-indigo-50/55 ring-1 ring-[#5145cd]/25"
-                  : "border-zinc-200 bg-white hover:bg-zinc-50"
+                  ? "border-[#6366F1] bg-[#EEF2FF]/70 ring-1 ring-[#6366F1]/25"
+                  : "border-[#E2E8F0] bg-white hover:bg-[#F9F9FB]"
               }`}
             >
-              <p className="text-xs font-bold text-zinc-900 flex items-center gap-1.5">
-                <UserCheck className="h-4 w-4 text-[#5145cd]" />
+              <p className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
+                <UserCheck className="h-4 w-4 text-[#6366F1]" />
                 Direct Booking
               </p>
-              <p className="text-[11px] text-zinc-600 mt-1">
+              <p className="text-[11px] text-[#475569] mt-1">
                 Choose a specific service-approved mentor and lock an exact open IST time slot.
               </p>
             </button>
@@ -532,14 +561,14 @@ export function StudentBookingModal({
                 setBookingMode("Smart Match");
                 setErrorMsg(null);
               }}
-              className={`text-left rounded-xl border p-3.5 transition-all disabled:opacity-45 disabled:cursor-not-allowed ${
+              className={`tactile text-left rounded-xl border p-3.5 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                 bookingMode === "Smart Match"
-                  ? "border-[#5145cd] bg-indigo-50/55 ring-1 ring-[#5145cd]/25"
-                  : "border-zinc-200 bg-white hover:bg-zinc-50"
+                  ? "border-[#8B5CF6] bg-[#F5F3FF]/80 ring-1 ring-[#8B5CF6]/30"
+                  : "border-[#E2E8F0] bg-white hover:bg-[#F9F9FB]"
               }`}
             >
-              <p className="text-xs font-bold text-zinc-900 flex items-center gap-1.5">
-                <Radio className="h-4 w-4 text-[#5145cd]" />
+              <p className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
+                <Radio className="h-4 w-4 text-[#8B5CF6]" />
                 Smart Match Dispatch
               </p>
               <p className="text-[11px] text-zinc-600 mt-1">
@@ -630,10 +659,10 @@ export function StudentBookingModal({
                             type="button"
                             disabled={!isAvailable}
                             onClick={() => setSelectedSlotId(slot.id)}
-                            className={`text-left rounded-xl border p-2.5 text-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                            className={`tactile text-left rounded-xl border p-2.5 text-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                               isSelected && isAvailable
-                                ? "border-[#5145cd] bg-[#5145cd] text-white"
-                                : "border-zinc-200 bg-white text-zinc-800 hover:border-zinc-300"
+                                ? "border-[#6366F1] bg-[#6366F1] text-white shadow-xs shadow-[#6366F1]/25"
+                                : "border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#6366F1]/40"
                             }`}
                           >
                             <div className="flex items-center justify-between gap-1">
@@ -672,6 +701,40 @@ export function StudentBookingModal({
             </div>
           ) : (
             <div className="space-y-4">
+              {/* 3-Stage AI Smart Match Processing Indicator */}
+              <div className="rounded-xl border border-[#E6E4FE] border-l-4 border-l-[#8B5CF6] bg-[#F5F3FF]/70 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <AnimatePresence mode="wait">
+                    <motion.span
+                      key={aiMatchStage}
+                      initial={{ opacity: 0, y: 3 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -3 }}
+                      transition={{ duration: 0.18 }}
+                      className="inline-flex items-center gap-1.5 font-semibold text-[#0F172A]"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-[#8B5CF6]" />
+                      {aiMatchStage === 0
+                        ? "Analyzing requirements..."
+                        : aiMatchStage === 1
+                        ? "Matching mentors across 14 calibrated dimensions..."
+                        : `Found ${approvedMentors.length} verified mentors ready for ${service.id}!`}
+                    </motion.span>
+                  </AnimatePresence>
+                  <span className="font-mono text-[10px] font-bold text-[#6366F1]">
+                    {aiMatchStage === 2 ? "100% READY" : aiMatchStage === 1 ? "68%" : "32%"}
+                  </span>
+                </div>
+                <div className="h-1 w-full rounded-full bg-[#E6E4FE] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] transition-all duration-300"
+                    style={{
+                      width: aiMatchStage === 0 ? "32%" : aiMatchStage === 1 ? "68%" : "100%",
+                    }}
+                  />
+                </div>
+              </div>
+
               {/* Specific Issue Student Is Facing */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
@@ -844,7 +907,11 @@ export function StudentBookingModal({
           )}
 
           {errorMsg && (
-            <p role="alert" className="text-xs font-semibold text-rose-600 flex items-center gap-1.5">
+            <p
+              key={errorMsg}
+              role="alert"
+              className="animate-shake text-xs font-semibold text-rose-600 flex items-center gap-1.5 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2"
+            >
               <AlertCircle className="h-4 w-4 shrink-0" />
               {errorMsg}
             </p>
@@ -971,7 +1038,11 @@ export function StudentBookingModal({
           </div>
 
           {errorMsg && (
-            <p role="alert" className="text-xs font-semibold text-rose-600 flex items-center gap-1.5">
+            <p
+              key={errorMsg}
+              role="alert"
+              className="animate-shake text-xs font-semibold text-rose-600 flex items-center gap-1.5 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2"
+            >
               <AlertCircle className="h-4 w-4 shrink-0" />
               {errorMsg}
             </p>

@@ -14,6 +14,7 @@ import {
   PLATFORM_COMMISSION_PERCENT,
 } from "@/config";
 import { Download, ShieldCheck, Wallet, Clock, Info } from "lucide-react";
+import { MotionCard, AnimatedNumber } from "@/components/ui/motion";
 
 interface EarningsViewProps {
   ledger: FinancialLedgerRecord[];
@@ -151,7 +152,7 @@ export function EarningsView({
             type="button"
             onClick={handleExportCsv}
             disabled={ledger.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-4 py-2 text-xs font-semibold text-[#171717] hover:bg-zinc-100 disabled:opacity-50"
+            className="tactile tactile-target inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F9F9FB] px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#EEF2FF] disabled:opacity-50 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Export Statement CSV</span>
@@ -160,45 +161,61 @@ export function EarningsView({
 
         {/* Summary KPI Cards */}
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="rounded-xl border border-[#e7e7eb] bg-[#fafafc] p-4">
-            <div className="flex items-center justify-between text-xs text-[#66666f]">
+          <MotionCard className="p-4">
+            <div className="flex items-center justify-between text-xs text-[#475569]">
               <span>Cumulative Net Earned (80%)</span>
-              <Wallet className="h-4 w-4 text-[#5145cd]" />
+              <Wallet className="h-4 w-4 text-[#6366F1]" />
             </div>
-            <div className="mt-1.5 text-xl font-bold text-[#171717] tabular-nums">
-              {formatINR(totals.totalNetPaise)}
+            <div className="mt-1.5 text-xl font-bold font-mono text-[#0F172A] tabular-nums">
+              <AnimatedNumber
+                value={Math.round(totals.totalNetPaise / 100)}
+                prefix="₹"
+                indianFormat
+              />
             </div>
-          </div>
+          </MotionCard>
 
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+          <MotionCard className="border-emerald-200 bg-emerald-50/50 p-4">
             <div className="flex items-center justify-between text-xs text-emerald-800">
               <span>Eligible / Paid Out</span>
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <ShieldCheck className="h-4 w-4 text-[#10B981]" />
             </div>
-            <div className="mt-1.5 text-xl font-bold text-emerald-900 tabular-nums">
-              {formatINR(totals.eligiblePaise + totals.paidPaise)}
+            <div className="mt-1.5 text-xl font-bold font-mono text-emerald-900 tabular-nums">
+              <AnimatedNumber
+                value={Math.round((totals.eligiblePaise + totals.paidPaise) / 100)}
+                prefix="₹"
+                indianFormat
+              />
             </div>
-          </div>
+          </MotionCard>
 
-          <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+          <MotionCard className="border-amber-200 bg-amber-50/50 p-4">
             <div className="flex items-center justify-between text-xs text-amber-800">
               <span>Held in Escrow (48h Report)</span>
-              <Clock className="h-4 w-4 text-amber-600" />
+              <Clock className="h-4 w-4 text-[#F59E0B]" />
             </div>
-            <div className="mt-1.5 text-xl font-bold text-amber-900 tabular-nums">
-              {formatINR(totals.escrowPaise)}
+            <div className="mt-1.5 text-xl font-bold font-mono text-amber-900 tabular-nums">
+              <AnimatedNumber
+                value={Math.round(totals.escrowPaise / 100)}
+                prefix="₹"
+                indianFormat
+              />
             </div>
-          </div>
+          </MotionCard>
 
-          <div className="rounded-xl border border-[#e7e7eb] bg-[#fafafc] p-4">
-            <div className="flex items-center justify-between text-xs text-[#66666f]">
+          <MotionCard className="p-4">
+            <div className="flex items-center justify-between text-xs text-[#475569]">
               <span>DreamX Discount Absorbed</span>
-              <Info className="h-4 w-4 text-zinc-400" />
+              <Info className="h-4 w-4 text-[#475569]" />
             </div>
-            <div className="mt-1.5 text-xl font-bold text-[#171717] tabular-nums">
-              {formatINR(totals.platformAbsorbedSubsidyPaise)}
+            <div className="mt-1.5 text-xl font-bold font-mono text-[#0F172A] tabular-nums">
+              <AnimatedNumber
+                value={Math.round(totals.platformAbsorbedSubsidyPaise / 100)}
+                prefix="₹"
+                indianFormat
+              />
             </div>
-          </div>
+          </MotionCard>
         </div>
       </div>
 

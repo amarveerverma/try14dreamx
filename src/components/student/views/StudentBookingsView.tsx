@@ -20,6 +20,7 @@ import { BookingResolutionStepper } from "@/components/bookings/BookingResolutio
 import { StudentModal } from "../ui/StudentModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
 import { StudentBooking, getServiceById, formatPaise } from "../types";
+import { MotionCard, MotionTabs } from "@/components/ui/motion";
 
 export interface StudentBookingsViewProps {
   bookings: StudentBooking[];
@@ -137,18 +138,22 @@ export function StudentBookingsView({
   return (
     <div className="space-y-6">
       {/* Header & Filter Tabs */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs space-y-4">
+      <MotionCard className="p-5 sm:p-6 space-y-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-zinc-900">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A]">
             My Bookings & Smart Match Requests
           </h1>
-          <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
+          <p className="mt-1 text-sm text-[#475569] max-w-3xl">
             Track confirmed sessions, live Smart Match waves, server-authorized meeting links,
             cancellation rules, and 48-hour structured deliverables.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist">
-          {[
+        <MotionTabs
+          layoutId="student-bookings-filter-tabs"
+          size="sm"
+          value={activeFilter}
+          onChange={(tabId) => setActiveFilter(tabId)}
+          items={[
             { id: "all", label: `All (${bookings.length})` },
             {
               id: "upcoming",
@@ -172,52 +177,37 @@ export function StudentBookingsView({
               id: "cancelled",
               label: `Cancelled (${bookings.filter((b) => b.status === "Cancelled").length})`,
             },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeFilter === tab.id}
-              onClick={() => setActiveFilter(tab.id)}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                activeFilter === tab.id
-                  ? "bg-[#5145cd] text-white"
-                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
+          ]}
+        />
+      </MotionCard>
 
       {/* Bookings List */}
       {filteredBookings.length === 0 ? (
-        <div className="rounded-2xl border border-white/80 bg-white/94 p-10 text-center space-y-2">
-          <Calendar className="h-7 w-7 text-zinc-400 mx-auto" />
-          <p className="text-sm font-semibold text-zinc-800">No bookings in this tab</p>
+        <MotionCard className="p-10 text-center space-y-2">
+          <Calendar className="h-7 w-7 text-[#475569] mx-auto" />
+          <p className="text-sm font-semibold text-[#0F172A]">No bookings in this tab</p>
           <button
             type="button"
             onClick={() => onNavigate("discover")}
-            className="rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white"
+            className="tactile tactile-target rounded-lg bg-[#6366F1] hover:bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
           >
             Discover Career Services
           </button>
-        </div>
+        </MotionCard>
       ) : (
         <div className="space-y-4">
           {filteredBookings.map((b) => {
             const service = getServiceById(b.serviceId);
             const isExpanded = selectedBookingId === b.id;
             return (
-              <article
+              <MotionCard
                 key={b.id}
-                className={`rounded-2xl border bg-white/94 backdrop-blur-md p-5 shadow-xs transition-all ${
+                className={`p-5 ${
                   b.status === "Needs Decision"
                     ? "border-amber-300 ring-2 ring-amber-200/50"
                     : isExpanded
-                    ? "border-[#5145cd]"
-                    : "border-white/80"
+                    ? "border-[#6366F1]"
+                    : ""
                 }`}
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -278,7 +268,7 @@ export function StudentBookingsView({
                     <button
                       type="button"
                       onClick={() => setSelectedBookingId(isExpanded ? null : b.id)}
-                      className="rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 cursor-pointer"
+                      className="tactile tactile-target rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#F9F9FB] cursor-pointer"
                     >
                       {isExpanded ? "Hide Details" : "Booking Details"}
                     </button>
@@ -291,7 +281,7 @@ export function StudentBookingsView({
                         <button
                           type="button"
                           onClick={() => openRescheduleModal(b)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-[#5145cd] hover:bg-indigo-100 cursor-pointer"
+                          className="tactile tactile-target inline-flex items-center gap-1.5 rounded-lg border border-[#E6E4FE] bg-[#EEF2FF] px-3.5 py-2 text-xs font-semibold text-[#4F46E5] hover:bg-[#E6E4FE]/70 cursor-pointer"
                         >
                           <RefreshCw className="h-3.5 w-3.5" />
                           Reschedule Slot
@@ -303,7 +293,7 @@ export function StudentBookingsView({
                         <button
                           type="button"
                           onClick={() => setCancelModalBooking(b)}
-                          className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                          className="tactile tactile-target rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
                         >
                           Cancel Booking
                         </button>
@@ -617,7 +607,7 @@ export function StudentBookingsView({
                     </div>
                   </div>
                 )}
-              </article>
+              </MotionCard>
             );
           })}
         </div>

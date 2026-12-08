@@ -34,6 +34,7 @@ import { FlowingGradientBackground, CanvasMode, ColorTelemetry } from "../mentor
 import { StudentModal } from "./ui/StudentModal";
 import { StudentBookingModal, BookingConfirmationPayload } from "./modals/StudentBookingModal";
 import { StudentOnboardingModal } from "./modals/StudentOnboardingModal";
+import { PageTransition } from "@/components/ui/motion";
 
 import { StudentOverviewView } from "./views/StudentOverviewView";
 import { StudentDiscoverView } from "./views/StudentDiscoverView";
@@ -1811,10 +1812,10 @@ export function StudentPortalShell({
                     onClick={() => handleNavigate(item.id)}
                     title={sidebarCollapsed ? item.label : undefined}
                     aria-current={isActive ? "page" : undefined}
-                    className={`w-full flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all ${
+                    className={`tactile tactile-target w-full flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
                       isActive
-                        ? "bg-[#5145cd] text-white shadow-xs"
-                        : "text-zinc-700 hover:bg-white hover:text-zinc-950"
+                        ? "bg-[#6366F1] text-white shadow-xs shadow-[#6366F1]/25"
+                        : "text-[#475569] hover:bg-white hover:text-[#0F172A]"
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
@@ -1882,6 +1883,7 @@ export function StudentPortalShell({
 
           {/* Active View Container */}
           <main className="flex-1 min-w-0">
+            <PageTransition transitionKey={activeTab}>
             {activeTab === "overview" && (
               <StudentOverviewView
                 profile={profile}
@@ -2055,6 +2057,7 @@ export function StudentPortalShell({
                 onPrivacyRequest={handlePrivacyRequest}
               />
             )}
+            </PageTransition>
           </main>
         </div>
       </div>
@@ -2239,10 +2242,10 @@ export function StudentPortalShell({
                       key={item.id}
                       type="button"
                       onClick={() => handleNavigate(item.id)}
-                      className={`w-full flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all ${
+                      className={`tactile tactile-target w-full flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
                         isActive
-                          ? "bg-[#5145cd] text-white"
-                          : "text-zinc-700 hover:bg-zinc-100"
+                          ? "bg-[#6366F1] text-white"
+                          : "text-[#475569] hover:bg-[#F9F9FB]"
                       }`}
                     >
                       <span className="flex items-center gap-2.5">

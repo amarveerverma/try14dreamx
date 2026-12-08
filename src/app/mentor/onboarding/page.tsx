@@ -3,7 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import confetti from "canvas-confetti";
 import { useAuth } from "@/lib/auth-context";
+import { MotionCard } from "@/components/ui/motion";
 import {
   MENTOR_PAYOUT_PERCENT,
   MIN_MENTOR_YOE,
@@ -150,6 +153,7 @@ function MentorOnboardingWizard() {
   const [step, setStep] = React.useState<number>(1);
   const [completedSteps, setCompletedSteps] = React.useState<number[]>([]);
   const [navNotice, setNavNotice] = React.useState<string | null>(null);
+  const [stepDirection, setStepDirection] = React.useState<1 | -1>(1);
   const [stepError, setStepError] = React.useState<string | null>(null);
 
   const [saveState, setSaveState] = React.useState<
@@ -588,6 +592,7 @@ function MentorOnboardingWizard() {
     }
 
     await persistDraft(targetStep, completedSteps);
+    setStepDirection(targetStep >= step ? 1 : -1);
     setStep(targetStep);
   };
 
@@ -612,6 +617,7 @@ function MentorOnboardingWizard() {
     const nextCompleted = Array.from(new Set([...completedSteps, step]));
     const nextStep = Math.min(10, step + 1);
     setCompletedSteps(nextCompleted);
+    setStepDirection(1);
     setStep(nextStep);
     await persistDraft(nextStep, nextCompleted);
   };
@@ -620,6 +626,7 @@ function MentorOnboardingWizard() {
     setStepError(null);
     setNavNotice(null);
     const prevStep = Math.max(1, step - 1);
+    setStepDirection(-1);
     setStep(prevStep);
     await persistDraft(prevStep, completedSteps);
   };
@@ -661,6 +668,17 @@ function MentorOnboardingWizard() {
       }
       setCompletedSteps([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
       setIsOnboarded(true);
+      if (
+        typeof window !== "undefined" &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        void confetti({
+          particleCount: 80,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ["#6366F1", "#8B5CF6", "#10B981"],
+        });
+      }
       await refreshProfile();
       await hydrateFromServer(true);
     } catch (err: unknown) {
@@ -779,6 +797,15 @@ function MentorOnboardingWizard() {
             )}
           </div>
         </div>
+        {/* Animated Accreditation Progress Bar */}
+        <div className="h-1 w-full bg-[#EEF2FF] overflow-hidden">
+          <motion.div
+            className="h-full bg-gradient-to-r from-[#6366F1] to-[#8B5CF6]"
+            initial={false}
+            animate={{ width: `${Math.min(100, Math.max(10, (step / 10) * 100))}%` }}
+            transition={{ type: "spring", stiffness: 260, damping: 28 }}
+          />
+        </div>
       </header>
 
       {/* Main Content Container */}
@@ -827,14 +854,25 @@ function MentorOnboardingWizard() {
 
           {/* Center Active Step Card */}
           <main className="flex-1 min-w-0 w-full">
-            <div className="rounded-3xl bg-white border border-[#e7e7eb] p-6 sm:p-8 shadow-2xs space-y-6">
+            <MotionCard
+              disableSpotlight
+              className="rounded-3xl bg-white border border-[#E2E8F0] p-6 sm:p-8 shadow-2xs space-y-6 overflow-hidden"
+            >
               {stepError && (
-                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
+                <div className="animate-shake flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
                   <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>{stepError}</span>
                 </div>
               )}
 
+              <AnimatePresence mode="wait" custom={stepDirection}>
+                <motion.div
+                  key={step}
+                  initial={{ opacity: 0, x: stepDirection * 18 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: stepDirection * -18 }}
+                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                >
               {step === 1 && (
                 <Step1Introduction
                   state={formState}
@@ -948,14 +986,16 @@ function MentorOnboardingWizard() {
                   isOnboarded={isOnboarded}
                 />
               )}
+                </motion.div>
+              </AnimatePresence>
 
               {/* Persistent Step Footer Controls */}
-              <div className="pt-5 border-t border-[#e7e7eb] flex flex-wrap items-center justify-between gap-3">
+              <div className="pt-5 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
                 <button
                   type="button"
                   onClick={() => void handleBack()}
                   disabled={step === 1 || submitting}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#e7e7eb] bg-white px-4 py-2.5 text-xs font-bold text-[#171717] hover:bg-[#fafafc] disabled:opacity-40"
+                  className="tactile tactile-target inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-xs font-bold text-[#0F172A] hover:bg-[#F9F9FB] disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" />
                   <span>Back</span>
@@ -966,7 +1006,7 @@ function MentorOnboardingWizard() {
                     type="button"
                     onClick={() => void persistDraft(step, completedSteps)}
                     disabled={saveState === "saving"}
-                    className="rounded-xl border border-[#e7e7eb] bg-[#fafafc] px-4 py-2.5 text-xs font-bold text-[#171717] hover:bg-zinc-100"
+                    className="tactile tactile-target rounded-xl border border-[#E2E8F0] bg-[#F9F9FB] px-4 py-2.5 text-xs font-bold text-[#0F172A] hover:bg-slate-100 cursor-pointer"
                   >
                     Save Draft
                   </button>
@@ -975,7 +1015,7 @@ function MentorOnboardingWizard() {
                     <button
                       type="button"
                       onClick={() => void handleContinue()}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5145cd] px-6 py-2.5 text-xs font-bold text-white hover:bg-[#4035b3]"
+                      className="tactile tactile-target inline-flex items-center gap-1.5 rounded-xl bg-[#6366F1] px-6 py-2.5 text-xs font-bold text-white hover:bg-[#4F46E5] shadow-xs cursor-pointer"
                     >
                       <span>Save &amp; Continue</span>
                       <ChevronRight className="h-4 w-4" />
@@ -983,7 +1023,7 @@ function MentorOnboardingWizard() {
                   )}
                 </div>
               </div>
-            </div>
+            </MotionCard>
 
             {/* Subtle Economic Summary Footer Strip */}
             <div className="mt-5 rounded-2xl border border-[#e7e7eb] bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">

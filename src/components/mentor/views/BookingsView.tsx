@@ -19,6 +19,7 @@ import { CandidateArtifactsBar } from "../CandidateArtifactsBar";
 import { MentorBooking, getServiceById, formatINR } from "../types";
 import { StatusBadge } from "../StatusBadge";
 import { MentorModal } from "../MentorModal";
+import { MotionCard, MotionTabs } from "@/components/ui/motion";
 
 interface BookingsViewProps {
   bookings: MentorBooking[];
@@ -68,38 +69,29 @@ export function BookingsView({
   return (
     <div className="space-y-6">
       {/* 1. Top Header */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs">
+      <MotionCard className="p-5 sm:p-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">
               Mentor Committed Bookings
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-zinc-600 max-w-3xl leading-relaxed">
+            <p className="mt-1 text-xs sm:text-sm text-[#475569] max-w-3xl leading-relaxed">
               Committed 1:1 sessions with student escrow protection. Server-authorized rooms unlock 10 minutes prior to scheduled start times.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[
+          <MotionTabs
+            layoutId="mentor-bookings-filter-tabs"
+            size="sm"
+            value={activeFilter}
+            onChange={(id) => setActiveFilter(id as typeof activeFilter)}
+            items={[
               { id: "all", label: `All (${bookings.length})` },
               { id: "upcoming", label: "Upcoming / Active" },
               { id: "completed", label: "Completed" },
               { id: "cancelled", label: "Cancelled" },
-            ].map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setActiveFilter(f.id as typeof activeFilter)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  activeFilter === f.id
-                    ? "bg-[#5145cd] text-white shadow-2xs"
-                    : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200/80"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+            ]}
+          />
         </div>
 
         <div className="mt-4 relative max-w-md">
@@ -109,10 +101,10 @@ export function BookingsView({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search ref, student, service..."
-            className="w-full rounded-xl border border-zinc-200 bg-white pl-9 pr-3 py-1.5 text-xs text-zinc-900 focus:border-[#5145cd] focus:outline-none"
+            className="w-full rounded-xl border border-[#E2E8F0] bg-white pl-9 pr-3 py-1.5 text-xs text-[#0F172A] focus:border-[#6366F1] focus:outline-none"
           />
         </div>
-      </div>
+      </MotionCard>
 
       {/* 2. Split Screen: List on Left, Detail on Right */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -131,10 +123,10 @@ export function BookingsView({
                 <div
                   key={b.id}
                   onClick={() => setSelectedBookingId(b.id)}
-                  className={`p-4 rounded-xl border transition-all cursor-pointer space-y-2 ${
+                  className={`tactile p-4 rounded-xl border transition-all cursor-pointer space-y-2 ${
                     isSelected
-                      ? "bg-white border-[#5145cd] shadow-md ring-2 ring-[#5145cd]/20"
-                      : "bg-white/94 border-zinc-200/80 hover:bg-white hover:border-zinc-300"
+                      ? "bg-white border-[#6366F1] shadow-md ring-2 ring-[#6366F1]/20"
+                      : "bg-white/94 border-[#E2E8F0] hover:bg-white hover:border-[#6366F1]/40"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -179,7 +171,7 @@ export function BookingsView({
 
         {/* Right Detail Drawer (7 cols) */}
         {selectedBooking ? (
-          <div className="lg:col-span-7 rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-6 shadow-xs space-y-5">
+          <MotionCard className="lg:col-span-7 p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-100">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -203,7 +195,7 @@ export function BookingsView({
                   <button
                     type="button"
                     onClick={() => onNavigate("sessions", selectedBooking.id)}
-                    className="px-4 py-2 rounded-xl bg-[#5145cd] hover:bg-[#4035b3] text-white text-xs font-bold transition-all shadow-md flex items-center gap-1.5"
+                    className="tactile tactile-target px-4 py-2 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-bold transition-all shadow-md shadow-[#6366F1]/25 flex items-center gap-1.5 cursor-pointer"
                   >
                     <Video className="w-3.5 h-3.5" />
                     <span>Enter Console</span>
@@ -218,7 +210,7 @@ export function BookingsView({
                       setCancelError(null);
                       setCancelModalOpen(true);
                     }}
-                    className="px-3 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold transition-all"
+                    className="tactile tactile-target px-3 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold transition-all cursor-pointer"
                   >
                     Cancel Booking
                   </button>
@@ -308,7 +300,7 @@ export function BookingsView({
                 ))}
               </div>
             </div>
-          </div>
+          </MotionCard>
         ) : (
           <div className="lg:col-span-7 rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-10 shadow-xs text-center space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-[#5145cd] mx-auto">

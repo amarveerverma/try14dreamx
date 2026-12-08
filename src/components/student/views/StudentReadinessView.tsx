@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { StudentModal } from "../ui/StudentModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
+import { MotionCard, AnimatedNumber } from "@/components/ui/motion";
 import {
   ReadinessDimension,
   ReadinessHistoryEntry,
@@ -68,7 +69,7 @@ export function StudentReadinessView({
   return (
     <div className="space-y-6">
       {/* Top Header Card */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs space-y-4">
+      <MotionCard className="p-5 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-1.5 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
@@ -76,32 +77,34 @@ export function StudentReadinessView({
                 <Lock className="h-3 w-3" />
                 Private by Default (Never Publicly Shared)
               </span>
-              <span className="font-mono text-xs text-zinc-500">
+              <span className="font-mono text-xs text-[#475569]">
                 Segment: {segment} · rubric-v3.0
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-zinc-900">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A]">
               Career Readiness Assessment
             </h1>
-            <p className="text-sm text-zinc-600">
+            <p className="text-sm text-[#475569]">
               Deterministic eight-dimension preparation index calculated from attributed evidence (
-              <code className="font-mono text-xs bg-zinc-100 px-1 py-0.5 rounded">
+              <code className="font-mono text-xs bg-[#F9F9FB] border border-[#E2E8F0] px-1 py-0.5 rounded">
                 Σ(weight × score / 5) × 100
               </code>
               ). Not a scientifically validated hiring probability.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 px-5 py-4 flex items-center gap-4 shrink-0">
-            <BarChart3 className="h-8 w-8 text-[#5145cd]" />
+          <div className="rounded-2xl border border-[#E6E4FE] bg-[#EEF2FF]/75 px-5 py-4 flex items-center gap-4 shrink-0">
+            <BarChart3 className="h-8 w-8 text-[#6366F1]" />
             <div>
-              <span className="text-xs font-semibold text-indigo-950 block">Overall Readiness</span>
-              <span className="text-3xl font-bold font-mono text-[#4035b3] tabular-nums">
-                {readiness.overallScore === null
-                  ? "Insufficient Evidence"
-                  : `${readiness.overallScore}/100`}
+              <span className="text-xs font-semibold text-[#0F172A] block">Overall Readiness</span>
+              <span className="text-3xl font-bold font-mono text-[#4F46E5] tabular-nums">
+                {readiness.overallScore === null ? (
+                  "Insufficient Evidence"
+                ) : (
+                  <AnimatedNumber value={readiness.overallScore} suffix="/100" />
+                )}
               </span>
-              <span className="block text-[11px] text-zinc-600">
+              <span className="block text-[11px] text-[#475569]">
                 {readiness.assessedCount} of {readiness.applicableCount} applicable dimensions
                 assessed
               </span>
@@ -134,7 +137,7 @@ export function StudentReadinessView({
               <button
                 type="button"
                 onClick={() => setAssessmentOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4035b3] cursor-pointer"
+                className="tactile tactile-target inline-flex items-center gap-1.5 rounded-lg bg-[#6366F1] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4F46E5] cursor-pointer"
               >
                 <Sliders className="h-3.5 w-3.5" />
                 {readiness.overallScore === null
@@ -145,13 +148,13 @@ export function StudentReadinessView({
             <button
               type="button"
               onClick={onTogglePortfolioNA}
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 cursor-pointer"
+              className="tactile tactile-target rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F9F9FB] cursor-pointer"
             >
               {portfolioNotApplicable ? "Mark Portfolio Applicable" : "Mark Portfolio N/A"}
             </button>
           </div>
         </div>
-      </div>
+      </MotionCard>
 
       {/* 8 Dimensions Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -166,10 +169,10 @@ export function StudentReadinessView({
             : RUBRIC_SCALE[dim.score]?.label;
 
           return (
-            <article
+            <MotionCard
               key={dim.dimension}
-              className={`rounded-2xl border bg-white/94 backdrop-blur-md p-5 shadow-xs flex flex-col justify-between space-y-4 ${
-                isNA ? "border-zinc-200/70 opacity-80" : "border-white/80"
+              className={`p-5 flex flex-col justify-between space-y-4 ${
+                isNA ? "border-[#E2E8F0]/70 opacity-80" : ""
               }`}
             >
               <div className="space-y-2.5">
@@ -226,7 +229,7 @@ export function StudentReadinessView({
               </div>
 
               {!isNA && (
-                <div className="pt-3 border-t border-zinc-200/80 flex flex-wrap items-center justify-between gap-2">
+                <div className="pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -234,7 +237,7 @@ export function StudentReadinessView({
                       setEvidenceText("");
                       setEvidenceError(null);
                     }}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-600 hover:text-zinc-900"
+                    className="tactile inline-flex items-center gap-1 text-xs font-semibold text-[#475569] hover:text-[#0F172A] cursor-pointer"
                   >
                     <UploadCloud className="h-3.5 w-3.5" />
                     Provide Evidence
@@ -242,14 +245,14 @@ export function StudentReadinessView({
                   <button
                     type="button"
                     onClick={() => onStartBooking(service.id)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-[#4035b3] hover:bg-indigo-100"
+                    className="tactile tactile-target inline-flex items-center gap-1 rounded-lg bg-[#EEF2FF] border border-[#E6E4FE] px-3 py-1.5 text-xs font-semibold text-[#4F46E5] hover:bg-[#E6E4FE]/70 cursor-pointer"
                   >
                     Book {service.id} · {service.name}
                     <ArrowRight className="h-3 w-3" />
                   </button>
                 </div>
               )}
-            </article>
+            </MotionCard>
           );
         })}
       </div>
@@ -359,7 +362,7 @@ export function StudentReadinessView({
               <button
                 type="button"
                 onClick={() => setAssessmentOpen(false)}
-                className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700"
+                className="tactile rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-semibold text-[#475569] cursor-pointer"
               >
                 Cancel
               </button>
@@ -375,7 +378,7 @@ export function StudentReadinessView({
                     setSavingAssessment(false);
                   }
                 }}
-                className="rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-60 cursor-pointer"
+                className="tactile tactile-target rounded-lg bg-[#6366F1] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4F46E5] disabled:opacity-60 cursor-pointer"
               >
                 {savingAssessment ? "Saving Snapshot..." : "Save Readiness Snapshot"}
               </button>

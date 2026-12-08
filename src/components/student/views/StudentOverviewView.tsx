@@ -29,6 +29,7 @@ import {
 } from "../types";
 import { StatusBadge } from "@/components/mentor/StatusBadge";
 import { SERVICES_CATALOGUE, formatINR } from "@/components/mentor/types";
+import { MotionCard, AnimatedNumber } from "@/components/ui/motion";
 
 interface StudentOverviewViewProps {
   profile: StudentProfileData;
@@ -97,7 +98,7 @@ export function StudentOverviewView({
           <button
             type="button"
             onClick={() => onNavigate("bookings", needsDecisionBooking.id)}
-            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs tracking-wide shadow-xs transition-all shrink-0 cursor-pointer"
+            className="tactile tactile-target px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs tracking-wide shadow-xs transition-all shrink-0 cursor-pointer"
           >
             {needsDecisionBooking.isHeld ? "Complete Checkout →" : "Choose Slot or 100% Refund →"}
           </button>
@@ -105,61 +106,65 @@ export function StudentOverviewView({
       )}
 
       {/* 2. Welcome & Hero Header */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <MotionCard className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-md font-mono">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#6366F1] bg-[#EEF2FF] px-2.5 py-0.5 rounded-md font-mono border border-[#E6E4FE]">
               {profile.segment}
             </span>
-            <span className="text-xs text-zinc-500 font-mono">• Target: {profile.targetRole}</span>
+            <span className="text-xs text-[#475569] font-mono">• Target: {profile.targetRole}</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] tracking-tight">
             Welcome back, {profile.firstName}!
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-600 max-w-2xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#475569] max-w-2xl leading-relaxed">
             Your readiness score is calculated across 8 PRD dimensions from verified mentor diagnostic reports.
           </p>
         </div>
 
         {/* Readiness Score Big Pill */}
-        <div className="flex items-center gap-4 p-4 rounded-2xl bg-zinc-50 border border-zinc-200 shrink-0">
+        <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F9F9FB] border border-[#E2E8F0] shrink-0">
           <div className="text-right">
-            <div className="text-xs font-bold text-zinc-500 uppercase tracking-wider">
+            <div className="text-xs font-bold text-[#475569] uppercase tracking-wider">
               Readiness Score
             </div>
-            <div className="text-[11px] text-zinc-500">
+            <div className="text-[11px] text-[#475569]">
               {readiness.assessedCount} of {readiness.applicableCount} Assessed
             </div>
           </div>
-          <div className="w-16 h-16 rounded-2xl bg-[#5145cd] text-white flex flex-col items-center justify-center font-extrabold shadow-lg shadow-indigo-950/20">
-            <span className="text-2xl leading-none">
-              {readiness.overallScore !== null ? readiness.overallScore : "--"}
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] text-white flex flex-col items-center justify-center font-extrabold shadow-lg shadow-[#6366F1]/25">
+            <span className="text-2xl leading-none font-mono">
+              {readiness.overallScore !== null ? (
+                <AnimatedNumber value={readiness.overallScore} />
+              ) : (
+                "--"
+              )}
             </span>
-            <span className="text-[9px] uppercase tracking-wider text-indigo-200 mt-0.5">/ 100</span>
+            <span className="text-[9px] uppercase tracking-wider text-[#E6E4FE] mt-0.5">/ 100</span>
           </div>
         </div>
-      </div>
+      </MotionCard>
 
       {/* 3. Next Session Attention Card */}
       {urgentBooking && (
-        <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/90 to-violet-50/90 backdrop-blur-md p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <MotionCard className="border-[#6366F1]/30 bg-gradient-to-r from-[#EEF2FF] to-[#F5F3FF] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-[#5145cd] text-white flex items-center justify-center shrink-0 shadow-md">
+            <div className="w-12 h-12 rounded-2xl bg-[#6366F1] text-white flex items-center justify-center shrink-0 shadow-md shadow-[#6366F1]/25">
               <Video className="w-6 h-6" />
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#5145cd]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6366F1]">
                   {urgentBooking.status === "Ready to Join" ? "Session Ready to Enter" : "Next Scheduled Session"}
                 </span>
-                <span className="text-xs text-zinc-500 font-mono">• {urgentBooking.bookingRef}</span>
+                <span className="text-xs text-[#475569] font-mono">• {urgentBooking.bookingRef}</span>
               </div>
-              <h3 className="text-base font-bold text-zinc-900">
+              <h3 className="text-base font-bold text-[#0F172A]">
                 {SERVICES_CATALOGUE.find((s) => s.id === urgentBooking.serviceId)?.name || "Technical Session"}
               </h3>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-600">
-                <span className="flex items-center gap-1 font-semibold text-zinc-800">
-                  <Clock className="w-3.5 h-3.5 text-indigo-600" />
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[#475569]">
+                <span className="flex items-center gap-1 font-semibold text-[#0F172A]">
+                  <Clock className="w-3.5 h-3.5 text-[#6366F1]" />
                   {urgentBooking.dateLabel} · {urgentBooking.timeLabel}
                 </span>
                 <span>•</span>
@@ -173,99 +178,107 @@ export function StudentOverviewView({
               <button
                 type="button"
                 onClick={() => onJoinSessionToast(urgentBooking.bookingRef)}
-                className="px-5 py-2.5 rounded-xl bg-[#5145cd] hover:bg-[#4338ca] text-white font-bold text-xs shadow-lg shadow-indigo-900/30 transition-all flex items-center gap-2 cursor-pointer"
+                className="tactile tactile-target px-5 py-2.5 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white font-bold text-xs shadow-lg shadow-[#6366F1]/25 transition-all flex items-center gap-2 cursor-pointer"
               >
                 <Video className="w-4 h-4" />
                 <span>Enter Session Vault</span>
               </button>
             ) : (
-              <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-100 border border-zinc-200 text-xs font-semibold text-zinc-600">
-                <Lock className="w-3.5 h-3.5 text-zinc-400" />
+              <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/80 border border-[#E2E8F0] text-xs font-semibold text-[#475569]">
+                <Lock className="w-3.5 h-3.5 text-[#475569]" />
                 <span>Unlocks 10m Prior</span>
               </div>
             )}
             <button
               type="button"
               onClick={() => onNavigate("bookings", urgentBooking.id)}
-              className="px-3.5 py-2.5 rounded-xl bg-white border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 transition-all cursor-pointer"
+              className="tactile tactile-target px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#0F172A] hover:bg-[#F9F9FB] transition-all cursor-pointer"
             >
               Details
             </button>
           </div>
-        </div>
+        </MotionCard>
       )}
 
       {/* 4. Quick KPI Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-2xl bg-white/90 border border-white/80 shadow-xs backdrop-blur-sm space-y-1">
-          <div className="flex items-center justify-between text-xs text-zinc-500">
+        <MotionCard className="p-4 space-y-1">
+          <div className="flex items-center justify-between text-xs text-[#475569]">
             <span>Readiness Baseline</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
+            <TrendingUp className="w-4 h-4 text-[#10B981]" />
           </div>
-          <div className="text-xl font-bold text-zinc-900">
-            {readiness.overallScore !== null ? `${readiness.overallScore}%` : "Baseline"}
+          <div className="text-xl font-bold font-mono text-[#0F172A]">
+            {readiness.overallScore !== null ? (
+              <AnimatedNumber value={readiness.overallScore} suffix="%" />
+            ) : (
+              "Baseline"
+            )}
           </div>
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-[11px] text-[#475569]">
             {readiness.assessedCount >= 3 ? "Calibrated from mentor loops" : "Minimum 3 dimensions required"}
           </p>
-        </div>
+        </MotionCard>
 
-        <div className="p-4 rounded-2xl bg-white/90 border border-white/80 shadow-xs backdrop-blur-sm space-y-1">
-          <div className="flex items-center justify-between text-xs text-zinc-500">
+        <MotionCard className="p-4 space-y-1">
+          <div className="flex items-center justify-between text-xs text-[#475569]">
             <span>Active Bookings</span>
-            <Calendar className="w-4 h-4 text-indigo-600" />
+            <Calendar className="w-4 h-4 text-[#6366F1]" />
           </div>
-          <div className="text-xl font-bold text-zinc-900">
-            {bookings.filter((b) => b.status === "Ready to Join" || b.status === "Upcoming" || b.status === "Needs Decision").length}
+          <div className="text-xl font-bold font-mono text-[#0F172A]">
+            <AnimatedNumber
+              value={bookings.filter((b) => b.status === "Ready to Join" || b.status === "Upcoming" || b.status === "Needs Decision").length}
+            />
           </div>
-          <p className="text-[11px] text-zinc-500">Protected by Nodal Escrow</p>
-        </div>
+          <p className="text-[11px] text-[#475569]">Protected by Nodal Escrow</p>
+        </MotionCard>
 
-        <div className="p-4 rounded-2xl bg-white/90 border border-white/80 shadow-xs backdrop-blur-sm space-y-1">
-          <div className="flex items-center justify-between text-xs text-zinc-500">
+        <MotionCard className="p-4 space-y-1">
+          <div className="flex items-center justify-between text-xs text-[#475569]">
             <span>Delivered Reports</span>
-            <FileCheck2 className="w-4 h-4 text-violet-600" />
+            <FileCheck2 className="w-4 h-4 text-[#8B5CF6]" />
           </div>
-          <div className="text-xl font-bold text-zinc-900">{deliveredReportsCount}</div>
-          <p className="text-[11px] text-zinc-500">11-section structured rubrics</p>
-        </div>
+          <div className="text-xl font-bold font-mono text-[#0F172A]">
+            <AnimatedNumber value={deliveredReportsCount} />
+          </div>
+          <p className="text-[11px] text-[#475569]">11-section structured rubrics</p>
+        </MotionCard>
 
-        <div className="p-4 rounded-2xl bg-white/90 border border-white/80 shadow-xs backdrop-blur-sm space-y-1">
-          <div className="flex items-center justify-between text-xs text-zinc-500">
+        <MotionCard className="p-4 space-y-1">
+          <div className="flex items-center justify-between text-xs text-[#475569]">
             <span>Membership Benefit</span>
-            <Sparkles className="w-4 h-4 text-amber-500" />
+            <Sparkles className="w-4 h-4 text-[#F59E0B]" />
           </div>
-          <div className="text-xl font-bold text-zinc-900">{membership.tier} Tier</div>
-          <p className="text-[11px] text-zinc-500">{membership.discountPercent}% off on eligible services</p>
-        </div>
+          <div className="text-xl font-bold text-[#0F172A]">{membership.tier} Tier</div>
+          <p className="text-[11px] text-[#475569]">{membership.discountPercent}% off on eligible services</p>
+        </MotionCard>
       </div>
 
       {/* 5. Split Section: Top Priority Readiness Gap & Journey Milestone */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left: Highest Leverage Gap */}
-        <div className="p-6 rounded-2xl bg-white/94 border border-white/80 shadow-xs backdrop-blur-md space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+        {/* Left: Highest Leverage Gap (AI Recommendation accent) */}
+        <MotionCard className="p-6 border-l-4 border-l-[#8B5CF6] space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
             <div className="flex items-center gap-2">
-              <Target className="w-4 h-4 text-[#5145cd]" />
-              <h3 className="font-bold text-sm text-zinc-900">Highest Leverage Readiness Gap</h3>
+              <Sparkles className="w-4 h-4 text-[#8B5CF6]" />
+              <h3 className="font-bold text-sm text-[#0F172A]">Highest Leverage Readiness Gap</h3>
             </div>
             <button
               type="button"
               onClick={() => onNavigate("readiness")}
-              className="text-xs font-semibold text-[#5145cd] hover:underline"
+              className="tactile text-xs font-semibold text-[#6366F1] hover:underline cursor-pointer"
             >
               View All 8 Dimensions →
             </button>
           </div>
 
           {readiness.highestPriorityGap ? (
-            <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200/80 space-y-3">
+            <div className="p-4 rounded-xl bg-[#F9F9FB] border border-[#E2E8F0] space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-mono text-zinc-400 uppercase tracking-wider">
+                  <span className="text-xs font-mono text-[#8B5CF6] uppercase tracking-wider font-semibold">
                     Priority Dimension
                   </span>
-                  <h4 className="text-base font-extrabold text-zinc-900">
+                  <h4 className="text-base font-extrabold text-[#0F172A]">
                     {readiness.highestPriorityGap.dimension}
                   </h4>
                 </div>
@@ -282,19 +295,19 @@ export function StudentOverviewView({
                 />
               </div>
 
-              <p className="text-xs text-zinc-600 leading-relaxed">
+              <p className="text-xs text-[#475569] leading-relaxed">
                 {readiness.highestPriorityGap.evidenceSummary}
               </p>
 
-              <div className="pt-2 flex items-center justify-between">
-                <span className="text-xs text-zinc-500">
+              <div className="pt-2 flex items-center justify-between gap-2">
+                <span className="text-xs text-[#475569]">
                   Recommended Service:{" "}
-                  <strong>{readiness.highestPriorityGap.relatedServiceId}</strong>
+                  <strong className="font-mono text-[#0F172A]">{readiness.highestPriorityGap.relatedServiceId}</strong>
                 </span>
                 <button
                   type="button"
                   onClick={() => onStartBooking(readiness.highestPriorityGap.relatedServiceId)}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#5145cd] hover:bg-[#4338ca] text-white text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+                  className="tactile tactile-target px-3.5 py-1.5 rounded-lg bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
                 >
                   <Zap className="w-3.5 h-3.5" />
                   <span>Book {readiness.highestPriorityGap.relatedServiceId} Session</span>
@@ -302,56 +315,56 @@ export function StudentOverviewView({
               </div>
             </div>
           ) : (
-            <div className="p-4 text-xs text-zinc-500 text-center">
+            <div className="p-4 text-xs text-[#475569] text-center">
               All applicable readiness dimensions are calibrated above threshold.
             </div>
           )}
-        </div>
+        </MotionCard>
 
         {/* Right: Current Journey Milestone */}
-        <div className="p-6 rounded-2xl bg-white/94 border border-white/80 shadow-xs backdrop-blur-md space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+        <MotionCard className="p-6 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
             <div className="flex items-center gap-2">
-              <Shield className="w-4 h-4 text-emerald-600" />
-              <h3 className="font-bold text-sm text-zinc-900">Career Milestone Roadmap</h3>
+              <Shield className="w-4 h-4 text-[#10B981]" />
+              <h3 className="font-bold text-sm text-[#0F172A]">Career Milestone Roadmap</h3>
             </div>
             <button
               type="button"
               onClick={() => onNavigate("journey")}
-              className="text-xs font-semibold text-[#5145cd] hover:underline"
+              className="tactile text-xs font-semibold text-[#6366F1] hover:underline cursor-pointer"
             >
               Full Journey Plan →
             </button>
           </div>
 
-          <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200/80 space-y-3">
+          <div className="p-4 rounded-xl bg-[#F9F9FB] border border-[#E2E8F0] space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-xs font-mono text-indigo-600 font-bold uppercase tracking-wider">
+                <span className="text-xs font-mono text-[#6366F1] font-bold uppercase tracking-wider">
                   Stage {currentStage.stageNumber} of 4
                 </span>
-                <h4 className="text-base font-extrabold text-zinc-900">{currentStage.title}</h4>
+                <h4 className="text-base font-extrabold text-[#0F172A]">{currentStage.title}</h4>
               </div>
               <StatusBadge label={currentStage.status} tone="primary" size="sm" />
             </div>
 
-            <p className="text-xs text-zinc-600 leading-relaxed">{currentStage.focusSummary}</p>
+            <p className="text-xs text-[#475569] leading-relaxed">{currentStage.focusSummary}</p>
 
-            <div className="pt-2 flex items-center justify-between border-t border-zinc-200/60">
-              <span className="text-xs text-zinc-500">
+            <div className="pt-2 flex items-center justify-between border-t border-[#E2E8F0]">
+              <span className="text-xs text-[#475569]">
                 Target Dimensions: {(currentStage.targetDimensions || []).join(", ")}
               </span>
               <button
                 type="button"
                 onClick={() => onNavigate("journey")}
-                className="text-xs font-bold text-[#5145cd] hover:underline flex items-center gap-1"
+                className="tactile text-xs font-bold text-[#6366F1] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <span>Track Progress</span>
                 <ArrowRight className="w-3 h-3" />
               </button>
             </div>
           </div>
-        </div>
+        </MotionCard>
       </div>
     </div>
   );

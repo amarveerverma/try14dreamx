@@ -10,9 +10,11 @@ import {
   ArrowRight,
   RotateCcw,
 } from "lucide-react";
+import { motion } from "framer-motion";
 import { StudentModal } from "../ui/StudentModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
 import { StudentReport, StudentBooking, getServiceById } from "../types";
+import { MotionCard } from "@/components/ui/motion";
 
 export interface StudentReportsViewProps {
   reports: StudentReport[];
@@ -49,34 +51,34 @@ export function StudentReportsView({
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <MotionCard className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-zinc-900">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A]">
             My Reports & Action Plans
           </h1>
-          <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
+          <p className="mt-1 text-sm text-[#475569] max-w-3xl">
             Every completed DreamX 1:1 session delivers a structured, service-specific report and
             action plan targeted within <strong>48 hours</strong>. Reports are stored privately and
             retrieved via authorized access only.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs text-zinc-600 shrink-0">
-          <Lock className="h-4 w-4 text-[#5145cd]" />
+        <div className="flex items-center gap-2 text-xs text-[#475569] shrink-0">
+          <Lock className="h-4 w-4 text-[#6366F1]" />
           <span>Short-Lived Authorized Access</span>
         </div>
-      </div>
+      </MotionCard>
 
       {/* Delivered Reports List */}
-      <section className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-zinc-200/80 pb-3.5">
-          <h2 className="text-base font-semibold text-zinc-900">
+      <MotionCard className="p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3.5">
+          <h2 className="text-base font-semibold text-[#0F172A]">
             Delivered Mentor Reports ({reports.length})
           </h2>
-          <span className="text-xs text-zinc-500">Accessible Web View + Print/PDF</span>
+          <span className="text-xs text-[#475569]">Accessible Web View + Print/PDF</span>
         </div>
 
         {reports.length === 0 ? (
-          <div className="py-8 text-center text-xs text-zinc-500">
+          <div className="py-8 text-center text-xs text-[#475569]">
             No delivered reports yet. Completed session reports appear here within 48 hours.
           </div>
         ) : (
@@ -88,22 +90,22 @@ export function StudentReportsView({
               return (
                 <article
                   key={rpt.id}
-                  className="rounded-xl border border-zinc-200/90 bg-zinc-50/60 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  className="rounded-xl border border-[#E2E8F0] bg-[#F9F9FB] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:border-[#6366F1]/40 transition-colors"
                 >
                   <div className="space-y-1.5 max-w-3xl">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-zinc-500">
+                      <span className="font-mono text-xs font-semibold text-[#475569]">
                         {rpt.id} · {rpt.bookingRef}
                       </span>
-                      <span className="font-mono text-xs font-bold text-[#5145cd] bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+                      <span className="font-mono text-xs font-bold text-[#6366F1] bg-[#EEF2FF] px-2 py-0.5 rounded border border-[#E6E4FE]">
                         {svc.id}
                       </span>
                       <StudentStatusBadge label="Report delivered" tone="success" />
                     </div>
-                    <h3 className="text-base font-bold text-zinc-900">{svc.deliverableName}</h3>
-                    <p className="text-xs text-zinc-600 line-clamp-2">{rpt.summary}</p>
-                    <p className="text-xs text-zinc-500">
-                      Mentor: <strong className="text-zinc-800">{author}</strong> · Session:{" "}
+                    <h3 className="text-base font-bold text-[#0F172A]">{svc.deliverableName}</h3>
+                    <p className="text-xs text-[#475569] line-clamp-2">{rpt.summary}</p>
+                    <p className="text-xs text-[#475569]">
+                      Mentor: <strong className="text-[#0F172A]">{author}</strong> · Session:{" "}
                       {rpt.sessionDate} · {rpt.slaRemainingLabel}
                     </p>
                   </div>
@@ -111,7 +113,7 @@ export function StudentReportsView({
                     <button
                       type="button"
                       onClick={() => setSelectedReport(rpt)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3]"
+                      className="tactile tactile-target inline-flex items-center gap-1.5 rounded-xl bg-[#6366F1] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4F46E5] cursor-pointer shadow-xs shadow-[#6366F1]/25"
                     >
                       <FileSpreadsheet className="h-3.5 w-3.5" />
                       Open Full Report
@@ -122,10 +124,10 @@ export function StudentReportsView({
             })}
           </div>
         )}
-      </section>
+      </MotionCard>
 
       {/* Pending Deliverables Section */}
-      <section className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs space-y-4">
+      <MotionCard className="p-5 sm:p-6 space-y-4">
         <div className="border-b border-zinc-200/80 pb-3">
           <h2 className="text-base font-semibold text-zinc-900">
             Awaiting Session / Pending Deliverables ({pendingDeliverables.length})
@@ -163,7 +165,7 @@ export function StudentReportsView({
             })}
           </div>
         )}
-      </section>
+      </MotionCard>
 
       {/* Full 11-Section Report Modal */}
       <StudentModal
@@ -231,31 +233,34 @@ export function StudentReportsView({
 
             {/* Summary */}
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#475569]">
                 5. Summary
               </h3>
-              <p className="mt-1 text-zinc-800 leading-relaxed rounded-xl border border-indigo-100 bg-indigo-50/45 p-3.5">
+              <p className="mt-1 text-[#0F172A] leading-relaxed rounded-xl border border-[#E6E4FE] border-l-4 border-l-[#8B5CF6] bg-[#F5F3FF]/60 p-3.5">
                 {selectedReport.summary}
               </p>
             </div>
 
             {/* Rubric Observations */}
             <div className="space-y-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#475569]">
                 6. Dimension-Level & Service Rubric Observations
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {selectedReport.rubricScores.map((rubric) => (
-                  <div
+                {selectedReport.rubricScores.map((rubric, rIdx) => (
+                  <motion.div
                     key={rubric.criterionId}
-                    className="rounded-xl border border-zinc-200 bg-white p-3 text-xs"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22, delay: rIdx * 0.04 }}
+                    className="rounded-xl border border-[#E2E8F0] bg-white p-3 text-xs hover:border-[#6366F1]/40 transition-colors"
                   >
-                    <div className="flex justify-between font-semibold text-zinc-900">
+                    <div className="flex justify-between font-semibold text-[#0F172A]">
                       <span>{rubric.label}</span>
-                      <span className="font-mono text-[#5145cd]">{rubric.rating}/5</span>
+                      <span className="font-mono text-[#6366F1]">{rubric.rating}/5</span>
                     </div>
-                    <p className="text-zinc-600 mt-1">{rubric.observation}</p>
-                  </div>
+                    <p className="text-[#475569] mt-1">{rubric.observation}</p>
+                  </motion.div>
                 ))}
               </div>
             </div>

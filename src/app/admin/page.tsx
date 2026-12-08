@@ -21,6 +21,7 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
+import { MotionCard, MotionTabs, AnimatedNumber } from "@/components/ui/motion";
 
 export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = React.useState<"all" | "escrow" | "sla" | "audits">("all");
@@ -186,31 +187,31 @@ export default function AdminDashboardPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => setShowDefinitionsModal(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-indigo-50 border border-indigo-200 text-[#3828b5] hover:bg-indigo-100 text-xs font-semibold shadow-xs transition-colors"
+            className="tactile tactile-target inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#EEF2FF] border border-[#E6E4FE] text-[#4F46E5] hover:bg-[#E6E4FE]/70 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
           >
-            <TrendingUp className="w-4 h-4 text-[#3828b5]" />
+            <TrendingUp className="w-4 h-4 text-[#6366F1]" />
             <span>Metric Definitions &amp; Small-Sample Policy (PRD §20)</span>
           </button>
 
           <button
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#e7e7eb] text-[#1c1b1b] hover:bg-gray-50 text-xs font-semibold shadow-xs transition-colors"
+            className="tactile tactile-target inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F9F9FB] text-xs font-semibold shadow-xs transition-colors cursor-pointer"
           >
-            <Download className="w-4 h-4 text-gray-500" />
+            <Download className="w-4 h-4 text-[#475569]" />
             <span>Export Daily Ledger (CSV)</span>
           </button>
 
           <button
             onClick={() => setShowAuditDrawer(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#e7e7eb] text-[#1c1b1b] hover:bg-gray-50 text-xs font-semibold shadow-xs transition-colors"
+            className="tactile tactile-target inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F9F9FB] text-xs font-semibold shadow-xs transition-colors cursor-pointer"
           >
-            <FileCode2 className="w-4 h-4 text-[#3828b5]" />
+            <FileCode2 className="w-4 h-4 text-[#6366F1]" />
             <span>Audit Verification Drawer</span>
           </button>
 
           <button
             onClick={() => setShowPauseModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 text-xs font-bold transition-colors"
+            className="tactile tactile-target inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 text-xs font-bold transition-colors cursor-pointer"
             title="Requires dual-custody MFA authorization"
           >
             <AlertTriangle className="w-4 h-4 text-red-600" />
@@ -222,20 +223,26 @@ export default function AdminDashboardPage() {
       {/* 2. 4 Executive Bento KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Bento 1: Platform GMV & Liquidity */}
-        <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs relative overflow-hidden group hover:shadow-md transition-shadow">
+        <MotionCard className="p-5 relative overflow-hidden">
           <div className="flex items-center justify-between text-gray-400">
             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
               Platform GMV &amp; Liquidity
             </span>
-            <Building2 className="w-4 h-4 text-[#3828b5]" />
+            <Building2 className="w-4 h-4 text-[#6366F1]" />
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b] tracking-tight">
-              {overview?.metrics?.escrow?.totalGmvInr !== undefined
-                ? `₹${overview.metrics.escrow.totalGmvInr.toLocaleString('en-IN')}`
-                : liveAnalytics?.metrics?.gmv
-                ? `₹${Number(liveAnalytics.metrics.gmv.amount_inr).toLocaleString('en-IN')}`
-                : '₹0'}
+            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A] tracking-tight">
+              <AnimatedNumber
+                value={
+                  overview?.metrics?.escrow?.totalGmvInr !== undefined
+                    ? Number(overview.metrics.escrow.totalGmvInr)
+                    : liveAnalytics?.metrics?.gmv
+                    ? Number(liveAnalytics.metrics.gmv.amount_inr)
+                    : 0
+                }
+                prefix="₹"
+                indianFormat
+              />
             </span>
             <span className="text-xs font-bold text-[#16834a] bg-[#eaf5ef] px-2 py-0.5 rounded flex items-center gap-0.5">
               <TrendingUp className="w-3 h-3" /> 20% Take Rate
@@ -244,7 +251,7 @@ export default function AdminDashboardPage() {
           <div className="mt-3 pt-3 border-t border-gray-100 text-xs space-y-1">
             <div className="flex justify-between items-center text-gray-600">
               <span>Platform Take Fee:</span>
-              <span className="font-bold text-[#1c1b1b] font-mono">
+              <span className="font-bold text-[#0F172A] font-mono">
                 {overview?.metrics?.escrow?.platformRevenueInr !== undefined
                   ? `₹${overview.metrics.escrow.platformRevenueInr.toLocaleString('en-IN')}`
                   : '₹0'}
@@ -259,24 +266,29 @@ export default function AdminDashboardPage() {
               </span>
             </div>
           </div>
-          <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-[#3828b5] to-[#705cf6]"></div>
-        </div>
+          <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-[#6366F1] to-[#8B5CF6]"></div>
+        </MotionCard>
 
         {/* Bento 2: Active In-Flight Deliverables */}
-        <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs relative overflow-hidden group hover:shadow-md transition-shadow">
+        <MotionCard className="p-5 relative overflow-hidden">
           <div className="flex items-center justify-between text-gray-400">
             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
               In-Flight Bookings &amp; Deliverables
             </span>
-            <Clock className="w-4 h-4 text-[#3828b5]" />
+            <Clock className="w-4 h-4 text-[#6366F1]" />
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b] tracking-tight">
-              {overview?.metrics?.bookings?.confirmed !== undefined
-                ? `${overview.metrics.bookings.confirmed} Active`
-                : liveQueues?.counts?.late_reports !== undefined
-                ? `${liveQueues.counts.late_reports} Active`
-                : '0 Active'}
+            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A] tracking-tight">
+              <AnimatedNumber
+                value={
+                  overview?.metrics?.bookings?.confirmed !== undefined
+                    ? Number(overview.metrics.bookings.confirmed)
+                    : liveQueues?.counts?.late_reports !== undefined
+                    ? Number(liveQueues.counts.late_reports)
+                    : 0
+                }
+                suffix=" Active"
+              />
             </span>
             <span className="text-xs font-bold text-[#16834a] bg-[#eaf5ef] px-2 py-0.5 rounded">
               {overview?.metrics?.bookings?.completed || 0} Settled
@@ -285,7 +297,7 @@ export default function AdminDashboardPage() {
           <div className="mt-3 pt-3 border-t border-gray-100 text-xs space-y-1">
             <div className="flex justify-between items-center text-gray-600">
               <span>Total Bookings Lifetime:</span>
-              <span className="font-bold text-[#1c1b1b]">{overview?.metrics?.bookings?.total || 0} Sessions</span>
+              <span className="font-bold text-[#0F172A]">{overview?.metrics?.bookings?.total || 0} Sessions</span>
             </div>
             <div className="flex justify-between items-center text-gray-600">
               <span>Held in Reservation:</span>
@@ -295,21 +307,22 @@ export default function AdminDashboardPage() {
             </div>
           </div>
           <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400"></div>
-        </div>
+        </MotionCard>
 
         {/* Bento 3: Platform Dispute & Exception Rate */}
-        <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs relative overflow-hidden group hover:shadow-md transition-shadow">
+        <MotionCard className="p-5 relative overflow-hidden">
           <div className="flex items-center justify-between text-gray-400">
             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
               Disputes &amp; Exceptions
             </span>
-            <ShieldCheck className="w-4 h-4 text-[#3828b5]" />
+            <ShieldCheck className="w-4 h-4 text-[#6366F1]" />
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b] tracking-tight">
-              {overview?.metrics?.queues?.activeDisputes !== undefined
-                ? `${overview.metrics.queues.activeDisputes} Active`
-                : '0 Active'}
+            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A] tracking-tight">
+              <AnimatedNumber
+                value={Number(overview?.metrics?.queues?.activeDisputes || 0)}
+                suffix=" Active"
+              />
             </span>
             <span className="text-xs font-bold text-[#16834a] bg-[#eaf5ef] px-2 py-0.5 rounded">
               Target &lt; 1.0%
@@ -318,35 +331,37 @@ export default function AdminDashboardPage() {
           <div className="mt-3 pt-3 border-t border-gray-100 text-xs space-y-1">
             <div className="flex justify-between items-center text-gray-600">
               <span>Active Open Disputes:</span>
-              <span className="font-bold text-[#1c1b1b]">
+              <span className="font-bold text-[#0F172A]">
                 {overview?.metrics?.queues?.activeDisputes || 0} requiring mediation
               </span>
             </div>
             <div className="flex justify-between items-center text-gray-600">
               <span>Dispute Desk Status:</span>
-              <span className="font-bold text-[#3828b5] font-mono">
+              <span className="font-bold text-[#6366F1] font-mono">
                 PRD §12 Protocol Active
               </span>
             </div>
           </div>
-          <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-purple-500 to-pink-500"></div>
-        </div>
+          <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-[#8B5CF6] to-[#6366F1]"></div>
+        </MotionCard>
 
         {/* Bento 4: Accredited Mentor Pool Capacity */}
-        <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs relative overflow-hidden group hover:shadow-md transition-shadow">
+        <MotionCard className="p-5 relative overflow-hidden">
           <div className="flex items-center justify-between text-gray-400">
             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
               User Pool &amp; Capacity
             </span>
-            <Users className="w-4 h-4 text-[#3828b5]" />
+            <Users className="w-4 h-4 text-[#6366F1]" />
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b] tracking-tight">
-              {overview?.metrics?.users?.total !== undefined
-                ? `${overview.metrics.users.total} Total`
-                : 'Live'}
+            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A] tracking-tight">
+              {overview?.metrics?.users?.total !== undefined ? (
+                <AnimatedNumber value={Number(overview.metrics.users.total)} suffix=" Total" />
+              ) : (
+                "Live"
+              )}
             </span>
-            <span className="text-xs font-bold text-[#3828b5] bg-[#3828b5]/10 px-2 py-0.5 rounded">
+            <span className="text-xs font-bold text-[#6366F1] bg-[#EEF2FF] px-2 py-0.5 rounded">
               {overview?.metrics?.users?.mentors || 0} Mentors
             </span>
           </div>
@@ -371,7 +386,7 @@ export default function AdminDashboardPage() {
             </div>
           </div>
           <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-amber-500 to-orange-400"></div>
-        </div>
+        </MotionCard>
       </div>
 
       {/* Real Users & Role Management Desk */}
@@ -407,7 +422,7 @@ export default function AdminDashboardPage() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {overview.recentProfiles.map((p: any) => (
-                  <tr key={p.id} className="hover:bg-gray-50/70 transition-colors">
+                  <tr key={p.id} className="hover:bg-[#6366F1]/[0.04] transition-colors">
                     <td className="p-2.5 font-bold text-[#1c1b1b]">
                       {p.full_name || "Unnamed User"}
                     </td>
@@ -488,48 +503,18 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* Tabs */}
-              <div className="flex items-center bg-[#f0eded] p-1 rounded-lg border border-[#e7e7eb] text-xs font-semibold">
-                <button
-                  onClick={() => setActiveTab("all")}
-                  className={`px-3 py-1 rounded-md transition-all ${
-                    activeTab === "all"
-                      ? "bg-white text-[#1c1b1b] shadow-xs"
-                      : "text-gray-600 hover:text-[#1c1b1b]"
-                  }`}
-                >
-                  All Events (142)
-                </button>
-                <button
-                  onClick={() => setActiveTab("escrow")}
-                  className={`px-3 py-1 rounded-md transition-all ${
-                    activeTab === "escrow"
-                      ? "bg-white text-[#1c1b1b] shadow-xs"
-                      : "text-gray-600 hover:text-[#1c1b1b]"
-                  }`}
-                >
-                  Escrow (64)
-                </button>
-                <button
-                  onClick={() => setActiveTab("sla")}
-                  className={`px-3 py-1 rounded-md transition-all ${
-                    activeTab === "sla"
-                      ? "bg-white text-[#1c1b1b] shadow-xs"
-                      : "text-gray-600 hover:text-[#1c1b1b]"
-                  }`}
-                >
-                  SLAs (8)
-                </button>
-                <button
-                  onClick={() => setActiveTab("audits")}
-                  className={`px-3 py-1 rounded-md transition-all ${
-                    activeTab === "audits"
-                      ? "bg-white text-[#1c1b1b] shadow-xs"
-                      : "text-gray-600 hover:text-[#1c1b1b]"
-                  }`}
-                >
-                  Audits (12)
-                </button>
-              </div>
+              <MotionTabs
+                layoutId="admin-ledger-tabs"
+                size="sm"
+                value={activeTab}
+                onChange={(val) => setActiveTab(val)}
+                items={[
+                  { id: "all" as const, label: "All Events (142)" },
+                  { id: "escrow" as const, label: "Escrow (64)" },
+                  { id: "sla" as const, label: "SLAs (8)" },
+                  { id: "audits" as const, label: "Audits (12)" },
+                ]}
+              />
             </div>
 
             {/* Quick Status & Search Strip */}
@@ -568,7 +553,7 @@ export default function AdminDashboardPage() {
                 filteredEvents.map((evt) => (
                 <div
                   key={evt.id}
-                  className="p-4 hover:bg-gray-50 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs"
+                  className="p-4 hover:bg-[#6366F1]/[0.04] transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs"
                 >
                   <div className="space-y-1.5 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

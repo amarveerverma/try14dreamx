@@ -20,6 +20,7 @@ import {
 } from "../types";
 import { StatusBadge } from "@/components/mentor/StatusBadge";
 import { SERVICES_CATALOGUE, formatINR } from "@/components/mentor/types";
+import { MotionCard } from "@/components/ui/motion";
 
 interface StudentDiscoverViewProps {
   membershipTier: "Free" | "Pro" | "Elite";
@@ -70,17 +71,17 @@ export function StudentDiscoverView({
   return (
     <div className="space-y-6 max-w-6xl">
       {/* 1. Header Banner */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-6 shadow-xs space-y-4">
+      <MotionCard className="p-6 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-xs font-semibold text-[#4035b3]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FF] border border-[#E6E4FE] px-3 py-1 text-xs font-semibold text-[#4F46E5]">
               <Compass className="w-3.5 h-3.5" />
               Goal-First Career Discovery
             </span>
-            <h1 className="mt-2 text-2xl font-bold text-zinc-900 tracking-tight">
+            <h1 className="mt-2 text-2xl font-bold text-[#0F172A] tracking-tight">
               What are you trying to improve right now?
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-zinc-600 max-w-3xl leading-relaxed">
+            <p className="mt-1 text-xs sm:text-sm text-[#475569] max-w-3xl leading-relaxed">
               Start with your immediate career goal rather than memorizing ten service names. DreamX maps your goal and readiness coverage to eligible calibrated mentors using deterministic rules.
             </p>
           </div>
@@ -88,7 +89,7 @@ export function StudentDiscoverView({
           <button
             type="button"
             onClick={() => onNavigate("services", "bundle")}
-            className="shrink-0 inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 px-4 py-2.5 text-xs font-bold text-[#4035b3] transition-all cursor-pointer shadow-xs"
+            className="tactile tactile-target shrink-0 inline-flex items-center gap-2 rounded-xl border border-[#E6E4FE] bg-[#EEF2FF] hover:bg-[#E6E4FE]/70 px-4 py-2.5 text-xs font-bold text-[#4F46E5] transition-all cursor-pointer shadow-xs"
           >
             <Layers className="w-4 h-4" />
             <span>Custom 3-Service Bundle ({bundleServiceIds.length}/3)</span>
@@ -104,27 +105,27 @@ export function StudentDiscoverView({
                 key={p.id}
                 type="button"
                 onClick={() => handlePathChange(p.id)}
-                className={`text-left rounded-xl border p-3.5 transition-all cursor-pointer ${
+                className={`tactile text-left rounded-xl border p-3.5 transition-all cursor-pointer ${
                   isSelected
-                    ? "border-[#5145cd] bg-indigo-50/70 ring-2 ring-[#5145cd]/20 shadow-xs"
-                    : "border-zinc-200 bg-zinc-50/70 hover:bg-white hover:border-zinc-300"
+                    ? "border-[#6366F1] bg-[#EEF2FF]/75 ring-2 ring-[#6366F1]/20 shadow-xs"
+                    : "border-[#E2E8F0] bg-[#F9F9FB] hover:bg-white hover:border-[#6366F1]/40"
                 }`}
               >
-                <p className="text-xs sm:text-sm font-bold text-zinc-900">{p.label}</p>
-                <p className="mt-1 text-[11px] text-zinc-600 leading-snug line-clamp-2">
+                <p className="text-xs sm:text-sm font-bold text-[#0F172A]">{p.label}</p>
+                <p className="mt-1 text-[11px] text-[#475569] leading-snug line-clamp-2">
                   {p.description}
                 </p>
               </button>
             );
           })}
         </div>
-      </div>
+      </MotionCard>
 
       {/* 2. Interactive Follow-up Section */}
-      <section className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-6 shadow-xs space-y-5">
+      <MotionCard className="p-6 space-y-5">
         <div>
-          <h2 className="text-sm sm:text-base font-bold text-zinc-900">
-            Follow-up context: <span className="font-normal text-zinc-600">{currentPath.followUpQuestion}</span>
+          <h2 className="text-sm sm:text-base font-bold text-[#0F172A]">
+            Follow-up context: <span className="font-normal text-[#475569]">{currentPath.followUpQuestion}</span>
           </h2>
           <div className="mt-3 flex flex-wrap gap-2.5">
             {currentPath.followUpChoices.map((choice) => {
@@ -134,10 +135,10 @@ export function StudentDiscoverView({
                   key={choice.id}
                   type="button"
                   onClick={() => setSelectedChoiceId(choice.id)}
-                  className={`rounded-xl border px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                  className={`tactile tactile-target rounded-xl border px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
                     isSelected
-                      ? "bg-[#5145cd] border-[#5145cd] text-white shadow-sm"
-                      : "bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50"
+                      ? "bg-[#6366F1] border-[#6366F1] text-white shadow-sm shadow-[#6366F1]/25"
+                      : "bg-white border-[#E2E8F0] text-[#475569] hover:bg-[#F9F9FB] hover:text-[#0F172A]"
                   }`}
                 >
                   {choice.label}
@@ -147,11 +148,11 @@ export function StudentDiscoverView({
           </div>
         </div>
 
-        {/* Rule Explanation Banner */}
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50/90 px-4 py-3 flex items-start gap-2.5 text-xs text-zinc-700">
-          <Info className="w-4 h-4 text-[#5145cd] shrink-0 mt-0.5" />
+        {/* Rule Explanation Banner (AI Recommendation Accent) */}
+        <div className="rounded-xl border border-[#E2E8F0] border-l-4 border-l-[#8B5CF6] bg-[#F5F3FF]/60 px-4 py-3 flex items-start gap-2.5 text-xs text-[#475569]">
+          <Sparkles className="w-4 h-4 text-[#8B5CF6] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            <strong className="text-zinc-900">Deterministic Recommendation Rule:</strong>{" "}
+            <strong className="text-[#0F172A]">Deterministic Recommendation Rule:</strong>{" "}
             {currentChoice.ruleExplanation} (Calibrated PRD V3.0 catalogue rule — not probabilistic AI).
           </p>
         </div>
@@ -171,9 +172,9 @@ export function StudentDiscoverView({
             });
 
             return (
-              <article
+              <MotionCard
                 key={svc.id}
-                className="rounded-2xl border border-zinc-200/90 bg-white p-5 flex flex-col justify-between space-y-4 shadow-xs"
+                className="p-5 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -226,14 +227,14 @@ export function StudentDiscoverView({
                 </div>
 
                 {/* Actions */}
-                <div className="pt-3 border-t border-zinc-100 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                <div className="pt-3 border-t border-[#E2E8F0] flex flex-col sm:flex-row items-center justify-between gap-2.5">
                   <button
                     type="button"
                     onClick={() => onToggleBundleService(svc.id)}
-                    className={`w-full sm:w-auto px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    className={`tactile tactile-target w-full sm:w-auto px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                       isBundled
                         ? "bg-red-50 border-red-200 text-red-600 hover:bg-red-100"
-                        : "bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100"
+                        : "bg-[#F9F9FB] border-[#E2E8F0] text-[#0F172A] hover:bg-[#EEF2FF]"
                     }`}
                   >
                     {isBundled ? (
@@ -243,7 +244,7 @@ export function StudentDiscoverView({
                       </>
                     ) : (
                       <>
-                        <Plus className="w-3.5 h-3.5 text-zinc-500" />
+                        <Plus className="w-3.5 h-3.5 text-[#475569]" />
                         <span>Add to 3-Service Bundle</span>
                       </>
                     )}
@@ -252,17 +253,17 @@ export function StudentDiscoverView({
                   <button
                     type="button"
                     onClick={() => onStartBooking(svc.id)}
-                    className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#5145cd] hover:bg-[#4338ca] text-white text-xs font-bold transition-all shadow-sm cursor-pointer flex items-center justify-center gap-1.5"
+                    className="tactile tactile-target w-full sm:w-auto px-4 py-2 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-bold transition-all shadow-sm shadow-[#6366F1]/25 cursor-pointer flex items-center justify-center gap-1.5"
                   >
                     <span>Book Single Session</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
-              </article>
+              </MotionCard>
             );
           })}
         </div>
-      </section>
+      </MotionCard>
     </div>
   );
 }

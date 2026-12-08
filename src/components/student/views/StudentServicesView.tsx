@@ -21,6 +21,7 @@ import {
 } from "@/lib/mentors/directory-client";
 import { StudentModal } from "../ui/StudentModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
+import { MotionCard, MotionTabs } from "@/components/ui/motion";
 import {
   ServiceDefinition,
   MentorPreview,
@@ -187,82 +188,53 @@ export function StudentServicesView({
   return (
     <div className="space-y-6">
       {/* Top Banner & Tab Controls */}
-      <div className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 sm:p-6 shadow-xs space-y-4">
+      <MotionCard className="p-5 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-zinc-900">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A]">
               Career Services, Verified Mentors & Custom Bundles
             </h1>
-            <p className="mt-1 text-sm text-zinc-600 max-w-3xl">
+            <p className="mt-1 text-sm text-[#475569] max-w-3xl">
               Standardized 1:1 human-mentor services with upfront INR pricing, transparent
               verification labels, and structured post-session reports within 48 hours.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "catalogue"}
-              onClick={() => setActiveTab("catalogue")}
-              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-                activeTab === "catalogue"
-                  ? "bg-[#5145cd] text-white"
-                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-              }`}
-            >
-              Service Catalogue ({SERVICES_CATALOGUE.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "mentors"}
-              onClick={() => setActiveTab("mentors")}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-                activeTab === "mentors"
-                  ? "bg-[#5145cd] text-white"
-                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" />
-              Find Mentors ({availableMentors.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "bundle"}
-              onClick={() => setActiveTab("bundle")}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-                activeTab === "bundle"
-                  ? "bg-[#5145cd] text-white"
-                  : "bg-indigo-50 text-[#4035b3] border border-indigo-200 hover:bg-indigo-100"
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" />
-              Custom 3-Service Bundle ({bundleServiceIds.length}/3)
-            </button>
-          </div>
+          <MotionTabs
+            layoutId="student-services-tabs"
+            value={activeTab}
+            onChange={(val) => setActiveTab(val)}
+            items={[
+              { id: "catalogue" as const, label: `Service Catalogue (${SERVICES_CATALOGUE.length})` },
+              {
+                id: "mentors" as const,
+                label: `Find Mentors (${availableMentors.length})`,
+                icon: <Users className="h-3.5 w-3.5" />,
+              },
+              {
+                id: "bundle" as const,
+                label: `Custom 3-Service Bundle (${bundleServiceIds.length}/3)`,
+                icon: <Layers className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
         </div>
 
         {/* Filters */}
         {activeTab !== "bundle" && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
             {activeTab === "catalogue" ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {["All", "Profile & Assets", "Interviews", "Career Direction"].map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                      selectedCategory === cat
-                        ? "bg-zinc-900 text-white"
-                        : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
+              <MotionTabs
+                layoutId="student-services-cat-tabs"
+                size="sm"
+                value={selectedCategory}
+                onChange={(cat) => setSelectedCategory(cat)}
+                items={[
+                  { id: "All", label: "All" },
+                  { id: "Profile & Assets", label: "Profile & Assets" },
+                  { id: "Interviews", label: "Interviews" },
+                  { id: "Career Direction", label: "Career Direction" },
+                ]}
+              />
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <select
@@ -309,7 +281,7 @@ export function StudentServicesView({
             </div>
           </div>
         )}
-      </div>
+      </MotionCard>
 
       {/* Tab 1: Service Catalogue */}
       {activeTab === "catalogue" &&
@@ -333,9 +305,9 @@ export function StudentServicesView({
               const inBundle = bundleServiceIds.includes(svc.id);
               const pricing = calculateBundlePricing(svc.listPricePaise, membershipTier, false);
               return (
-                <article
+                <MotionCard
                   key={svc.id}
-                  className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 shadow-xs flex flex-col justify-between space-y-4"
+                  className="p-5 flex flex-col justify-between space-y-4"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
@@ -376,22 +348,22 @@ export function StudentServicesView({
                       </p>
                     </div>
                   </div>
-                  <div className="pt-3 border-t border-zinc-200/80 flex flex-wrap items-center justify-between gap-2">
+                  <div className="pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setActiveServiceModal(svc)}
-                        className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+                        className="tactile tactile-target rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#475569] hover:text-[#0F172A] hover:bg-[#F9F9FB] cursor-pointer"
                       >
                         Explore Details
                       </button>
                       <button
                         type="button"
                         onClick={() => onToggleBundleService(svc.id)}
-                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                        className={`tactile tactile-target rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                           inBundle
                             ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                            : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
+                            : "border-[#E2E8F0] bg-[#F9F9FB] text-[#475569] hover:bg-[#EEF2FF]"
                         }`}
                       >
                         {inBundle ? "✓ In Bundle" : "+ 3-Bundle"}
@@ -400,12 +372,12 @@ export function StudentServicesView({
                     <button
                       type="button"
                       onClick={() => onStartBooking(svc.id)}
-                      className="rounded-lg bg-[#5145cd] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4035b3]"
+                      className="tactile tactile-target rounded-lg bg-[#6366F1] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4F46E5] shadow-xs shadow-[#6366F1]/25 cursor-pointer"
                     >
                       Book Service
                     </button>
                   </div>
-                </article>
+                </MotionCard>
               );
             })}
           </div>
@@ -440,13 +412,13 @@ export function StudentServicesView({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {filteredMentors.map((mentor) => (
-              <article
+              <MotionCard
                 key={mentor.id}
-                className="rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-5 shadow-xs flex flex-col justify-between space-y-4"
+                className="p-5 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-start gap-3.5">
-                    <div className="h-12 w-12 rounded-2xl bg-[#5145cd] text-white font-bold text-sm flex items-center justify-center shrink-0">
+                    <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] text-white font-bold text-sm flex items-center justify-center shrink-0">
                       {mentor.displayName
                         .split(" ")
                         .map((n) => n[0])
@@ -487,20 +459,20 @@ export function StudentServicesView({
                     <button
                       type="button"
                       onClick={() => setActiveMentorModal(mentor)}
-                      className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+                      className="tactile rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#475569] hover:text-[#0F172A] hover:bg-[#F9F9FB] cursor-pointer"
                     >
                       Public Profile
                     </button>
                     <button
                       type="button"
                       onClick={() => onStartBooking(mentor.approvedServiceIds[0], mentor.slug)}
-                      className="rounded-lg bg-[#5145cd] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4035b3]"
+                      className="tactile tactile-target rounded-lg bg-[#6366F1] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4F46E5] cursor-pointer"
                     >
                       Direct Book
                     </button>
                   </div>
                 </div>
-              </article>
+              </MotionCard>
             ))}
           </div>
         ))}

@@ -1,0 +1,61 @@
+"use client";
+
+import * as React from "react";
+import { useMotionValue, useSpring } from "framer-motion";
+
+export interface AnimatedNumberProps {
+  value: number;
+  prefix?: string;
+  suffix?: string;
+  decimals?: number;
+  indianFormat?: boolean;
+  className?: string;
+}
+
+export function AnimatedNumber({
+  value,
+  prefix = "",
+  suffix = "",
+  decimals = 0,
+  indianFormat = true,
+  className = "",
+}: AnimatedNumberProps) {
+  const motionVal = useMotionValue(value);
+  const spring = useSpring(motionVal, {
+    stiffness: 180,
+    damping: 26,
+    mass: 0.8,
+  });
+  const [display, setDisplay] = React.useState<string>(() => {
+    const formatted = indianFormat
+      ? value.toLocaleString("en-IN", {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals,
+        })
+      : value.toFixed(decimals);
+    return `${prefix}${formatted}${suffix}`;
+  });
+
+  React.useEffect(() => {
+    motionVal.set(value);
+  }, [value, motionVal]);
+
+  React.useEffect(() => {
+    const unsub = spring.on("change", (latest) => {
+      const rounded =
+        decimals > 0
+          ? Number(latest.toFixed(decimals))
+          : Math.round(latest);
+      const formatted = indianFormat
+        ? rounded.toLocaleString("en-IN", {
+            minimumFractionDigits: decimals,
+            maximumFractionDigits: decimals,
+          })
+        : rounded.toFixed(decimals);
+      setDisplay(`${prefix}${formatted}${suffix}`);
+    });
+    return () => unsub();
+  }, [spring, prefix, suffix, decimals, indianFormat]);
+
+  return <span className={`tnum ${className}`.trim()}>{display}</span>;
+}

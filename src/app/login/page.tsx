@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { MotionCard, PageTransition } from "@/components/ui/motion";
 import {
   ShieldCheck,
   Lock,
@@ -190,8 +191,8 @@ export default function LoginPage() {
       </div>
 
       {/* 2. Centered Authentication Card */}
-      <div className="w-full max-w-lg mx-auto my-8">
-        <div className="bg-white rounded-2xl border border-[#e7e7eb] shadow-xl p-6 sm:p-8 space-y-6">
+      <PageTransition className="w-full max-w-lg mx-auto my-8">
+        <MotionCard className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl p-6 sm:p-8 space-y-6">
           {/* Card Header */}
           <div className="text-center space-y-2">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#3828b5] to-[#705cf6] text-white flex items-center justify-center mx-auto shadow-md shadow-indigo-950/20 font-bold text-lg font-mono">
@@ -207,7 +208,7 @@ export default function LoginPage() {
 
           {/* Error Banner with Role Redirection Button */}
           {error && (
-            <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 space-y-2.5 animate-in fade-in">
+            <div className="animate-shake p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 space-y-2.5">
               <div className="flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                 <span className="leading-relaxed font-medium">{error}</span>
@@ -230,7 +231,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => signInWithGoogle("student", "login")}
-              className="w-full h-11 px-4 rounded-xl border border-[#e7e7eb] bg-white hover:bg-gray-50 text-xs font-bold text-[#1c1b1b] flex items-center justify-center gap-2.5 transition-colors shadow-xs cursor-pointer"
+              className="tactile tactile-target w-full h-11 px-4 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F9F9FB] text-xs font-bold text-[#0F172A] flex items-center justify-center gap-2.5 shadow-xs cursor-pointer"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z" fill="#4285F4" />
@@ -315,7 +316,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 px-4 rounded-xl bg-[#3828b5] hover:bg-[#2e2195] text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="tactile tactile-target w-full py-3.5 px-4 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white font-bold text-xs shadow-md flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               <span>{isLoading ? "Authenticating Session..." : "Sign In to Account →"}</span>
             </button>
@@ -331,13 +332,13 @@ export default function LoginPage() {
                     ? `/signup?redirect=${encodeURIComponent(new URLSearchParams(window.location.search).get("redirect")!)}`
                     : "/signup"
                 }
-                className="font-bold text-[#3828b5] hover:underline"
+                className="font-bold text-[#6366F1] hover:underline"
               >
                 Sign up as Candidate
               </Link>
             </p>
             <div className="pt-2 border-t border-gray-50 flex flex-col sm:flex-row items-center justify-center gap-3 text-[11px] text-gray-500">
-              <Link href="/mentor/login" className="font-bold text-[#3828b5] hover:underline">
+              <Link href="/mentor/login" className="font-bold text-[#6366F1] hover:underline">
                 Mentor Portal Sign In →
               </Link>
               <span className="hidden sm:inline text-gray-300">•</span>
@@ -346,8 +347,8 @@ export default function LoginPage() {
               </Link>
             </div>
           </div>
-        </div>
-      </div>
+        </MotionCard>
+      </PageTransition>
 
       {/* 3. Bottom Trust & Statutory Security Ledger */}
       <div className="max-w-4xl w-full mx-auto space-y-4 pt-4 border-t border-[#e7e7eb] text-xs">

@@ -16,6 +16,7 @@ import {
   AlertCircle,
   MapPin,
 } from "lucide-react";
+import { MotionCard, ShimmerCardSkeleton } from "@/components/ui/motion";
 
 interface PublicMentorCard {
   id: string;
@@ -133,30 +134,30 @@ export default function MentorsDirectoryPage() {
   }, [mentors, searchQuery, serviceFilter]);
 
   return (
-    <div className="min-h-screen bg-[#fafafc] text-[#171717] pt-24 pb-20">
+    <div className="min-h-screen bg-[#FCFCFD] text-[#0F172A] pt-24 pb-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Header */}
-        <div className="bg-white border border-[#e7e7eb] rounded-3xl p-7 sm:p-9 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <MotionCard className="rounded-3xl p-7 sm:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-2xl space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#5145cd]/10 text-[#5145cd] text-xs font-bold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EEF2FF] border border-[#E6E4FE] text-[#6366F1] text-xs font-bold uppercase tracking-wider">
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Verified Mentor Marketplace</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0F172A]">
               Book Accredited Industry Mentors
             </h1>
-            <p className="text-sm text-[#66666f]">
+            <p className="text-sm text-[#475569]">
               Every mentor listed here has verified 5+ YoE corporate credentials, passed service-specific AI qualification, published their profile with active availability slots, and delivers written rubrics within 48 hours.
             </p>
           </div>
           <Link
             href="/become-a-mentor"
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#5145cd] text-white text-xs font-bold hover:bg-[#4336be] transition-colors self-start"
+            className="tactile tactile-target inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#6366F1] text-white text-xs font-bold hover:bg-[#4F46E5] shadow-sm shadow-[#6366F1]/25 transition-colors self-start"
           >
             <span>Become a Mentor</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
-        </div>
+        </MotionCard>
 
         {/* Filter Bar */}
         <div className="flex flex-col md:flex-row gap-3">
@@ -194,11 +195,10 @@ export default function MentorsDirectoryPage() {
 
         {/* Directory Grid */}
         {loading ? (
-          <div className="bg-white border border-[#e7e7eb] rounded-3xl p-16 flex flex-col items-center justify-center">
-            <Loader2 className="w-7 h-7 animate-spin text-[#5145cd] mb-3" />
-            <span className="text-xs font-mono text-[#66666f]">
-              Loading live accredited mentors...
-            </span>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3].map((k) => (
+              <ShimmerCardSkeleton key={k} />
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="bg-white border border-[#e7e7eb] rounded-3xl p-12 text-center space-y-3 shadow-2xs">
@@ -239,7 +239,7 @@ export default function MentorsDirectoryPage() {
                 <Link
                   key={m.id}
                   href={`/mentors/${hrefSlug}`}
-                  className="group bg-white border border-[#e7e7eb] hover:border-[#5145cd]/50 rounded-3xl p-6 shadow-2xs hover:shadow-sm transition-all flex flex-col justify-between space-y-5"
+                  className="motion-card group rounded-3xl p-6 flex flex-col justify-between space-y-5"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
