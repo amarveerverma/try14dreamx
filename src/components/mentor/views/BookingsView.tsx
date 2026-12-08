@@ -6,7 +6,6 @@ import {
   Clock,
   Search,
   User,
-  FileText,
   AlertTriangle,
   ArrowRight,
   ShieldCheck,
@@ -16,6 +15,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { BookingResolutionStepper } from "@/components/bookings/BookingResolutionStepper";
+import { CandidateArtifactsBar } from "../CandidateArtifactsBar";
 import { MentorBooking, getServiceById, formatINR } from "../types";
 import { StatusBadge } from "../StatusBadge";
 import { MentorModal } from "../MentorModal";
@@ -271,36 +271,29 @@ export function BookingsView({
             <div className="space-y-1 text-xs">
               <span className="font-bold text-zinc-900">Student Objective:</span>
               <p className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-700 leading-relaxed">
-                {selectedBooking.sessionGoal}
+                {selectedBooking.sessionGoal?.trim() || "No specific objective notes provided by candidate."}
               </p>
             </div>
 
-            {/* Candidate Documents via Signed URLs */}
+            {/* Candidate Profile Links & Authorized Resume */}
             <div className="space-y-2 text-xs">
-              <span className="font-bold text-zinc-900">Session-Authorized Student Artifacts:</span>
-              {selectedBooking.authorizedDocuments.length === 0 ? (
-                <p className="text-zinc-400 italic">No artifacts uploaded by candidate for this booking.</p>
-              ) : (
-                <div className="space-y-1.5">
-                  {selectedBooking.authorizedDocuments.map((doc) => (
-                    <div
-                      key={doc.id}
-                      className="p-3 rounded-xl border border-zinc-200 bg-white flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <FileText className="w-4 h-4 text-[#5145cd] shrink-0" />
-                        <div>
-                          <p className="font-semibold text-zinc-900">{doc.title}</p>
-                          <p className="text-[11px] text-zinc-500">{doc.summaryPreview}</p>
-                        </div>
-                      </div>
-                      <span className="text-[10px] font-mono text-zinc-400 shrink-0">
-                        {doc.signedUrlExpiresIn}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <span className="font-bold text-zinc-900">
+                Candidate Links &amp; Authorized Session Artifacts:
+              </span>
+              <CandidateArtifactsBar
+                bookingId={selectedBooking.id}
+                hasResume={
+                  selectedBooking.hasResume || selectedBooking.authorizedDocuments.length > 0
+                }
+                linkedinUrl={selectedBooking.studentLinkedinUrl}
+                githubUrl={selectedBooking.studentGithubUrl}
+                portfolioUrl={selectedBooking.studentPortfolioUrl}
+                resumeLabel={
+                  selectedBooking.authorizedDocuments[0]?.title
+                    ? `Open ${selectedBooking.authorizedDocuments[0].title}`
+                    : "View Candidate Resume (PDF)"
+                }
+              />
             </div>
 
             {/* Timeline */}

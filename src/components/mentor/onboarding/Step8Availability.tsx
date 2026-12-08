@@ -142,15 +142,16 @@ export function Step8Availability({
 
     return Array.from({ length: 7 }, (_, i) => {
       const dt = new Date(`${todayIso}T12:00:00Z`);
-      dt.setUTCDate(dt.getUTCDate() + i + 1);
+      dt.setUTCDate(dt.getUTCDate() + i);
       const iso = dt.toISOString().slice(0, 10);
       const jsDay = dt.getUTCDay();
-      const dayLabel = dt.toLocaleDateString("en-IN", {
+      const baseLabel = dt.toLocaleDateString("en-IN", {
         timeZone: "UTC",
         weekday: "short",
         month: "short",
         day: "numeric",
       });
+      const dayLabel = i === 0 ? `Today (${baseLabel})` : baseLabel;
       const ex = exceptions.find((x) => x.exception_date === iso);
       const daySlots = state.availabilitySlots.filter(
         (s) => s.day_of_week === jsDay && s.is_active !== false
@@ -260,34 +261,59 @@ export function Step8Availability({
 
       {/* Weekly Recurring Windows */}
       <div className="rounded-2xl border border-[#e7e7eb] bg-white p-5 space-y-3.5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-extrabold text-[#171717]">
               Weekly Recurring Time Slots ({state.availabilitySlots.length})
             </h3>
             <p className="text-[11px] text-[#66666f]">
-              Add one or more windows across Monday–Sunday in {state.timezone}.
+              Add windows across Monday–Sunday in {state.timezone}. Include today&apos;s weekday so students can book you immediately once verified.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              onChange({
-                availabilitySlots: [
-                  ...state.availabilitySlots,
-                  {
-                    day_of_week: 3,
-                    start_time: "19:00:00",
-                    end_time: "21:00:00",
-                    is_active: true,
-                  },
-                ],
-              })
-            }
-            className="inline-flex items-center gap-1 rounded-xl border border-[#e7e7eb] bg-[#fafafc] px-3 py-1.5 text-xs font-bold text-[#5145cd] hover:bg-zinc-100"
-          >
-            <Plus className="h-3.5 w-3.5" /> Add Time Slot
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const todayDow = new Date(Date.now() + 5.5 * 3600000).getUTCDay();
+                const existsToday = state.availabilitySlots.some((s) => s.day_of_week === todayDow);
+                if (!existsToday) {
+                  onChange({
+                    availabilitySlots: [
+                      {
+                        day_of_week: todayDow,
+                        start_time: "08:00:00",
+                        end_time: "22:00:00",
+                        is_active: true,
+                      },
+                      ...state.availabilitySlots,
+                    ],
+                  });
+                }
+              }}
+              className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Today&apos;s Window
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  availabilitySlots: [
+                    ...state.availabilitySlots,
+                    {
+                      day_of_week: 3,
+                      start_time: "19:00:00",
+                      end_time: "21:00:00",
+                      is_active: true,
+                    },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 rounded-xl border border-[#e7e7eb] bg-[#fafafc] px-3 py-1.5 text-xs font-bold text-[#5145cd] hover:bg-zinc-100"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Time Slot
+            </button>
+          </div>
         </div>
 
         <div className="space-y-2.5">

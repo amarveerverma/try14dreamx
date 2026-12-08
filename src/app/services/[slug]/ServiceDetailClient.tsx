@@ -9,6 +9,11 @@ import { createClient } from "@/lib/supabase/client";
 import { PUBLIC_MENTOR_DISPLAY_RULES } from "@/config/advancement";
 import { type Service } from "@/data/services";
 
+import {
+  buildQuickSameDaySmartMatchWindows,
+  getIstDateOffsetIso,
+} from "@/lib/mentors/smart-match-windows";
+
 interface DirectoryMentorRow {
   id: string;
   slug: string;
@@ -25,10 +30,13 @@ interface DirectoryMentorRow {
 function getNextIstDateStrings(count = 4): Array<{ iso: string; day: string; date: string }> {
   const istOffsetMs = 5.5 * 60 * 60 * 1000;
   const result: Array<{ iso: string; day: string; date: string }> = [];
-  for (let i = 1; i <= count; i++) {
+  for (let i = 0; i < count; i++) {
     const d = new Date(Date.now() + istOffsetMs + i * 24 * 60 * 60 * 1000);
     const iso = d.toISOString().slice(0, 10);
-    const day = new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "UTC" }).format(d);
+    const day =
+      i === 0
+        ? "Today"
+        : new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "UTC" }).format(d);
     const date = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", timeZone: "UTC" }).format(d);
     result.push({ iso, day, date });
   }
@@ -48,7 +56,10 @@ export function ServiceDetailClient({ service }: { service: Service }) {
   const [isAuthorizing, setIsAuthorizing] = React.useState(false);
   const [bookingError, setBookingError] = React.useState<string | null>(null);
 
+  const [todayIstIso, setTodayIstIso] = React.useState<string>("");
+
   React.useEffect(() => {
+    setTodayIstIso(getIstDateOffsetIso(0));
     setDates(getNextIstDateStrings(4));
   }, []);
 
@@ -121,11 +132,44 @@ export function ServiceDetailClient({ service }: { service: Service }) {
 
   const approvedMentors = mentors;
 
-  const slots = [
+  const chosenDateIso = dates[selectedDateIdx]?.iso;
+  const isTodaySelected = Boolean(todayIstIso && chosenDateIso === todayIstIso);
+
+  const durationMins = React.useMemo(() => {
+    const parsed = parseInt(String(service.duration || "45"), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 45;
+  }, [service.duration]);
+
+  const [slots, setSlots] = React.useState<Array<{ time: string; status: string }>>([
     { time: "10:30 – 11:30 IST", status: "available" },
+    { time: "14:00 – 15:00 IST", status: "available" },
     { time: "19:30 – 20:30 IST", status: "available" },
     { time: "21:00 – 22:00 IST", status: "available" },
-  ];
+  ]);
+
+  React.useEffect(() => {
+    if (isTodaySelected && todayIstIso) {
+      const quick = buildQuickSameDaySmartMatchWindows(durationMins).filter(
+        (w) => w.dateIso === todayIstIso
+      );
+      if (quick.length > 0) {
+        setSlots(quick.map((w) => ({ time: w.timeRange, status: "available" })));
+        return;
+      }
+    }
+    setSlots([
+      { time: "10:30 – 11:30 IST", status: "available" },
+      { time: "14:00 – 15:00 IST", status: "available" },
+      { time: "19:30 – 20:30 IST", status: "available" },
+      { time: "21:00 – 22:00 IST", status: "available" },
+    ]);
+  }, [isTodaySelected, durationMins, todayIstIso]);
+
+  React.useEffect(() => {
+    if (slots.length > 0 && !slots.some((s) => s.time === selectedSlot)) {
+      setSelectedSlot(slots[0].time);
+    }
+  }, [slots, selectedSlot]);
 
   return (
     <div className="flex flex-col w-full bg-surface">

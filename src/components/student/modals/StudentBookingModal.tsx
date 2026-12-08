@@ -27,6 +27,10 @@ import {
   computeIstUpcomingSlots,
   mapDirectoryMentorToPreview,
 } from "@/lib/mentors/directory-client";
+import {
+  buildQuickSameDaySmartMatchWindows,
+  getIstDateOffsetIso,
+} from "@/lib/mentors/smart-match-windows";
 import { StudentModal } from "../ui/StudentModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
 import {
@@ -35,13 +39,6 @@ import {
   calculateBundlePricing,
   MentorPreview,
 } from "../types";
-
-function getIstDateOffsetIso(daysAhead: number): string {
-  const istOffsetMs = 5.5 * 60 * 60 * 1000;
-  return new Date(Date.now() + istOffsetMs + daysAhead * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
-}
 
 function createTestPaymentRef(orderId: string): string {
   return `test_pay_${orderId}_${Date.now()}`;
@@ -100,8 +97,12 @@ export function StudentBookingModal({
   const [newTimeWindow, setNewTimeWindow] = React.useState<string>("19:30 – 20:30 IST");
   const [issueSummary, setIssueSummary] = React.useState<string>("");
   const [customPriceInr, setCustomPriceInr] = React.useState<string>("");
+  const [studentResumeUrl, setStudentResumeUrl] = React.useState<string | null>(null);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [verifyingMsg, setVerifyingMsg] = React.useState<string>("");
+  const [quickTodayWindows, setQuickTodayWindows] = React.useState<
+    ReturnType<typeof buildQuickSameDaySmartMatchWindows>
+  >([]);
 
   React.useEffect(() => {
     if (!open || !service) return;
@@ -110,17 +111,32 @@ export function StudentBookingModal({
     setErrorMsg(null);
     setIssueSummary("");
     setCustomPriceInr(String(Math.round(service.listPricePaise / 100)));
+    const initialQuick = buildQuickSameDaySmartMatchWindows(service.durationMinutes);
+    setQuickTodayWindows(initialQuick);
     setPreferredWindows((prev) =>
-      prev.length > 0
-        ? prev
-        : [
-            `${getIstDateOffsetIso(1)} · 19:30 – 20:30 IST`,
-            `${getIstDateOffsetIso(2)} · 10:30 – 11:30 IST`,
-          ]
+      prev.length > 0 ? prev : initialQuick.slice(0, 2).map((w) => w.label)
     );
-    setNewDate((prev) => prev || getIstDateOffsetIso(3));
+    setNewDate((prev) => prev || getIstDateOffsetIso(0));
     setLoadingDirectory(true);
     setSlotsByMentorId({});
+
+    const loadStudentResume = async () => {
+      try {
+        const res = await fetch("/api/student/profile", { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const json = await res.json();
+        const rUrl = json?.studentProfile?.resume_url;
+        const sharePref = json?.studentProfile?.privacy_settings?.share_resume_with_booked_mentors;
+        if (rUrl && sharePref !== false) {
+          setStudentResumeUrl(String(rUrl));
+        } else {
+          setStudentResumeUrl(null);
+        }
+      } catch {
+        // Non-blocking fallback
+      }
+    };
+    void loadStudentResume();
 
     const loadMentors = async () => {
       try {
@@ -281,9 +297,10 @@ export function StudentBookingModal({
           body: JSON.stringify({
             mentorId: activeMentor.id,
             serviceCode: service.id,
-            slotId: activeSlot.availabilitySlotId,
+            slotId: activeSlot.availabilitySlotId || null,
             sessionStart: activeSlot.sessionStartIso,
             sessionEnd: activeSlot.sessionEndIso,
+            resumeUrl: studentResumeUrl || undefined,
           }),
         });
         const claimData = await claimRes.json();
@@ -378,6 +395,7 @@ export function StudentBookingModal({
             issueSummary: issueSummary.trim(),
             preSessionNotes: issueSummary.trim(),
             preferredWindows,
+            resumeUrl: studentResumeUrl || undefined,
           },
           onStageChange: setVerifyingMsg,
         });
@@ -725,6 +743,30 @@ export function StudentBookingModal({
                 <span className="block text-xs font-semibold text-zinc-800">
                   Your Preferred IST Availability Windows ({preferredWindows.length})
                 </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {quickTodayWindows.map((qw) => {
+                    const alreadyAdded = preferredWindows.includes(qw.label);
+                    return (
+                      <button
+                        key={qw.label}
+                        type="button"
+                        onClick={() => {
+                          if (!alreadyAdded) {
+                            setPreferredWindows((prev) => [...prev, qw.label]);
+                          }
+                        }}
+                        disabled={alreadyAdded}
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          alreadyAdded
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : "border-indigo-200 bg-indigo-50/70 text-[#5145cd] hover:bg-indigo-100 cursor-pointer"
+                        }`}
+                      >
+                        {alreadyAdded ? `✓ ${qw.badge}: ${qw.timeRange}` : `+ ${qw.badge}: ${qw.timeRange}`}
+                      </button>
+                    );
+                  })}
+                </div>
                 {preferredWindows.map((win, idx) => (
                   <div
                     key={win}

@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { MentorModal } from "@/components/mentor/MentorModal";
 import { StatusBadge } from "@/components/mentor/StatusBadge";
+import { parseSmartMatchWindows } from "@/lib/mentors/smart-match-windows";
 import {
   AccountStandingActionItem,
   DEFAULT_MENTOR_PROFILE,
@@ -322,7 +323,7 @@ function MentorConsoleContent() {
         dispatchId: string;
         requestId: string;
         serviceId: string;
-        windows: Array<{ label: string; startIso: string; endIso?: string }>;
+        windows: Array<{ id: string; label: string; startIso: string; endIso?: string; isSameDay?: boolean }>;
       }
     >
   >({});
@@ -817,7 +818,37 @@ function MentorConsoleContent() {
         ]);
 
         const studentNameMap = new Map<string, string>();
-        for (const cp of counterpartsRes.data || []) {
+        const counterpartByBookingId = new Map<
+          string,
+          {
+            booking_id: string;
+            counterpart_id: string;
+            full_name: string | null;
+            linkedin_url?: string | null;
+            github_url?: string | null;
+            portfolio_url?: string | null;
+            has_resume?: boolean | null;
+            target_role?: string | null;
+            target_domain?: string | null;
+            career_stage?: string | null;
+          }
+        >();
+        for (const rawCp of counterpartsRes.data || []) {
+          const cp = rawCp as unknown as {
+            booking_id: string;
+            counterpart_id: string;
+            full_name: string | null;
+            linkedin_url?: string | null;
+            github_url?: string | null;
+            portfolio_url?: string | null;
+            has_resume?: boolean | null;
+            target_role?: string | null;
+            target_domain?: string | null;
+            career_stage?: string | null;
+          };
+          if (cp.booking_id) {
+            counterpartByBookingId.set(cp.booking_id, cp);
+          }
           if (cp.counterpart_id) {
             studentNameMap.set(cp.counterpart_id, cp.full_name || "DreamX Candidate");
           }
@@ -858,7 +889,9 @@ function MentorConsoleContent() {
           const mentorJoin = attRows.find((a) => a.role === "mentor");
           const linkedReport = reportByBookingId.get(b.id);
           const linkedRefund = refundByBookingId.get(b.id);
+          const counterpart = counterpartByBookingId.get(b.id);
           const bExt = b as Record<string, unknown>;
+          const hasSharedResume = Boolean(b.candidate_resume_url || counterpart?.has_resume);
           const mappedReportStatus: MentorBooking["reportStatus"] =
             linkedReport?.report_status === "submitted"
               ? "Report delivered"
@@ -876,11 +909,17 @@ function MentorConsoleContent() {
             serviceId: b.service_code,
             bookingMode: b.booking_ref.includes("SM") ? "Smart Match" : "Direct",
             studentName:
-              studentNameMap.get(b.student_id) || "DreamX Candidate",
-            studentSegment: "Candidate",
-            targetRole: "Engineering Role",
-            targetDomain: "Software Engineering",
+              counterpart?.full_name ||
+              studentNameMap.get(b.student_id) ||
+              "DreamX Candidate",
+            studentSegment: counterpart?.career_stage || "Candidate",
+            targetRole: counterpart?.target_role || "Engineering Role",
+            targetDomain: counterpart?.target_domain || "Software Engineering",
             sessionGoal: b.pre_session_notes || "",
+            studentLinkedinUrl: counterpart?.linkedin_url || null,
+            studentGithubUrl: counterpart?.github_url || null,
+            studentPortfolioUrl: counterpart?.portfolio_url || null,
+            hasResume: hasSharedResume,
             scheduledDate: formatDateYMD(b.session_start),
             scheduledTime: formatTimeHM(b.session_start),
             durationMinutes: b.duration_minutes,
@@ -924,17 +963,17 @@ function MentorConsoleContent() {
               completedAt:
                 b.status === "completed" ? formatTimeHM(b.updated_at) : undefined,
             },
-            authorizedDocuments: b.candidate_resume_url
+            authorizedDocuments: hasSharedResume
               ? [
                   {
                     id: `resume-${b.id}`,
-                    title:
-                      b.candidate_resume_url.split("/").pop() ||
-                      "Candidate Resume PDF",
+                    title: b.candidate_resume_url
+                      ? b.candidate_resume_url.split("/").pop() || "Candidate Resume PDF"
+                      : "Candidate Profile Resume PDF",
                     type: "Candidate Resume",
                     signedUrlExpiresIn: "5m On-Demand Signed URL",
                     summaryPreview:
-                      "Submitted by candidate for this session. Inspect via Live Session Console.",
+                      "Authorized for this session. Click View Resume (PDF) to open via signed URL.",
                   },
                 ]
               : [],
@@ -1121,30 +1160,17 @@ function MentorConsoleContent() {
             dispatchId: string;
             requestId: string;
             serviceId: string;
-            windows: Array<{ label: string; startIso: string; endIso?: string }>;
+            windows: Array<{ id: string; label: string; startIso: string; endIso?: string; isSameDay?: boolean }>;
           }
         > = {};
 
         const mappedOffers: DispatchOffer[] = dispatches.map((d) => {
           const reqRow = reqById.get(d.request_id);
-          const rawWindows = Array.isArray(reqRow?.preferred_windows)
-            ? (reqRow.preferred_windows as Array<Record<string, unknown>>)
-            : [];
-          const windows = rawWindows.map((w, idx) => {
-            const startIso = String(
-              w.start || w.dateIso || w.sessionStart || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
-            );
-            const label = String(
-              w.label ||
-                `${formatDateYMD(startIso)} • ${formatTimeHM(startIso)} IST`
-            );
-            return {
-              id: `w-${idx}`,
-              label,
-              startIso,
-              endIso: w.end ? String(w.end) : undefined,
-            };
-          });
+          const svc = getServiceById(reqRow?.service_code || "S01");
+          const windows = parseSmartMatchWindows(
+            reqRow?.preferred_windows,
+            svc.durationMinutes
+          );
 
           nextMetaMap[d.id] = {
             dispatchId: d.id,
@@ -1212,6 +1238,7 @@ function MentorConsoleContent() {
               id: w.id,
               label: w.label,
               dateIso: w.startIso,
+              isSameDay: w.isSameDay,
             })),
             wave: d.wave === 2 ? "Wave 2" : "Wave 1",
             minutesSinceRequest: ageMinutes,
@@ -1437,17 +1464,19 @@ function MentorConsoleContent() {
 
   const handleClaimOffer = async (
     offerId: string,
-    chosenWindowLabel: string
+    chosenWindowKey: string
   ): Promise<"accepted" | "already_claimed"> => {
     const meta = dispatchMetaById[offerId];
     if (!meta) return "already_claimed";
 
     const chosen =
-      meta.windows.find((w) => w.label === chosenWindowLabel) || meta.windows[0];
+      meta.windows.find(
+        (w) => w.id === chosenWindowKey || w.label === chosenWindowKey
+      ) || meta.windows[0];
     const svc = getServiceById(meta.serviceId);
     const startMs = chosen
       ? new Date(chosen.startIso).getTime()
-      : Date.now() + 24 * 60 * 60 * 1000;
+      : Date.now() + 60 * 60 * 1000;
     const sessionStart = new Date(startMs).toISOString();
     const sessionEnd = chosen?.endIso
       ? new Date(chosen.endIso).toISOString()

@@ -77,7 +77,7 @@ export function computeIstUpcomingSlots(params: {
 
   const result: HydratedBookingSlot[] = [];
   const istOffsetMs = 5.5 * 60 * 60 * 1000;
-  const minLeadMs = Date.now() + 30 * 60 * 1000;
+  const minLeadMs = Date.now() + 15 * 60 * 1000;
 
   for (let d = 0; d < daysAhead; d++) {
     const targetUtc = new Date(Date.now() + istOffsetMs + d * 24 * 60 * 60 * 1000);
@@ -100,15 +100,25 @@ export function computeIstUpcomingSlots(params: {
     );
     if (isFullDayBlocked) continue;
 
-    const matching = availabilitySlots.filter((s) => Number(s.dayOfWeek) === dow);
-    for (const s of matching) {
+    // Include both recurring weekly slots and same-day/date-specific "override" exceptions
+    const matchingWeekly = availabilitySlots.filter((s) => Number(s.dayOfWeek) === dow);
+    const matchingOverrides = dayExceptions
+      .filter((e) => e.exceptionType === "override" && e.startTime && e.endTime)
+      .map((e, idx) => ({
+        id: `override-${dateIso}-${idx}`,
+        dayOfWeek: dow,
+        startTime: String(e.startTime),
+        endTime: String(e.endTime),
+      }));
+
+    const combinedRules = [...matchingWeekly, ...matchingOverrides];
+    for (const s of combinedRules) {
       const startTime = normalizeTimeHHMM(s.startTime);
       const endTime = normalizeTimeHHMM(s.endTime);
 
-      const startMs = new Date(`${dateIso}T${startTime}:00+05:30`).getTime();
-      if (Number.isNaN(startMs) || startMs <= minLeadMs) continue;
-
-      const endMs = startMs + durationMinutes * 60 * 1000;
+      const ruleStartMs = new Date(`${dateIso}T${startTime}:00+05:30`).getTime();
+      const ruleEndMs = new Date(`${dateIso}T${endTime}:00+05:30`).getTime();
+      if (Number.isNaN(ruleStartMs) || Number.isNaN(ruleEndMs) || ruleEndMs <= ruleStartMs) continue;
 
       const blockedByException = dayExceptions.some((e) => {
         if (
@@ -122,21 +132,70 @@ export function computeIstUpcomingSlots(params: {
       });
       if (blockedByException) continue;
 
-      const overlapsBusy = busyWindows.some((b) => {
-        const bStart = new Date(b.sessionStart).getTime();
-        const bEnd = new Date(b.sessionEnd).getTime();
-        return startMs < bEnd && endMs > bStart;
-      });
+      const spanMinutes = (ruleEndMs - ruleStartMs) / 60000;
+      const candidateStarts: number[] = [];
+      if (spanMinutes >= durationMinutes * 2 && spanMinutes > 90) {
+        // Slice multi-hour availability windows (or "Available Today" blocks) into clean hourly session starts
+        for (let t = ruleStartMs; t + durationMinutes * 60000 <= ruleEndMs; t += 60 * 60 * 1000) {
+          if (t > minLeadMs) candidateStarts.push(t);
+        }
+        // If current time is inside an active block today and >= durationMinutes remain, offer next 15m slot!
+        if (candidateStarts.length === 0 && ruleStartMs <= minLeadMs) {
+          const nextQuarterMs = Math.ceil(minLeadMs / (15 * 60000)) * (15 * 60000);
+          if (nextQuarterMs + durationMinutes * 60000 <= ruleEndMs) {
+            candidateStarts.push(nextQuarterMs);
+          }
+        }
+      } else {
+        if (ruleStartMs > minLeadMs) {
+          candidateStarts.push(ruleStartMs);
+        } else if (ruleEndMs >= minLeadMs + durationMinutes * 60000) {
+          const nextQuarterMs = Math.ceil(minLeadMs / (15 * 60000)) * (15 * 60000);
+          if (nextQuarterMs + durationMinutes * 60000 <= ruleEndMs) {
+            candidateStarts.push(nextQuarterMs);
+          }
+        }
+      }
 
-      result.push({
-        id: `${dateIso}__${s.id}`,
-        availabilitySlotId: s.id,
-        dateLabel,
-        timeLabel: `${startTime} – ${endTime} IST`,
-        status: overlapsBusy ? "Unavailable" : "Available",
-        sessionStartIso: new Date(startMs).toISOString(),
-        sessionEndIso: new Date(endMs).toISOString(),
-      });
+      for (const startMs of candidateStarts) {
+        const endMs = startMs + durationMinutes * 60 * 1000;
+        const startIst = new Date(startMs + istOffsetMs);
+        const endIst = new Date(endMs + istOffsetMs);
+        const slotStartLabel = `${String(startIst.getUTCHours()).padStart(2, "0")}:${String(
+          startIst.getUTCMinutes()
+        ).padStart(2, "0")}`;
+        const slotEndLabel = `${String(endIst.getUTCHours()).padStart(2, "0")}:${String(
+          endIst.getUTCMinutes()
+        ).padStart(2, "0")}`;
+
+        const overlapsBusy = busyWindows.some((b) => {
+          const bStart = new Date(b.sessionStart).getTime();
+          const bEnd = new Date(b.sessionEnd).getTime();
+          return startMs < bEnd && endMs > bStart;
+        });
+
+        const candidateKey = `${dateIso}__${slotStartLabel}`;
+        const existingIdx = result.findIndex(
+          (r) => r.sessionStartIso === new Date(startMs).toISOString()
+        );
+        const candidateSlot: HydratedBookingSlot = {
+          id: `${candidateKey}__${s.id}`,
+          availabilitySlotId: s.id.startsWith("override-") ? "" : s.id,
+          dateLabel: d === 0 ? `Today (${dateLabel})` : dateLabel,
+          timeLabel: `${slotStartLabel} – ${slotEndLabel} IST`,
+          status: overlapsBusy ? "Unavailable" : "Available",
+          sessionStartIso: new Date(startMs).toISOString(),
+          sessionEndIso: new Date(endMs).toISOString(),
+        };
+        if (existingIdx >= 0) {
+          // Prefer entry with a real weekly availabilitySlotId if both weekly & override cover the same start time
+          if (!result[existingIdx].availabilitySlotId && candidateSlot.availabilitySlotId) {
+            result[existingIdx] = candidateSlot;
+          }
+        } else {
+          result.push(candidateSlot);
+        }
+      }
     }
   }
 
@@ -250,8 +309,18 @@ export function computePublicSlotDays(params: {
 
     const dayExceptions = exceptions.filter((e) => e.exceptionDate === dateIso);
 
-    const daySlots = slots
-      .filter((sl) => sl.dayOfWeek === dayOfWeek)
+    const daySlots = [
+      ...slots
+        .filter((sl) => sl.dayOfWeek === dayOfWeek)
+        .map((sl) => ({ id: sl.id, startTime: normalizeTimeHHMM(sl.startTime), endTime: normalizeTimeHHMM(sl.endTime) })),
+      ...dayExceptions
+        .filter((e) => e.exceptionType === "override" && e.startTime && e.endTime)
+        .map((e, idx) => ({
+          id: `override-${dateIso}-${idx}`,
+          startTime: normalizeTimeHHMM(String(e.startTime)),
+          endTime: normalizeTimeHHMM(String(e.endTime)),
+        })),
+    ]
       .filter((sl) => {
         const blockedWindow = dayExceptions.some(
           (e) =>
@@ -269,12 +338,7 @@ export function computePublicSlotDays(params: {
           (bw) => bw.startMs < slotEndMs && bw.endMs > slotStartMs
         );
         return !collides;
-      })
-      .map((sl) => ({
-        id: sl.id,
-        startTime: sl.startTime,
-        endTime: sl.endTime,
-      }));
+      });
 
     if (daySlots.length > 0) {
       upcomingDays.push({ dateIso, label, slots: daySlots });

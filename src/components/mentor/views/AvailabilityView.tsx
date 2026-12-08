@@ -3,6 +3,7 @@
 import * as React from "react";
 import { StatusBadge } from "../StatusBadge";
 import { WeeklySlot, DateException, MentorBooking } from "../types";
+import { getIstDateOffsetIso } from "@/lib/mentors/smart-match-windows";
 import {
   Calendar,
   Clock,
@@ -16,6 +17,7 @@ import {
   List,
   LayoutGrid,
   Loader2,
+  Zap,
 } from "lucide-react";
 
 interface AvailabilityViewProps {
@@ -108,6 +110,63 @@ export function AvailabilityView({
   const [exceptionReason, setExceptionReason] = React.useState("");
   const [exceptionError, setExceptionError] = React.useState<string | null>(null);
   const [isSavingException, setIsSavingException] = React.useState(false);
+  const [goingOnlineBusy, setGoingOnlineBusy] = React.useState(false);
+
+  const [todayIstIso, setTodayIstIso] = React.useState<string>("");
+
+  React.useEffect(() => {
+    setTodayIstIso(getIstDateOffsetIso(0));
+  }, []);
+
+  const todayOverrides = React.useMemo(
+    () =>
+      todayIstIso
+        ? exceptions.filter(
+            (ex) => ex.date === todayIstIso && ex.type === "Custom Hours"
+          )
+        : [],
+    [exceptions, todayIstIso]
+  );
+
+  const handleGoLiveToday = async (mode: "next3h" | "tonight") => {
+    if (!onAddException) return;
+    setExceptionError(null);
+    setGoingOnlineBusy(true);
+    try {
+      const targetTodayIso = todayIstIso || getIstDateOffsetIso(0);
+      let startStr = "19:00";
+      let endStr = "22:00";
+      if (mode === "next3h") {
+        const istOffsetMs = 5.5 * 3600000;
+        const startIst = new Date(Date.now() + istOffsetMs + 15 * 60000);
+        const startMins = startIst.getUTCHours() * 60 + startIst.getUTCMinutes();
+        const roundedStartMins = Math.min(22 * 60, Math.ceil(startMins / 15) * 15);
+        const endMins = Math.min(23 * 60 + 45, roundedStartMins + 180);
+        startStr = `${String(Math.floor(roundedStartMins / 60)).padStart(2, "0")}:${String(
+          roundedStartMins % 60
+        ).padStart(2, "0")}`;
+        endStr = `${String(Math.floor(endMins / 60)).padStart(2, "0")}:${String(
+          endMins % 60
+        ).padStart(2, "0")}`;
+      }
+
+      const res = await onAddException({
+        exceptionDate: targetTodayIso,
+        exceptionType: "override",
+        startTime: startStr,
+        endTime: endStr,
+        reason:
+          mode === "next3h"
+            ? "Available Today — Instant Uber-style Session Window"
+            : "Available Tonight IST (Same-Day Override)",
+      });
+      if (!res.ok) {
+        setExceptionError(res.error || "Unable to open same-day window.");
+      }
+    } finally {
+      setGoingOnlineBusy(false);
+    }
+  };
 
   // Month Calendar cursor
   const [monthCursor, setMonthCursor] = React.useState(() => {
@@ -320,6 +379,47 @@ export function AvailabilityView({
             />
           </button>
         </div>
+
+        {/* Uber-Style Instant Today Availability Bar */}
+        {onAddException && (
+          <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <Zap className="h-4 w-4 text-[#5145cd] shrink-0 mt-0.5" />
+              <div className="text-xs">
+                <div className="font-bold text-zinc-900">
+                  Go Live Today (Instant Booking · {todayIstIso})
+                </div>
+                <p className="text-[11px] text-zinc-600 mt-0.5">
+                  Students can book you within 15 minutes right now just like Uber—even if today isn&apos;t in your weekly schedule yet.
+                </p>
+                {todayOverrides.length > 0 && (
+                  <p className="text-[11px] font-semibold text-emerald-700 mt-1">
+                    Active today:{" "}
+                    {todayOverrides.map((ov) => ov.customHours || "Custom").join(", ")} IST
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={goingOnlineBusy}
+                onClick={() => handleGoLiveToday("next3h")}
+                className="rounded-lg bg-[#5145cd] hover:bg-[#4035b3] text-white px-3 py-2 text-xs font-bold shadow-xs disabled:opacity-50 cursor-pointer"
+              >
+                {goingOnlineBusy ? "Opening..." : "Open Next 3 Hours Today"}
+              </button>
+              <button
+                type="button"
+                disabled={goingOnlineBusy}
+                onClick={() => handleGoLiveToday("tonight")}
+                className="rounded-lg border border-indigo-300 bg-white hover:bg-indigo-50 text-[#5145cd] px-3 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                Open Tonight (19:00–22:00 IST)
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Mode 1: Recurring Weekly Schedule */}

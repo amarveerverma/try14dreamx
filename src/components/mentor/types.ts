@@ -150,6 +150,7 @@ export interface PreferredWindow {
   id: string;
   label: string;
   dateIso: string;
+  isSameDay?: boolean;
 }
 
 export interface DispatchOffer {
@@ -222,6 +223,10 @@ export interface MentorBooking {
   cancelledByRole?: string | null;
   cancellationOutcome?: string | null;
   cancellationReason?: string | null;
+  studentLinkedinUrl?: string | null;
+  studentGithubUrl?: string | null;
+  studentPortfolioUrl?: string | null;
+  hasResume?: boolean;
   refundTracking?: {
     id?: string;
     amountPaise: number;

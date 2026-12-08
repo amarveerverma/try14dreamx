@@ -242,7 +242,7 @@ export function MentorProfileView({
         body: JSON.stringify({
           mentorId: mentor.id,
           serviceCode: selectedService.code,
-          slotId: selectedSlot.id,
+          slotId: selectedSlot.id.startsWith("override-") ? null : selectedSlot.id,
           sessionStart: startIso,
           sessionEnd: endIso,
           preSessionNotes: notes.trim() || undefined,

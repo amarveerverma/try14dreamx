@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
 
     const { data: booking, error: fetchErr } = await auth.supabase
       .from("bookings")
-      .select("id, mentor_id, candidate_resume_url, status")
+      .select("id, student_id, mentor_id, candidate_resume_url, status")
       .eq("id", bookingId)
       .single();
 
@@ -33,10 +33,27 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const rawUrl = booking.candidate_resume_url;
+    let rawUrl = booking.candidate_resume_url;
+
+    // Fallback: resolve candidate's profile resume if booking predated forwarding or Smart Match didn't attach explicitly
+    if (!rawUrl && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const admin = createAdminClient();
+      const { data: sp } = await admin
+        .from("student_profiles")
+        .select("resume_url, privacy_settings")
+        .eq("id", booking.student_id)
+        .maybeSingle();
+
+      const privacy = (sp?.privacy_settings as Record<string, unknown> | null) || {};
+      const shareAllowed = privacy.share_resume_with_booked_mentors !== false;
+      if (shareAllowed && sp?.resume_url) {
+        rawUrl = sp.resume_url;
+      }
+    }
+
     if (!rawUrl) {
       return NextResponse.json(
-        { error: "Candidate did not attach a resume for this booking." },
+        { error: "Candidate has not uploaded or shared a resume for this booking." },
         { status: 404 }
       );
     }

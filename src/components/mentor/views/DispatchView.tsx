@@ -41,7 +41,10 @@ export function DispatchView({
 
   const handleClaim = async (offer: DispatchOffer) => {
     const chosenWindow =
-      selectedWindowMap[offer.id] || offer.preferredWindows[0]?.label || "Next Available IST Slot";
+      selectedWindowMap[offer.id] ||
+      offer.preferredWindows[0]?.id ||
+      offer.preferredWindows[0]?.label ||
+      "Next Available IST Slot";
     setClaimingOfferId(offer.id);
     await onClaimOffer(offer.id, chosenWindow);
     setClaimingOfferId(null);
@@ -220,28 +223,43 @@ export function DispatchView({
                     {/* Right: Slot Selection & Claim Action */}
                     <div className="lg:col-span-5 space-y-3 flex flex-col justify-between">
                       <div className="space-y-2">
-                        <span className="text-xs font-bold text-zinc-900 block">
-                          Student Preferred IST Windows ({offer.preferredWindows.length}):
-                        </span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-zinc-900 block">
+                            Student Preferred IST Windows ({offer.preferredWindows.length}):
+                          </span>
+                          {offer.preferredWindows.some((w) => w.isSameDay) && (
+                            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                              Same-Day Today Option
+                            </span>
+                          )}
+                        </div>
                         <div className="space-y-1.5">
                           {offer.preferredWindows.map((win) => {
-                            const isSelected =
-                              (selectedWindowMap[offer.id] || offer.preferredWindows[0]?.label) === win.label;
+                            const selectedId =
+                              selectedWindowMap[offer.id] || offer.preferredWindows[0]?.id;
+                            const isSelected = selectedId === win.id;
 
                             return (
                               <button
                                 key={win.id}
                                 type="button"
                                 onClick={() =>
-                                  setSelectedWindowMap((prev) => ({ ...prev, [offer.id]: win.label }))
+                                  setSelectedWindowMap((prev) => ({ ...prev, [offer.id]: win.id }))
                                 }
-                                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center justify-between ${
+                                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center justify-between cursor-pointer ${
                                   isSelected
                                     ? "bg-indigo-50/80 border-[#5145cd] text-[#4035b3] shadow-xs"
                                     : "bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50"
                                 }`}
                               >
-                                <span>{win.label}</span>
+                                <span className="flex items-center gap-2">
+                                  <span>{win.label}</span>
+                                  {win.isSameDay && (
+                                    <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-[#5145cd]">
+                                      Today
+                                    </span>
+                                  )}
+                                </span>
                                 {isSelected && <CheckCircle2 className="w-4 h-4 text-[#5145cd]" />}
                               </button>
                             );

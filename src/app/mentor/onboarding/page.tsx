@@ -79,6 +79,36 @@ const DEFAULT_FORM_STATE: OnboardingDraftFormState = {
   smartMatchOptIn: true,
   availabilitySlots: [
     {
+      day_of_week: 1,
+      start_time: "19:00:00",
+      end_time: "21:00:00",
+      is_active: true,
+    },
+    {
+      day_of_week: 2,
+      start_time: "19:00:00",
+      end_time: "21:00:00",
+      is_active: true,
+    },
+    {
+      day_of_week: 3,
+      start_time: "19:00:00",
+      end_time: "21:00:00",
+      is_active: true,
+    },
+    {
+      day_of_week: 4,
+      start_time: "19:00:00",
+      end_time: "21:00:00",
+      is_active: true,
+    },
+    {
+      day_of_week: 5,
+      start_time: "19:00:00",
+      end_time: "21:00:00",
+      is_active: true,
+    },
+    {
       day_of_week: 6,
       start_time: "10:00:00",
       end_time: "12:00:00",

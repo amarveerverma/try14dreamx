@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { StatusBadge } from "../StatusBadge";
+import { CandidateArtifactsBar } from "../CandidateArtifactsBar";
 import {
   ActionPlanItem,
   MentorBooking,
@@ -11,14 +12,11 @@ import {
 } from "../types";
 import {
   Video,
-  FileText,
   CheckCircle2,
-  ExternalLink,
   Save,
   Send,
   Clock,
   Loader2,
-  AlertCircle,
   UserCheck,
   Sparkles,
 } from "lucide-react";
@@ -77,40 +75,12 @@ export function SessionConsoleView({
   );
   const [joinBusy, setJoinBusy] = React.useState(false);
   const [completeBusy, setCompleteBusy] = React.useState(false);
-  const [resumeBusy, setResumeBusy] = React.useState(false);
-  const [resumeError, setResumeError] = React.useState<string | null>(null);
   const [saveBusy, setSaveBusy] = React.useState(false);
 
   // Sync draft state whenever active booking/report changes
   React.useEffect(() => {
     setDraftSummary(currentReport?.summary || "");
-    setResumeError(null);
   }, [currentBooking?.id, currentReport?.summary]);
-
-  const handleOpenStudentResume = async () => {
-    if (!currentBooking) return;
-    setResumeBusy(true);
-    setResumeError(null);
-    try {
-      const res = await fetch(
-        `/api/mentor/sessions/resume?bookingId=${encodeURIComponent(
-          currentBooking.id
-        )}`
-      );
-      const data = await res.json();
-      if (!res.ok || !data.signedUrl) {
-        setResumeError(
-          data.error || "Unable to retrieve candidate resume for this session."
-        );
-        return;
-      }
-      window.open(data.signedUrl, "_blank", "noopener,noreferrer");
-    } catch {
-      setResumeError("Network error while fetching signed resume URL.");
-    } finally {
-      setResumeBusy(false);
-    }
-  };
 
   const handleJoinSession = async () => {
     if (!currentBooking) return;
@@ -323,29 +293,18 @@ export function SessionConsoleView({
                 <Sparkles className="h-4 w-4 text-[#5145cd]" />
                 <span>Candidate Brief & Authorized Files</span>
               </h3>
-
-              <button
-                type="button"
-                disabled={resumeBusy}
-                onClick={handleOpenStudentResume}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-zinc-100 disabled:opacity-60"
-              >
-                {resumeBusy ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <FileText className="h-3.5 w-3.5 text-[#5145cd]" />
-                )}
-                <span>View Student Resume</span>
-                <ExternalLink className="h-3 w-3 text-zinc-400" />
-              </button>
             </div>
 
-            {resumeError && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-                <span>{resumeError}</span>
-              </div>
-            )}
+            <CandidateArtifactsBar
+              bookingId={currentBooking.id}
+              hasResume={
+                currentBooking.hasResume || currentBooking.authorizedDocuments.length > 0
+              }
+              linkedinUrl={currentBooking.studentLinkedinUrl}
+              githubUrl={currentBooking.studentGithubUrl}
+              portfolioUrl={currentBooking.studentPortfolioUrl}
+              resumeLabel="View Student Resume (PDF)"
+            />
 
             <div className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3.5 text-xs text-[#171717]">
               <div className="font-semibold text-[#66666f] mb-1">
