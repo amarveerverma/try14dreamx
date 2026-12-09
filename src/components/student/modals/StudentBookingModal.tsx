@@ -15,7 +15,11 @@ import {
   Loader2,
   ShieldCheck,
   Sparkles,
+  Gift,
+  Ticket,
+  Wallet,
 } from "lucide-react";
+import { TRANSPARENT_SPLIT_INFO } from "@/config/referrals";
 import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
@@ -107,6 +111,22 @@ export function StudentBookingModal({
     ReturnType<typeof buildQuickSameDaySmartMatchWindows>
   >([]);
   const [aiMatchStage, setAiMatchStage] = React.useState<0 | 1 | 2>(2);
+  const [couponInput, setCouponInput] = React.useState<string>("");
+  const [appliedCoupon, setAppliedCoupon] = React.useState<string>("");
+  const [couponFeedback, setCouponFeedback] = React.useState<string | null>(null);
+  const [useWalletCredit, setUseWalletCredit] = React.useState<boolean>(false);
+  const [quotingPrice, setQuotingPrice] = React.useState<boolean>(false);
+  const [liveQuote, setLiveQuote] = React.useState<{
+    original_amount_paise?: number;
+    discount_type?: string;
+    applied_label?: string;
+    discount_paise?: number;
+    coupon_code?: string | null;
+    coupon_error?: string | null;
+    wallet_available_paise?: number;
+    wallet_used_paise?: number;
+    final_amount_paise?: number;
+  } | null>(null);
 
   React.useEffect(() => {
     if (!open || bookingMode !== "Smart Match") return;
@@ -124,6 +144,11 @@ export function StudentBookingModal({
     let active = true;
     setStep("configure");
     setErrorMsg(null);
+    setCouponInput("");
+    setAppliedCoupon("");
+    setCouponFeedback(null);
+    setUseWalletCredit(false);
+    setLiveQuote(null);
     setIssueSummary("");
     setCustomPriceInr(String(Math.round(service.listPricePaise / 100)));
     const initialQuick = buildQuickSameDaySmartMatchWindows(service.durationMinutes);
@@ -264,10 +289,53 @@ export function StudentBookingModal({
     };
   }, [open, service, bookingMode, selectedMentorId, slotsByMentorId]);
 
-  if (!open || !service) return null;
-
   const activeMentor =
     approvedMentors.find((m) => m.id === selectedMentorId) ?? approvedMentors[0];
+
+  const fetchLiveQuote = React.useCallback(
+    async (couponOverride?: string, walletOverride?: boolean) => {
+      if (!service || bookingMode !== "Direct") return;
+      setQuotingPrice(true);
+      try {
+        const res = await fetch("/api/pricing/calculate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            serviceCode: service.id,
+            mentorId: activeMentor?.id || null,
+            isBundle: false,
+            couponCode: (couponOverride ?? appliedCoupon) || null,
+            useWalletCredit: walletOverride ?? useWalletCredit,
+          }),
+        });
+        const json = await res.json();
+        if (res.ok && json?.pricing) {
+          setLiveQuote(json.pricing);
+          if (json.pricing.coupon_error) {
+            setCouponFeedback(String(json.pricing.coupon_error));
+          } else if (json.pricing.coupon_code) {
+            setCouponFeedback(`Applied ${json.pricing.coupon_code} (${json.pricing.applied_label})`);
+          } else {
+            setCouponFeedback(null);
+          }
+        }
+      } catch {
+        // Non-blocking quote fallback
+      } finally {
+        setQuotingPrice(false);
+      }
+    },
+    [service, bookingMode, activeMentor, appliedCoupon, useWalletCredit]
+  );
+
+  React.useEffect(() => {
+    if (open && step === "checkout" && bookingMode === "Direct") {
+      void fetchLiveQuote();
+    }
+  }, [open, step, bookingMode, fetchLiveQuote]);
+
+  if (!open || !service) return null;
+
   const mentorSlots = activeMentor ? slotsByMentorId[activeMentor.id] || [] : [];
   const activeSlot = mentorSlots.find((s) => s.id === selectedSlotId);
   const effectiveListPricePaise =
@@ -280,8 +348,12 @@ export function StudentBookingModal({
     0,
     Math.round(Number(customPriceInr || 0) * 100)
   );
+  const directPayablePaise =
+    liveQuote && typeof liveQuote.final_amount_paise === "number"
+      ? Number(liveQuote.final_amount_paise)
+      : pricing.payablePaise;
   const activePayablePaise =
-    bookingMode === "Smart Match" ? customOfferPaise : pricing.payablePaise;
+    bookingMode === "Smart Match" ? customOfferPaise : directPayablePaise;
 
   const handleAddWindow = () => {
     if (!newDate) {
@@ -315,6 +387,8 @@ export function StudentBookingModal({
             slotId: activeSlot.availabilitySlotId || null,
             sessionStart: activeSlot.sessionStartIso,
             sessionEnd: activeSlot.sessionEndIso,
+            couponCode: appliedCoupon || undefined,
+            useWalletCredit,
             resumeUrl: studentResumeUrl || undefined,
           }),
         });
@@ -983,21 +1057,154 @@ export function StudentBookingModal({
               <>
                 <div className="flex items-center justify-between text-zinc-700">
                   <span>Listed Service Price</span>
-                  <span className="font-mono tabular-nums">{formatPaise(pricing.subtotalPaise)}</span>
+                  <span className="font-mono tabular-nums">
+                    {formatPaise(liveQuote?.original_amount_paise ?? pricing.subtotalPaise)}
+                  </span>
                 </div>
+
+                {/* Referral Welcome Auto-Applied Badge */}
+                {liveQuote?.discount_type === "referral_welcome" && (
+                  <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 flex items-center justify-between text-emerald-900">
+                    <span className="inline-flex items-center gap-1.5 font-semibold">
+                      <Gift className="h-3.5 w-3.5 text-emerald-600" />
+                      Referral Welcome Discount Applied
+                    </span>
+                    <span className="font-mono font-bold">
+                      -{formatPaise(Number(liveQuote.discount_paise || 0))}
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between text-emerald-800">
-                  <span>Eligible Discount ({pricing.appliedLabel})</span>
-                  <span className="font-mono tabular-nums">-{formatPaise(pricing.discountPaise)}</span>
+                  <span>
+                    Best Eligible Discount (
+                    {liveQuote?.applied_label || pricing.appliedLabel})
+                  </span>
+                  <span className="font-mono tabular-nums">
+                    -{formatPaise(liveQuote?.discount_paise ?? pricing.discountPaise)}
+                  </span>
                 </div>
+
+                {Number(liveQuote?.wallet_used_paise || 0) > 0 && (
+                  <div className="flex items-center justify-between text-[#4F46E5] font-semibold">
+                    <span>DreamX Wallet Credit Applied</span>
+                    <span className="font-mono tabular-nums">
+                      -{formatPaise(Number(liveQuote?.wallet_used_paise || 0))}
+                    </span>
+                  </div>
+                )}
+
+                {/* Promo Coupon Input */}
+                <div className="pt-2 space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Ticket className="h-3.5 w-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                        placeholder="Promo coupon code (e.g. LAUNCH75)"
+                        className="w-full rounded-lg border border-[#E2E8F0] bg-[#F9F9FB] pl-8 pr-2.5 py-1.5 text-xs font-mono uppercase text-[#0F172A] focus:border-[#6366F1] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={quotingPrice || !couponInput.trim()}
+                      onClick={() => {
+                        const normalized = couponInput.trim().toUpperCase();
+                        setAppliedCoupon(normalized);
+                        void fetchLiveQuote(normalized, useWalletCredit);
+                      }}
+                      className="tactile rounded-lg border border-[#E6E4FE] bg-[#EEF2FF] hover:bg-[#E6E4FE] px-3 py-1.5 text-xs font-bold text-[#4F46E5] disabled:opacity-50 cursor-pointer"
+                    >
+                      {quotingPrice ? "..." : "Apply"}
+                    </button>
+                  </div>
+                  {couponFeedback && (
+                    <p
+                      className={`text-[11px] font-semibold ${
+                        liveQuote?.coupon_error ? "text-rose-600" : "text-emerald-700"
+                      }`}
+                    >
+                      {couponFeedback}
+                    </p>
+                  )}
+                </div>
+
+                {/* Use DreamX Wallet Credit Toggle */}
+                {Number(liveQuote?.wallet_available_paise || 0) > 0 && (
+                  <label className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-[#E6E4FE] bg-[#F5F3FF]/70 px-3 py-2.5 cursor-pointer">
+                    <span className="flex items-center gap-2 text-xs font-semibold text-[#0F172A]">
+                      <Wallet className="h-4 w-4 text-[#8B5CF6]" />
+                      <span>
+                        Use DreamX Wallet Credit (
+                        {formatPaise(Number(liveQuote?.wallet_available_paise || 0))} available)
+                      </span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={useWalletCredit}
+                      disabled={quotingPrice}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        setUseWalletCredit(next);
+                        void fetchLiveQuote(appliedCoupon, next);
+                      }}
+                      className="h-4 w-4 accent-[#6366F1] cursor-pointer"
+                    />
+                  </label>
+                )}
+
                 <div className="pt-2 border-t border-zinc-200 flex items-center justify-between text-sm font-bold text-zinc-900">
                   <span>Final Payable Amount</span>
                   <span className="font-mono text-[#4035b3] tabular-nums">
-                    {formatPaise(pricing.payablePaise)}
+                    {formatPaise(activePayablePaise)}
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-500 pt-1">{pricing.nonStackingExplanation}</p>
               </>
             )}
+          </div>
+
+          {/* Transparent 80/20 Split Card: Where Your Booking Fee Goes */}
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#F9F9FB] p-3.5 space-y-2 text-[11px] text-[#475569]">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-[#0F172A]">Where Your Booking Fee Goes</span>
+              <span className="font-mono text-[10px] font-bold text-[#6366F1]">
+                {TRANSPARENT_SPLIT_INFO.mentorSharePct}% / {TRANSPARENT_SPLIT_INFO.platformSharePct}% SPLIT
+              </span>
+            </div>
+            {(() => {
+              const basisPaise =
+                bookingMode === "Smart Match"
+                  ? activePayablePaise
+                  : liveQuote?.original_amount_paise ?? pricing.subtotalPaise;
+              const mentorPaise = Math.round(
+                (basisPaise * TRANSPARENT_SPLIT_INFO.mentorSharePct) / 100
+              );
+              const platformPaise = Math.max(0, basisPaise - mentorPaise);
+              return (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-emerald-800">
+                      Mentor Protected ({TRANSPARENT_SPLIT_INFO.mentorSharePct}% of List Price)
+                    </span>
+                    <span className="font-mono font-bold text-emerald-800">
+                      {formatPaise(mentorPaise)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>
+                      Platform Escrow, Gateway (~{TRANSPARENT_SPLIT_INFO.gatewayEstimatePct}%),
+                      18% GST on Fee &amp; 48h SLA Support
+                    </span>
+                    <span className="font-mono font-semibold text-[#0F172A]">
+                      {formatPaise(platformPaise)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {bookingMode === "Smart Match" && (

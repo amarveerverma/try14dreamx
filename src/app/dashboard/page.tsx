@@ -1,8 +1,7 @@
-"use client";
-
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { StudentPortalShell } from "@/components/student/StudentPortalShell";
+
+export const instant = false;
 
 function DashboardContent() {
   return <StudentPortalShell />;

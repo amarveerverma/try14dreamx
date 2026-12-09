@@ -98,10 +98,10 @@ export function StudentReadinessView({
             <div>
               <span className="text-xs font-semibold text-[#0F172A] block">Overall Readiness</span>
               <span className="text-3xl font-bold font-mono text-[#4F46E5] tabular-nums">
-                {readiness.overallScore === null ? (
-                  "Insufficient Evidence"
-                ) : (
+                {typeof readiness.overallScore === "number" ? (
                   <AnimatedNumber value={readiness.overallScore} suffix="/100" />
+                ) : (
+                  "Insufficient Evidence"
                 )}
               </span>
               <span className="block text-[11px] text-[#475569]">

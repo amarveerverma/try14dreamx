@@ -44,6 +44,10 @@ export default function SignUpPage() {
     if (red && red.startsWith("/") && !red.startsWith("/login") && !red.startsWith("/signup")) {
       setNextRedirect(red);
     }
+    const refParam = params.get("ref");
+    if (refParam) {
+      localStorage.setItem("dx_ref_code", refParam.trim().toUpperCase());
+    }
   }, []);
 
   // Auto-redirect only if user already has an active session before starting a fresh signup

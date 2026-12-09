@@ -50,6 +50,8 @@ export async function POST(req: NextRequest) {
       amountPaise,
       preSessionNotes,
       resumeUrl,
+      couponCode,
+      useWalletCredit,
     } = body;
 
     if (!mentorId || !serviceCode || !sessionStart || !sessionEnd) {
@@ -104,14 +106,51 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Initialize Payment Order with configured Payment Adapter
+    // 4. Atomically apply promo coupon, referral welcome discount & wallet credit if requested
+    let finalQuote = pricingData as Record<string, unknown> | null;
+    let finalPayablePaise = Number(claimResult.amount_paise || verifiedAmountPaise);
+    if (couponCode || useWalletCredit) {
+      const { data: quoteV2, error: quoteErr } = await supabase.rpc(
+        "apply_checkout_wallet_and_coupon" as never,
+        {
+          p_booking_id: claimResult.booking_id,
+          p_student_id: user.id,
+          p_coupon_code: couponCode ? String(couponCode).trim().toUpperCase() : null,
+          p_use_wallet_credit: Boolean(useWalletCredit),
+        } as never
+      );
+      if (quoteErr) {
+        return NextResponse.json({ error: quoteErr.message }, { status: 400 });
+      }
+      if (quoteV2 && typeof quoteV2 === "object") {
+        finalQuote = quoteV2 as Record<string, unknown>;
+        finalPayablePaise = Number(finalQuote.final_amount_paise || finalPayablePaise);
+      }
+    } else {
+      // Check if student qualifies automatically for Referral Welcome Reward without manual coupon
+      const { data: quoteAuto } = await supabase.rpc(
+        "apply_checkout_wallet_and_coupon" as never,
+        {
+          p_booking_id: claimResult.booking_id,
+          p_student_id: user.id,
+          p_coupon_code: null,
+          p_use_wallet_credit: false,
+        } as never
+      );
+      if (quoteAuto && typeof quoteAuto === "object") {
+        finalQuote = quoteAuto as Record<string, unknown>;
+        finalPayablePaise = Number(finalQuote.final_amount_paise || finalPayablePaise);
+      }
+    }
+
+    // 5. Initialize Payment Order with configured Payment Adapter
     const adapter = getPaymentAdapter();
     let paymentOrder;
     try {
       paymentOrder = await adapter.createPaymentOrder({
         bookingId: claimResult.booking_id,
         bookingRef: claimResult.booking_ref,
-        amountPaise: verifiedAmountPaise,
+        amountPaise: finalPayablePaise,
         customerName: user.user_metadata?.full_name || user.email?.split("@")[0] || "Candidate",
         customerEmail: user.email || "",
         customerPhone: user.user_metadata?.phone,
@@ -136,8 +175,8 @@ export async function POST(req: NextRequest) {
       bookingRef: claimResult.booking_ref,
       status: claimResult.status,
       holdExpiresAt: claimResult.hold_expires_at,
-      amountPaise: claimResult.amount_paise,
-      pricing: pricingData,
+      amountPaise: finalPayablePaise,
+      pricing: finalQuote,
       paymentOrder,
     });
   } catch (err: unknown) {

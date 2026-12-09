@@ -1,8 +1,11 @@
 import * as React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/service-role";
+import { BADGE_CATALOG } from "@/config/referrals";
 import type { ServiceCode } from "@/lib/supabase/types";
 import {
   MentorProfileView,
@@ -92,10 +95,73 @@ interface RpcMentorPayload {
   };
 }
 
-export default function MentorDetailPage({
+export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ ref?: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const sp = await searchParams;
+  const identifier = decodeURIComponent(id || "").trim();
+  const refCode = sp?.ref ? String(sp.ref).trim().toUpperCase() : null;
+
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.rpc("get_public_mentor_profile", {
+      p_identifier: identifier,
+    });
+    const payload = (data || {}) as RpcMentorPayload;
+    const mentor = payload.mentor;
+    if (!mentor) {
+      return { title: "Mentor Profile | DreamX" };
+    }
+    const title = `${mentor.name} — ${mentor.jobTitle} @ ${mentor.employer} | DreamX`;
+    const description =
+      mentor.headline ||
+      `Book 1:1 sessions with ${mentor.name} (${mentor.experienceYears}+ YoE) backed by Razorpay Nodal Escrow & 48h structured deliverables.`;
+
+    const images = refCode
+      ? [
+          {
+            url: `/api/referrals/poster/${encodeURIComponent(refCode)}?format=square`,
+            width: 1080,
+            height: 1080,
+            alt: `${mentor.name} on DreamX`,
+          },
+        ]
+      : undefined;
+
+    return {
+      title,
+      description,
+      openGraph: {
+        title,
+        description,
+        type: "profile",
+        ...(images ? { images } : {}),
+      },
+      twitter: {
+        card: refCode ? "summary_large_image" : "summary",
+        title,
+        description,
+        ...(refCode
+          ? { images: [`/api/referrals/poster/${encodeURIComponent(refCode)}?format=square`] }
+          : {}),
+      },
+    };
+  } catch {
+    return { title: "Mentor Profile | DreamX" };
+  }
+}
+
+export default function MentorDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ ref?: string }>;
 }) {
   return (
     <React.Suspense
@@ -108,18 +174,22 @@ export default function MentorDetailPage({
         </div>
       }
     >
-      <MentorDetailContent params={params} />
+      <MentorDetailContent params={params} searchParams={searchParams} />
     </React.Suspense>
   );
 }
 
 async function MentorDetailContent({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ ref?: string }>;
 }) {
   await connection();
   const { id } = await params;
+  const sp = await searchParams;
+  const referralCode = sp?.ref ? String(sp.ref).trim().toUpperCase() : null;
   const identifier = decodeURIComponent(id || "").trim();
   if (!identifier) {
     notFound();
@@ -256,5 +326,36 @@ async function MentorDetailContent({
     reviews: m.reviews || [],
   };
 
-  return <MentorProfileView mentor={hydrated} />;
+  // Load earned milestone badges for public trust showcase
+  let unlockedBadges: Array<{ code: string; title: string; perkLabel: string; accentHex?: string }> = [];
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    try {
+      const adminDb = createAdminClient();
+      const { data: unlocks } = await adminDb
+        .from("user_achievement_unlocks" as never)
+        .select("badge_code")
+        .eq("user_id", m.id);
+      const unlockSet = new Set(
+        ((unlocks || []) as Array<{ badge_code: string }>).map((u) => u.badge_code)
+      );
+      unlockedBadges = BADGE_CATALOG.filter((b) => b.role === "mentor" && unlockSet.has(b.code)).map(
+        (b) => ({
+          code: b.code,
+          title: b.title,
+          perkLabel: b.perkLabel,
+          accentHex: b.accentHex,
+        })
+      );
+    } catch {
+      // Non-blocking badge hydration
+    }
+  }
+
+  return (
+    <MentorProfileView
+      mentor={hydrated}
+      referralCode={referralCode}
+      unlockedBadges={unlockedBadges}
+    />
+  );
 }

@@ -26,6 +26,8 @@ import {
   FileText,
   Upload,
   CreditCard,
+  Gift,
+  Sparkles,
 } from "lucide-react";
 
 export interface PublicServiceItem {
@@ -107,10 +109,21 @@ interface HeldBookingOrder {
   checkoutUrl?: string;
 }
 
+export interface PublicBadgeItem {
+  code: string;
+  title: string;
+  perkLabel: string;
+  accentHex?: string;
+}
+
 export function MentorProfileView({
   mentor,
+  referralCode,
+  unlockedBadges = [],
 }: {
   mentor: HydratedMentorProfile;
+  referralCode?: string | null;
+  unlockedBadges?: PublicBadgeItem[];
 }) {
   const router = useRouter();
   const { user, isAuthenticated } = useAuth();
@@ -385,6 +398,30 @@ export function MentorProfileView({
           </Link>
         </div>
 
+        {referralCode && (
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-[#EEF2FF] via-[#F5F3FF] to-white border border-[#E6E4FE] border-l-4 border-l-[#8B5CF6] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <Gift className="w-4 h-4 text-[#6366F1] shrink-0 mt-0.5" />
+              <div>
+                <div className="font-extrabold text-[#0F172A]">
+                  Invited via DreamX Referral ({referralCode})
+                </div>
+                <p className="text-[#475569] mt-0.5">
+                  Sign up before booking to link your referral attribution—100% Razorpay Nodal Escrow &amp; 48h structured deliverable SLA included.
+                </p>
+              </div>
+            </div>
+            {!isAuthenticated && (
+              <Link
+                href={`/signup?ref=${encodeURIComponent(referralCode)}`}
+                className="px-3.5 py-2 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white font-bold whitespace-nowrap self-start sm:self-center"
+              >
+                Join Free &amp; Book
+              </Link>
+            )}
+          </div>
+        )}
+
         {mentor.isPreviewOnly && (
           <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
@@ -435,6 +472,15 @@ export function MentorProfileView({
                         <Award className="w-3.5 h-3.5" /> Advanced Mentor
                       </span>
                     )}
+                    {unlockedBadges.slice(0, 3).map((b) => (
+                      <span
+                        key={b.code}
+                        title={b.perkLabel}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-[#4F46E5] text-[11px] font-bold"
+                      >
+                        <Sparkles className="w-3 h-3" /> {b.title}
+                      </span>
+                    ))}
                   </div>
                   <p className="text-sm font-medium text-[#66666f]">
                     {mentor.jobTitle} @ {mentor.employer} • {mentor.experienceYears}+ YoE

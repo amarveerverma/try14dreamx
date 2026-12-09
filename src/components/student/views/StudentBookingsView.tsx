@@ -14,6 +14,7 @@ import {
   RefreshCw,
   ShieldAlert,
   Star,
+  Gift,
 } from "lucide-react";
 import { HydratedBookingSlot } from "@/lib/mentors/directory-client";
 import { BookingResolutionStepper } from "@/components/bookings/BookingResolutionStepper";
@@ -386,6 +387,34 @@ export function StudentBookingsView({
                   cancellationReason={b.cancellationReason}
                   refundTracking={b.refundTracking}
                 />
+
+                {/* Completed Booking Referral & Milestone Streak Shortcut */}
+                {b.status === "Completed" && (
+                  <div className="mt-3 rounded-xl border border-[#E6E4FE] bg-gradient-to-r from-[#EEF2FF]/80 to-[#F5F3FF]/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-[#0F172A]">
+                      <Gift className="h-3.5 w-3.5 text-[#8B5CF6] shrink-0" />
+                      <span>
+                        <strong>
+                          {bookings.filter((item) => item.status === "Completed").length >= 3
+                            ? "Consistency Streak Unlocked!"
+                            : bookings.filter((item) => item.status === "Completed").length >= 1
+                            ? `Day One Builder · ${
+                                bookings.filter((item) => item.status === "Completed").length
+                              }/3 Consistency Streak`
+                            : "Milestone Unlocked"}
+                        </strong>{" "}
+                        · Invite Friends — Scratch &amp; Win up to ₹100
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate("referrals")}
+                      className="tactile font-bold text-[#6366F1] hover:underline cursor-pointer"
+                    >
+                      Invite &amp; Scratch →
+                    </button>
+                  </div>
+                )}
 
                 {/* Mentor-Cancelled Explicit Choice Banner */}
                 {b.cancelledByRole === "mentor" &&

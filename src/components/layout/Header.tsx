@@ -9,12 +9,14 @@ import { useAuth } from "@/lib/auth-context";
 import { openCommandPalette } from "@/components/ui/motion/CommandPalette";
 
 export function Header() {
+  const [mounted, setMounted] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
   const pathname = usePathname();
   const { user, role, isLoading } = useAuth();
 
   React.useEffect(() => {
+    setMounted(true);
     const onScroll = () => setScrolled(window.scrollY > 12);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -127,7 +129,7 @@ export function Header() {
               </kbd>
             </button>
 
-            {isLoading ? (
+            {!mounted || isLoading ? (
               <div className="w-8 h-8 rounded-full shimmer-surface" />
             ) : user ? (
               <Link

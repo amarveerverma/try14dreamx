@@ -18,6 +18,7 @@ import {
   ExternalLink,
   ShieldAlert,
   Award,
+  Ticket,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
@@ -163,6 +164,13 @@ export default function AdminWorkspaceLayout({
       icon: Award,
       badge: "PRD §9.4",
       badgeColor: "bg-purple-500/20 text-purple-300 border-purple-400/30",
+    },
+    {
+      name: "Coupons & Growth",
+      href: "/admin/coupons",
+      icon: Ticket,
+      badge: "PRD §7.3",
+      badgeColor: "bg-pink-500/20 text-pink-300 border-pink-400/30",
     },
     {
       name: "Disputes & Escrow",

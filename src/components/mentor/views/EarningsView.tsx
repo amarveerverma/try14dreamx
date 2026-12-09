@@ -16,8 +16,17 @@ import {
 import { Download, ShieldCheck, Wallet, Clock, Info } from "lucide-react";
 import { MotionCard, AnimatedNumber } from "@/components/ui/motion";
 
+export interface ReferralCommissionRow {
+  id: string;
+  commissionKind: string;
+  amountPaise: number;
+  status: string;
+  createdAt: string;
+}
+
 interface EarningsViewProps {
   ledger: FinancialLedgerRecord[];
+  referralCommissions?: ReferralCommissionRow[];
   onExportStatementToast: (message: string) => void;
 }
 
@@ -30,6 +39,7 @@ type SettlementFilter =
 
 export function EarningsView({
   ledger,
+  referralCommissions = [],
   onExportStatementToast,
 }: EarningsViewProps) {
   const [filter, setFilter] = React.useState<SettlementFilter>("all");
@@ -69,6 +79,7 @@ export function EarningsView({
     let escrowPaise = 0;
     let paidPaise = 0;
     let platformAbsorbedSubsidyPaise = 0;
+    let referralUnlockedPaise = 0;
 
     for (const item of enriched) {
       platformAbsorbedSubsidyPaise += item.subsidyPaise;
@@ -79,14 +90,23 @@ export function EarningsView({
       else if (item.bucket === "eligible_for_payout") eligiblePaise += net;
       else escrowPaise += net;
     }
+    for (const rc of referralCommissions) {
+      if (rc.status === "unlocked" || rc.status === "paid_out") {
+        referralUnlockedPaise += rc.amountPaise;
+        totalNetPaise += rc.amountPaise;
+        if (rc.status === "paid_out") paidPaise += rc.amountPaise;
+        else eligiblePaise += rc.amountPaise;
+      }
+    }
     return {
       totalNetPaise,
       eligiblePaise,
       escrowPaise,
       paidPaise,
       platformAbsorbedSubsidyPaise,
+      referralUnlockedPaise,
     };
-  }, [enriched]);
+  }, [enriched, referralCommissions]);
 
   const handleExportCsv = () => {
     const header = [
@@ -305,6 +325,79 @@ export function EarningsView({
                     </tr>
                   );
                 })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Referral Acquisition Commissions (+5% Direct / +2.5% Cross) */}
+      <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-[#171717]">
+              Referral Acquisition Commissions (+5% Direct / +2.5% Cross-Mentor)
+            </h3>
+            <p className="text-xs text-[#66666f]">
+              Paid directly to your verified bank account alongside completed settlement batches.
+            </p>
+          </div>
+          <span className="font-mono text-sm font-bold text-emerald-700">
+            Total Unlocked: {formatINR(totals.referralUnlockedPaise)}
+          </span>
+        </div>
+
+        {referralCommissions.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-[#e7e7eb] bg-[#fafafc] p-6 text-center text-xs text-[#66666f]">
+            No referral commissions earned yet. Share your Spotify milestone poster in the Referrals &amp; Badges tab.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#e7e7eb] text-[11px] font-semibold uppercase tracking-wider text-[#66666f]">
+                  <th className="py-2 pr-4">Commission Type</th>
+                  <th className="py-2 pr-4">Date</th>
+                  <th className="py-2 pr-4">Bonus (INR)</th>
+                  <th className="py-2">Bank Payout Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e7e7eb]">
+                {referralCommissions.map((rc) => (
+                  <tr key={rc.id}>
+                    <td className="py-2.5 pr-4 font-semibold text-[#171717]">
+                      {rc.commissionKind === "mentor_direct_5pct"
+                        ? "Mentor Direct Link (+5% Bonus)"
+                        : "Platform Cross-Booking (+2.5%)"}
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono text-zinc-500">
+                      {new Date(rc.createdAt).toLocaleDateString("en-IN")}
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono font-bold text-emerald-700">
+                      +{formatINR(rc.amountPaise)}
+                    </td>
+                    <td className="py-2.5">
+                      <StatusBadge
+                        label={
+                          rc.status === "paid_out"
+                            ? "Paid to Bank"
+                            : rc.status === "unlocked"
+                            ? "Eligible for Payout"
+                            : rc.status === "voided_refund"
+                            ? "Voided (Refunded)"
+                            : "Pending Session Completion"
+                        }
+                        tone={
+                          rc.status === "paid_out" || rc.status === "unlocked"
+                            ? "success"
+                            : rc.status === "voided_refund"
+                            ? "danger"
+                            : "warning"
+                        }
+                      />
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

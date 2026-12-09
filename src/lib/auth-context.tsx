@@ -256,6 +256,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (session?.user) {
           const metaRole = session.user.user_metadata?.role as UserRole | undefined;
           await fetchProfile(session.user.id, session.user.email, metaRole);
+          if (typeof window !== "undefined" && !sessionStorage.getItem("dx_ref_attributed")) {
+            sessionStorage.setItem("dx_ref_attributed", "1");
+            const localCode = localStorage.getItem("dx_ref_code") || "";
+            void fetch("/api/referrals/attribute", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(localCode ? { code: localCode } : {}),
+            }).catch(() => {});
+          }
         } else if (event === "SIGNED_OUT") {
           setUser(null);
           localStorage.removeItem("dreamx_user");
@@ -427,6 +436,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         if (hasSession) {
           await fetchProfile(data.user.id, data.user.email, role);
+          const localCode =
+            typeof window !== "undefined" ? localStorage.getItem("dx_ref_code") || "" : "";
+          void fetch("/api/referrals/attribute", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(localCode ? { code: localCode } : {}),
+          }).catch(() => {});
         }
       }
 

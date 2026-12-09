@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   UserCheck,
   LogOut,
+  Gift,
 } from "lucide-react";
 
 import { FlowingGradientBackground, CanvasMode, ColorTelemetry } from "../mentor/FlowingGradientBackground";
@@ -44,6 +45,7 @@ import { StudentReadinessView } from "./views/StudentReadinessView";
 import { StudentJourneyView } from "./views/StudentJourneyView";
 import { StudentReportsView } from "./views/StudentReportsView";
 import { StudentMembershipView } from "./views/StudentMembershipView";
+import { StudentReferralsView } from "./views/StudentReferralsView";
 import { StudentSettingsView } from "./views/StudentSettingsView";
 
 import {
@@ -162,6 +164,60 @@ export function StudentPortalShell({
     Array<{ id: string; slug: string; name: string; headline: string }>
   >([]);
   const [toasts, setToasts] = React.useState<ToastMessage[]>([]);
+  const [referralStrip, setReferralStrip] = React.useState<{
+    walletBalancePaise: number;
+    unscratchedCount: number;
+    comebackCreditPaise: number;
+    comebackDaysLeft: number | null;
+  }>({
+    walletBalancePaise: 0,
+    unscratchedCount: 0,
+    comebackCreditPaise: 0,
+    comebackDaysLeft: null,
+  });
+
+  const refreshReferralSummary = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/referrals/me", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (!json?.success) return;
+      const ledger = (json.walletLedger || []) as Array<{
+        entry_type?: string;
+        remaining_paise?: number;
+        expires_at?: string | null;
+        is_expired?: boolean;
+      }>;
+      const activeComeback = ledger.find(
+        (l) =>
+          l.entry_type === "inactivity_comeback_drop" &&
+          Number(l.remaining_paise || 0) > 0 &&
+          !l.is_expired
+      );
+      const comebackDaysLeft = activeComeback?.expires_at
+        ? Math.max(
+            0,
+            Math.ceil(
+              (new Date(activeComeback.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+            )
+          )
+        : null;
+      setReferralStrip({
+        walletBalancePaise: Number(json.walletBalancePaise || 0),
+        unscratchedCount: Number(json.stats?.unscratchedCount || 0),
+        comebackCreditPaise: Number(activeComeback?.remaining_paise || 0),
+        comebackDaysLeft,
+      });
+    } catch {
+      // Non-blocking referral summary hydration
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (user?.id) {
+      void refreshReferralSummary();
+    }
+  }, [user?.id, refreshReferralSummary]);
 
   const reloadStudentPortal = React.useCallback(async () => {
     if (!user?.id) return;
@@ -939,6 +995,7 @@ export function StudentPortalShell({
     const newRef = payload.bookingRef || newId;
 
     void reloadStudentPortal();
+    void refreshReferralSummary();
     showToast(
       "success",
       payload.mode === "Direct"
@@ -958,6 +1015,7 @@ export function StudentPortalShell({
   ) => {
     setBundleServiceIds([]);
     void reloadStudentPortal();
+    void refreshReferralSummary();
     showToast(
       "success",
       "Custom 3-Service Bundle Confirmed",
@@ -1432,6 +1490,13 @@ export function StudentPortalShell({
       badgeTone: "success" as const,
     },
     { id: "membership", label: "Membership", icon: CreditCard },
+    {
+      id: "referrals",
+      label: "Refer & Earn",
+      icon: Gift,
+      badgeCount: referralStrip.unscratchedCount || undefined,
+      badgeTone: "success" as const,
+    },
     { id: "settings", label: "Profile & Settings", icon: Settings },
   ];
 
@@ -1892,6 +1957,7 @@ export function StudentPortalShell({
                 reports={reports}
                 journeyStages={journeyStages}
                 membership={membership}
+                referralStrip={referralStrip}
                 onNavigate={handleNavigate}
                 onStartBooking={(svcId) => handleStartBooking(svcId)}
                 onOpenOnboarding={() => setOnboardingOpen(true)}
@@ -2004,6 +2070,20 @@ export function StudentPortalShell({
                 membership={membership}
                 onChangeMembership={handleChangeMembership}
                 onToggleCancelRenewal={handleToggleCancelRenewal}
+              />
+            )}
+
+            {activeTab === "referrals" && (
+              <StudentReferralsView
+                onToast={showToast}
+                onStartBooking={(svcId) => handleStartBooking(svcId)}
+                onWalletUpdated={(walletBalancePaise, unscratchedCount) =>
+                  setReferralStrip((prev) => ({
+                    ...prev,
+                    walletBalancePaise,
+                    unscratchedCount,
+                  }))
+                }
               />
             )}
 

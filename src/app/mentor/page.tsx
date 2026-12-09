@@ -46,7 +46,8 @@ import {
   SessionConsoleView,
 } from "@/components/mentor/views/SessionConsoleView";
 import { ReportsView } from "@/components/mentor/views/ReportsView";
-import { EarningsView } from "@/components/mentor/views/EarningsView";
+import { EarningsView, type ReferralCommissionRow } from "@/components/mentor/views/EarningsView";
+import { ReferralsBadgesView } from "@/components/mentor/views/ReferralsBadgesView";
 import { PerformanceView } from "@/components/mentor/views/PerformanceView";
 import { AdvancementView } from "@/components/mentor/views/AdvancementView";
 import { SupportView } from "@/components/mentor/views/SupportView";
@@ -63,6 +64,7 @@ import {
   ChevronRight,
   ExternalLink,
   FileCheck2,
+  Gift,
   Grid,
   HelpCircle,
   LayoutDashboard,
@@ -87,6 +89,7 @@ type MentorTab =
   | "sessions"
   | "reports"
   | "earnings"
+  | "referrals"
   | "performance"
   | "advancement"
   | "support"
@@ -102,6 +105,7 @@ const VALID_TABS: readonly MentorTab[] = [
   "sessions",
   "reports",
   "earnings",
+  "referrals",
   "performance",
   "advancement",
   "support",
@@ -332,6 +336,9 @@ function MentorConsoleContent() {
   const [bookings, setBookings] = React.useState<MentorBooking[]>([]);
   const [reports, setReports] = React.useState<SessionReport[]>([]);
   const [ledger, setLedger] = React.useState<FinancialLedgerRecord[]>([]);
+  const [mentorReferralCommissions, setMentorReferralCommissions] = React.useState<
+    ReferralCommissionRow[]
+  >([]);
   const [notifications, setNotifications] = React.useState<NotificationItem[]>(
     []
   );
@@ -1136,6 +1143,23 @@ function MentorConsoleContent() {
         });
         setLedger(mappedLedger);
 
+        // Referral Acquisition Commissions (+5% direct / +2.5% cross)
+        const { data: commRows } = await supabase
+          .from("referral_reward_ledger" as never)
+          .select("id, commission_kind, amount_paise, status, created_at")
+          .eq("beneficiary_user_id", uid)
+          .eq("reward_type", "mentor_commission_inr")
+          .order("created_at", { ascending: false });
+        setMentorReferralCommissions(
+          ((commRows || []) as Array<Record<string, unknown>>).map((r) => ({
+            id: String(r.id),
+            commissionKind: String(r.commission_kind || "mentor_direct_5pct"),
+            amountPaise: Number(r.amount_paise || 0),
+            status: String(r.status || "pending_completion"),
+            createdAt: String(r.created_at || new Date().toISOString()),
+          }))
+        );
+
         // Smart Match Dispatches + Requests
         const dispatches = dispatchesRes.data || [];
         const reqIds = Array.from(
@@ -1716,6 +1740,7 @@ function MentorConsoleContent() {
       badge: pendingReportsCount || undefined,
     },
     { id: "earnings", label: "Earnings & Escrow", icon: Wallet },
+    { id: "referrals", label: "Referrals & Badges", icon: Gift },
     { id: "performance", label: "Performance", icon: BarChart3 },
     { id: "advancement", label: "Advancement", icon: Award },
     {
@@ -2144,7 +2169,15 @@ function MentorConsoleContent() {
               {activeTab === "earnings" && (
                 <EarningsView
                   ledger={ledger}
+                  referralCommissions={mentorReferralCommissions}
                   onExportStatementToast={(msg) => showToast(msg, "success")}
+                />
+              )}
+
+              {activeTab === "referrals" && (
+                <ReferralsBadgesView
+                  onToast={(msg, tone) => showToast(msg, tone || "success")}
+                  onNavigate={handleNavigate}
                 />
               )}
 

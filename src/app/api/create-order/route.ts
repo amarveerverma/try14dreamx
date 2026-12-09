@@ -153,7 +153,23 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      authoritativeAmountPaise = Number(booking.amount_paise);
+      if (body?.couponCode || body?.useWalletCredit) {
+        const { data: quoteV2 } = await supabase.rpc(
+          "apply_checkout_wallet_and_coupon" as never,
+          {
+            p_booking_id: bookingId,
+            p_student_id: user.id,
+            p_coupon_code: body?.couponCode
+              ? String(body.couponCode).trim().toUpperCase()
+              : null,
+            p_use_wallet_credit: Boolean(body?.useWalletCredit),
+          } as never
+        );
+        const q = quoteV2 as Record<string, unknown> | null;
+        authoritativeAmountPaise = Number(q?.final_amount_paise || booking.amount_paise);
+      } else {
+        authoritativeAmountPaise = Number(booking.amount_paise);
+      }
       receipt = booking.booking_ref || bookingId;
       notes.booking_id = booking.id;
       notes.booking_ref = booking.booking_ref;

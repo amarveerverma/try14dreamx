@@ -20,42 +20,45 @@ export function AnimatedNumber({
   indianFormat = true,
   className = "",
 }: AnimatedNumberProps) {
-  const motionVal = useMotionValue(value);
-  const spring = useSpring(motionVal, {
-    stiffness: 180,
-    damping: 26,
-    mass: 0.8,
-  });
-  const [display, setDisplay] = React.useState<string>(() => {
-    const formatted = indianFormat
-      ? value.toLocaleString("en-IN", {
-          minimumFractionDigits: decimals,
-          maximumFractionDigits: decimals,
-        })
-      : value.toFixed(decimals);
-    return `${prefix}${formatted}${suffix}`;
-  });
-
-  React.useEffect(() => {
-    motionVal.set(value);
-  }, [value, motionVal]);
-
-  React.useEffect(() => {
-    const unsub = spring.on("change", (latest) => {
+  const safeValue = typeof value === "number" && Number.isFinite(value) ? value : 0;
+  const formatDisplay = React.useCallback(
+    (num: number) => {
+      const safeNum = typeof num === "number" && Number.isFinite(num) ? num : 0;
       const rounded =
         decimals > 0
-          ? Number(latest.toFixed(decimals))
-          : Math.round(latest);
+          ? Number(safeNum.toFixed(decimals))
+          : Math.round(safeNum);
       const formatted = indianFormat
         ? rounded.toLocaleString("en-IN", {
             minimumFractionDigits: decimals,
             maximumFractionDigits: decimals,
           })
         : rounded.toFixed(decimals);
-      setDisplay(`${prefix}${formatted}${suffix}`);
+      return `${prefix}${formatted}${suffix}`;
+    },
+    [prefix, suffix, decimals, indianFormat]
+  );
+
+  const motionVal = useMotionValue(safeValue);
+  const spring = useSpring(motionVal, {
+    stiffness: 180,
+    damping: 26,
+    mass: 0.8,
+  });
+  const [display, setDisplay] = React.useState<string>(() =>
+    formatDisplay(safeValue)
+  );
+
+  React.useEffect(() => {
+    motionVal.set(safeValue);
+  }, [safeValue, motionVal]);
+
+  React.useEffect(() => {
+    const unsub = spring.on("change", (latest) => {
+      setDisplay(formatDisplay(latest));
     });
     return () => unsub();
-  }, [spring, prefix, suffix, decimals, indianFormat]);
+  }, [spring, formatDisplay]);
 
   return <span className={`tnum ${className}`.trim()}>{display}</span>;
 }

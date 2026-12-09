@@ -17,6 +17,8 @@ import {
   Target,
   ExternalLink,
   Lock,
+  Gift,
+  Wallet,
 } from "lucide-react";
 import {
   StudentProfileData,
@@ -31,6 +33,13 @@ import { StatusBadge } from "@/components/mentor/StatusBadge";
 import { SERVICES_CATALOGUE, formatINR } from "@/components/mentor/types";
 import { MotionCard, AnimatedNumber } from "@/components/ui/motion";
 
+export interface StudentReferralStrip {
+  walletBalancePaise: number;
+  unscratchedCount: number;
+  comebackCreditPaise: number;
+  comebackDaysLeft: number | null;
+}
+
 interface StudentOverviewViewProps {
   profile: StudentProfileData;
   dimensions: ReadinessDimension[];
@@ -38,6 +47,7 @@ interface StudentOverviewViewProps {
   reports: StudentReport[];
   journeyStages: JourneyStage[];
   membership: MembershipData;
+  referralStrip?: StudentReferralStrip;
   onNavigate: (tab: string, recordId?: string) => void;
   onStartBooking: (serviceId: string) => void;
   onOpenOnboarding?: () => void;
@@ -51,6 +61,7 @@ export function StudentOverviewView({
   reports,
   journeyStages,
   membership,
+  referralStrip,
   onNavigate,
   onStartBooking,
   onJoinSessionToast,
@@ -73,6 +84,53 @@ export function StudentOverviewView({
 
   return (
     <div className="space-y-6 max-w-6xl">
+      {/* 0. Reward, Scratch Card & Expiry Strip */}
+      {referralStrip &&
+        (referralStrip.unscratchedCount > 0 || referralStrip.walletBalancePaise > 0) && (
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-[#EEF2FF] via-[#F5F3FF] to-emerald-50/70 border border-[#E6E4FE] border-l-4 border-l-[#8B5CF6] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] text-white flex items-center justify-center shrink-0">
+                {referralStrip.unscratchedCount > 0 ? (
+                  <Gift className="w-4 h-4" />
+                ) : (
+                  <Wallet className="w-4 h-4" />
+                )}
+              </div>
+              <div className="space-y-0.5 text-xs">
+                <div className="font-extrabold text-[#0F172A]">
+                  {referralStrip.unscratchedCount > 0
+                    ? `${referralStrip.unscratchedCount} Unscratched Referral Card${
+                        referralStrip.unscratchedCount > 1 ? "s" : ""
+                      } Waiting — Win up to ₹100!`
+                    : `DreamX Wallet Credit Active: ₹${Math.round(
+                        referralStrip.walletBalancePaise / 100
+                      )} Ready for Checkout`}
+                </div>
+                <p className="text-[#475569]">
+                  {referralStrip.comebackCreditPaise > 0
+                    ? `Includes ₹${Math.round(
+                        referralStrip.comebackCreditPaise / 100
+                      )} Comeback Pass${
+                        referralStrip.comebackDaysLeft !== null
+                          ? ` (${referralStrip.comebackDaysLeft}d left)`
+                          : ""
+                      } · Usable on ₹499+ bookings.`
+                    : `Wallet Balance: ₹${Math.round(
+                        referralStrip.walletBalancePaise / 100
+                      )} · Redeem directly on your next mentorship booking.`}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate("referrals")}
+              className="tactile tactile-target px-4 py-2 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white font-bold text-xs shadow-xs shrink-0 cursor-pointer"
+            >
+              {referralStrip.unscratchedCount > 0 ? "Scratch & Claim →" : "Open Refer & Earn →"}
+            </button>
+          </div>
+        )}
+
       {/* 1. Decision Alert Banner (Mentor Cancelled Choice / Held Payment / Smart Match Timeout) */}
       {needsDecisionBooking && (
         <div className="p-4 sm:p-5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -134,7 +192,7 @@ export function StudentOverviewView({
           </div>
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] text-white flex flex-col items-center justify-center font-extrabold shadow-lg shadow-[#6366F1]/25">
             <span className="text-2xl leading-none font-mono">
-              {readiness.overallScore !== null ? (
+              {typeof readiness.overallScore === "number" ? (
                 <AnimatedNumber value={readiness.overallScore} />
               ) : (
                 "--"
@@ -208,7 +266,7 @@ export function StudentOverviewView({
             <TrendingUp className="w-4 h-4 text-[#10B981]" />
           </div>
           <div className="text-xl font-bold font-mono text-[#0F172A]">
-            {readiness.overallScore !== null ? (
+            {typeof readiness.overallScore === "number" ? (
               <AnimatedNumber value={readiness.overallScore} suffix="%" />
             ) : (
               "Baseline"
