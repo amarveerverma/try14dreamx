@@ -17,8 +17,7 @@ interface Ripple {
   y: number;
   radius: number;
   maxRadius: number;
-  alpha: number;
-  color: string;
+  life: number;
 }
 
 const INTERACTIVE_SELECTOR =
@@ -97,8 +96,7 @@ export function CursorEffects() {
         y,
         radius: 6,
         maxRadius: ringRadius,
-        alpha: 0.42,
-        color: isHovering ? "139, 92, 246" : "99, 102, 241",
+        life: 1,
       });
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
@@ -110,7 +108,7 @@ export function CursorEffects() {
           vy: Math.sin(angle) * speed,
           alpha: 0.85,
           size: 1.5 + Math.random() * 2,
-          color: i % 2 === 0 ? "99, 102, 241" : "139, 92, 246",
+          color: Math.random() < 0.65 ? "236, 72, 153" : "168, 85, 247",
         });
       }
       if (sparks.length > 90) sparks.splice(0, sparks.length - 90);
@@ -147,7 +145,7 @@ export function CursorEffects() {
           vy: -dy * 0.08 + (Math.random() - 0.5) * 0.9,
           alpha: 0.72,
           size: 1.6 + Math.random() * 1.6,
-          color: Math.random() > 0.45 ? "99, 102, 241" : "139, 92, 246",
+          color: Math.random() < 0.65 ? "236, 72, 153" : "168, 85, 247",
         });
         if (sparks.length > 90) sparks.shift();
       }
@@ -194,12 +192,18 @@ export function CursorEffects() {
           haloRef.current.style.width = `${halo.size}px`;
           haloRef.current.style.height = `${halo.size}px`;
           haloRef.current.style.transform = `translate3d(${halo.x - half}px, ${halo.y - half}px, 0)`;
-          haloRef.current.style.borderColor = isHovering
-            ? "rgba(139, 92, 246, 0.72)"
-            : "rgba(99, 102, 241, 0.45)";
-          haloRef.current.style.backgroundColor = isHovering
-            ? "rgba(139, 92, 246, 0.08)"
-            : "transparent";
+          haloRef.current.classList.toggle("is-hovering", isHovering && !isPressed);
+          haloRef.current.classList.toggle("is-pressed", isPressed);
+          haloRef.current.style.borderColor = isPressed
+            ? "rgba(219, 39, 119, 0.95)"
+            : isHovering
+            ? "rgba(168, 85, 247, 0.82)"
+            : "rgba(236, 72, 153, 0.58)";
+          haloRef.current.style.backgroundColor = isPressed
+            ? "rgba(236, 72, 153, 0.22)"
+            : isHovering
+            ? "rgba(236, 72, 153, 0.12)"
+            : "rgba(236, 72, 153, 0.06)";
         }
 
         if (dotRef.current) {
@@ -216,14 +220,14 @@ export function CursorEffects() {
         for (let i = ripples.length - 1; i >= 0; i--) {
           const rp = ripples[i];
           rp.radius += (rp.maxRadius - rp.radius) * 0.16;
-          rp.alpha -= 0.025;
-          if (rp.alpha <= 0.01) {
+          rp.life -= 0.055;
+          if (rp.life <= 0.02) {
             ripples.splice(i, 1);
             continue;
           }
           ctx.beginPath();
           ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(${rp.color}, ${rp.alpha.toFixed(3)})`;
+          ctx.strokeStyle = `rgba(236, 72, 153, ${(rp.life * 0.45).toFixed(3)})`;
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }
@@ -269,36 +273,41 @@ export function CursorEffects() {
       className="fixed inset-0 pointer-events-none z-[9990] overflow-hidden"
     >
       {/* Full-viewport micro-spark & tap ripple canvas */}
-      <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none" />
+      <canvas id="cursorCanvas" ref={canvasRef} className="fixed inset-0 pointer-events-none" />
 
       {/* Fine-pointer-only ambient aura, halo ring & center micro-dot */}
       {isFinePointer && (
         <>
           <div
+            id="cursorAura"
             ref={auraRef}
             className="fixed top-0 left-0 w-[520px] h-[520px] rounded-full opacity-0 transition-opacity duration-300 pointer-events-none"
             style={{
               background:
-                "radial-gradient(circle, rgba(99, 102, 241, 0.11) 0%, rgba(139, 92, 246, 0.055) 38%, transparent 72%)",
+                "radial-gradient(circle, rgba(236, 72, 153, 0.13) 0%, rgba(168, 85, 247, 0.07) 38%, rgba(236, 72, 153, 0) 70%)",
               willChange: "transform, opacity",
             }}
           />
           <div
+            id="cursorHalo"
             ref={haloRef}
-            className="fixed top-0 left-0 rounded-full border opacity-0 pointer-events-none"
+            className="fixed top-0 left-0 rounded-full opacity-0 pointer-events-none"
             style={{
               width: "34px",
               height: "34px",
+              border: "1.5px solid rgba(236, 72, 153, 0.58)",
+              background: "rgba(236, 72, 153, 0.06)",
               transition: "opacity 200ms ease, border-color 180ms ease, background-color 180ms ease",
               willChange: "transform, width, height, opacity",
             }}
           />
           <div
+            id="cursorDot"
             ref={dotRef}
             className="fixed top-0 left-0 w-[7px] h-[7px] rounded-full opacity-0 pointer-events-none"
             style={{
-              background: "linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)",
-              boxShadow: "0 0 8px rgba(99, 102, 241, 0.45)",
+              background: "linear-gradient(135deg, #EC4899, #A855F7)",
+              boxShadow: "0 0 10px rgba(236, 72, 153, 0.65)",
               transition: "opacity 180ms ease",
               willChange: "transform, opacity",
             }}
