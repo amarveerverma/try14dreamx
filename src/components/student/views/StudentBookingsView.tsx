@@ -965,7 +965,7 @@ export function StudentBookingsView({
               ? `Rate Session ${reviewBooking.bookingRef}`
               : "Rate Mentor Session"
           }
-          subtitle="Your verified session rating updates the mentor's public review ledger once >= 5 reviews exist."
+          subtitle="Your verified session rating updates the mentor's public rating and review ledger immediately."
           footer={
             <>
               <button

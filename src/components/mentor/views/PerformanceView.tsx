@@ -160,8 +160,8 @@ export function PerformanceView({
           </div>
           <div className="mt-1 text-[11px] text-[#66666f]">
             {showPublicNumericRating
-              ? `Visible publicly (${reviewCount} verified reviews)`
-              : `Hidden until ${PUBLIC_MENTOR_DISPLAY_RULES.minReviewsBeforeShowingRating} reviews (${reviewCount}/5 collected)`}
+              ? `Visible publicly (${reviewCount} verified ${reviewCount === 1 ? "review" : "reviews"})`
+              : "Visible publicly after your 1st verified review (0/1 collected)"}
           </div>
         </div>
 

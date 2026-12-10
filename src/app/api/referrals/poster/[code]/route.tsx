@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
 import QRCode from "qrcode";
+import { PUBLIC_MENTOR_DISPLAY_RULES } from "@/config/advancement";
 import { createAdminClient } from "@/lib/supabase/service-role";
 
 export async function GET(
@@ -115,7 +116,13 @@ export async function GET(
   const statPills = isMentor
     ? [
         { label: "SESSIONS", value: `${completedSessions}+` },
-        { label: "RATING", value: reviewsCount >= 5 ? `${rating.toFixed(1)}★` : "VERIFIED" },
+        {
+          label: "RATING",
+          value:
+            reviewsCount >= PUBLIC_MENTOR_DISPLAY_RULES.minReviewsBeforeShowingRating
+              ? `${rating.toFixed(1)}★`
+              : "VERIFIED",
+        },
         { label: "XP POINTS", value: `${totalXp} XP` },
       ]
     : [

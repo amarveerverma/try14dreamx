@@ -672,8 +672,7 @@ export function MentorProfileView({
               </h2>
               {mentor.reviews.length === 0 ? (
                 <p className="text-xs text-[#66666f]">
-                  No written candidate reviews published yet. Ratings unlock after{" "}
-                  {PUBLIC_MENTOR_DISPLAY_RULES.minReviewsBeforeShowingRating} completed reviews.
+                  No written candidate reviews published yet. Ratings appear publicly after the 1st verified review is submitted.
                 </p>
               ) : (
                 <div className="space-y-3">

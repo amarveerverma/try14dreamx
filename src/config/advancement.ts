@@ -13,7 +13,7 @@ export const ADVANCEMENT_REQUIREMENTS = {
 } as const;
 
 export const PUBLIC_MENTOR_DISPLAY_RULES = {
-  minReviewsBeforeShowingRating: 5,
+  minReviewsBeforeShowingRating: 1,
 } as const;
 
 export const CUSTOM_PRICING_BOUNDS = {
