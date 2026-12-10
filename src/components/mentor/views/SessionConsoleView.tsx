@@ -3,6 +3,7 @@
 import * as React from "react";
 import { StatusBadge } from "../StatusBadge";
 import { CandidateArtifactsBar } from "../CandidateArtifactsBar";
+import { BookingChatDrawer } from "@/components/chat/BookingChatDrawer";
 import {
   ActionPlanItem,
   MentorBooking,
@@ -29,6 +30,17 @@ export interface ReportSavePayload {
   rubricScores?: Record<string, number>;
   templateKey?: string;
   structuredSections?: Record<string, string>;
+  verdict?: "strong_hire" | "lean_hire" | "not_ready" | null;
+  verdictRationale?: string | null;
+  strengthsJson?: string[];
+  weaknessesJson?: Array<{
+    weakness: string;
+    evidence_example: string;
+    practical_step: string;
+  }>;
+  aiCheckUsed?: boolean;
+  aiQualityAudit?: unknown;
+  aiOverridesJson?: unknown[];
 }
 
 interface SessionConsoleViewProps {
@@ -306,15 +318,46 @@ export function SessionConsoleView({
               resumeLabel="View Student Resume (PDF)"
             />
 
-            <div className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3.5 text-xs text-[#171717]">
-              <div className="font-semibold text-[#66666f] mb-1">
-                Student Pre-Session Goal & Notes
+            {currentBooking.prepBrief ? (
+              <div className="rounded-lg border border-indigo-200 bg-indigo-50/45 p-3.5 space-y-2 text-xs text-[#171717]">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[#5145cd]">
+                    Zero-Waste Pre-Session Brief ({currentBooking.prepBrief.status})
+                  </span>
+                  <span className="font-semibold text-[#171717]">
+                    Target: {currentBooking.prepBrief.targetRole}
+                  </span>
+                </div>
+                {currentBooking.prepBrief.topQuestions.length > 0 && (
+                  <ul className="list-disc pl-4 space-y-0.5 text-zinc-700">
+                    {currentBooking.prepBrief.topQuestions.map((q, idx) => (
+                      <li key={idx}>
+                        <strong>Q{idx + 1}:</strong> {q}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {Object.entries(currentBooking.prepBrief.serviceSpecificAnswers || {}).map(
+                  ([k, v]) => (
+                    <p key={k} className="text-zinc-700">
+                      <strong className="capitalize">{k.replace(/([A-Z])/g, " $1")}:</strong> {v}
+                    </p>
+                  )
+                )}
               </div>
-              <p className="leading-relaxed">
-                {currentBooking.sessionGoal ||
-                  "No pre-session notes provided by candidate."}
-              </p>
-            </div>
+            ) : (
+              <div className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3.5 text-xs text-[#171717]">
+                <div className="font-semibold text-[#66666f] mb-1">
+                  Student Pre-Session Goal &amp; Notes
+                </div>
+                <p className="leading-relaxed">
+                  {currentBooking.sessionGoal ||
+                    "No pre-session notes provided by candidate."}
+                </p>
+              </div>
+            )}
+            {/* Booking Chat Drawer (#8A) */}
+            <BookingChatDrawer bookingId={currentBooking.id} viewerRole="mentor" />
           </div>
 
           {/* Live Scratchpad / Quick Report Draft */}

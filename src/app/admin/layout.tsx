@@ -180,6 +180,13 @@ export default function AdminWorkspaceLayout({
       badgeColor: "bg-red-500/20 text-red-300 border-red-500/30",
     },
     {
+      name: "AI Trust & Quality",
+      href: "/admin/trust-ai",
+      icon: ShieldAlert,
+      badge: "AI Guard",
+      badgeColor: "bg-indigo-500/20 text-indigo-300 border-indigo-400/30",
+    },
+    {
       name: "Launch Gates Matrix",
       href: "/admin/launch-gates",
       icon: ShieldCheck,
@@ -396,6 +403,8 @@ export default function AdminWorkspaceLayout({
                 ? "Mentor Verification Queue"
                 : pathname === "/admin/disputes"
                 ? "Disputes & Escrow Arbitration"
+                : pathname === "/admin/trust-ai"
+                ? "AI Trust Monitor & Analyst"
                 : "Admin Workspace"}
             </span>
           </div>

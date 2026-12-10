@@ -6,6 +6,7 @@ import {
   MIN_CUSTOM_SMART_MATCH_OFFER_PAISE,
   RazorpayPaymentAdapter,
 } from "@/lib/payments/adapter";
+import { attachSmartMatchAnonymity } from "@/lib/privacy/anonymous-mode";
 
 export async function POST(req: NextRequest) {
   try {
@@ -55,6 +56,9 @@ export async function POST(req: NextRequest) {
       customOfferPaise,
       resumeUrl,
       isBundle,
+      isAnonymousMode,
+      sharedDocumentIds,
+      redactedResumeText,
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature,
@@ -178,6 +182,18 @@ export async function POST(req: NextRequest) {
 
     const parsedResult =
       result && typeof result === "object" ? (result as Record<string, unknown>) : {};
+    if (
+      parsedResult.request_id &&
+      (isAnonymousMode || (Array.isArray(sharedDocumentIds) && sharedDocumentIds.length > 0))
+    ) {
+      await attachSmartMatchAnonymity({
+        requestId: String(parsedResult.request_id),
+        studentId: user.id,
+        isAnonymousMode: Boolean(isAnonymousMode),
+        sharedDocumentIds: Array.isArray(sharedDocumentIds) ? sharedDocumentIds.map(String) : [],
+        redactedResumeText: redactedResumeText ? String(redactedResumeText) : null,
+      });
+    }
     return NextResponse.json({
       success: true,
       ...parsedResult,

@@ -51,7 +51,10 @@ export interface EvaluatorScoreBreakdown {
   };
 }
 
-export const SERVICE_BLUEPRINTS: Record<ServiceCode, ServiceAssessmentBlueprint> = {
+const CORE_SERVICE_BLUEPRINTS: Record<
+  "S01" | "S02" | "S03" | "S04" | "S05" | "S06" | "S07" | "S08" | "S09" | "S10",
+  ServiceAssessmentBlueprint
+> = {
   S01: {
     serviceCode: "S01",
     serviceTitle: "Resume Line-by-Line Teardown (Resume Review)",
@@ -577,6 +580,35 @@ export const SERVICE_BLUEPRINTS: Record<ServiceCode, ServiceAssessmentBlueprint>
         },
       },
     ],
+  },
+};
+
+export const SERVICE_BLUEPRINTS: Record<ServiceCode, ServiceAssessmentBlueprint> = {
+  ...CORE_SERVICE_BLUEPRINTS,
+  V01: {
+    ...CORE_SERVICE_BLUEPRINTS.S01,
+    serviceCode: "V01",
+    serviceTitle: "7-Day Fix Verification",
+  },
+  A01: {
+    ...CORE_SERVICE_BLUEPRINTS.S01,
+    serviceCode: "A01",
+    serviceTitle: "Async Resume Roast & Fix",
+  },
+  A02: {
+    ...CORE_SERVICE_BLUEPRINTS.S03,
+    serviceCode: "A02",
+    serviceTitle: "Async LinkedIn Roast & Fix",
+  },
+  A03: {
+    ...CORE_SERVICE_BLUEPRINTS.S04,
+    serviceCode: "A03",
+    serviceTitle: "Async Portfolio & GitHub Roast",
+  },
+  A04: {
+    ...CORE_SERVICE_BLUEPRINTS.S01,
+    serviceCode: "A04",
+    serviceTitle: "Complete Career Profile Roast & Fix",
   },
 };
 

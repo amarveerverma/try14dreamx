@@ -9,9 +9,12 @@ import {
   CheckCircle2,
   ArrowRight,
   RotateCcw,
+  Sparkles,
+  Loader2,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { StudentModal } from "../ui/StudentModal";
+import { FixVerificationPanel } from "../FixVerificationPanel";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
 import { StudentReport, StudentBooking, getServiceById } from "../types";
 import { MotionCard } from "@/components/ui/motion";
@@ -32,6 +35,31 @@ export function StudentReportsView({
   onOpenJourney,
 }: StudentReportsViewProps) {
   const [selectedReport, setSelectedReport] = React.useState<StudentReport | null>(null);
+  const [aiPlanLoading, setAiPlanLoading] = React.useState(false);
+  const [aiPlanMessage, setAiPlanMessage] = React.useState<string | null>(null);
+  const [asyncReviews, setAsyncReviews] = React.useState<
+    Array<{
+      id: string;
+      service_code: string;
+      status: string;
+      mentor_video_link: string | null;
+      mentor_teardown_json: {
+        verdictSummary?: string;
+        top3Fixes?: string[];
+        lineByLineFindings?: string;
+      };
+      sla_deadline_at: string;
+    }>
+  >([]);
+
+  React.useEffect(() => {
+    fetch("/api/async-reviews/queue", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j?.success && Array.isArray(j.reviews)) setAsyncReviews(j.reviews);
+      })
+      .catch(() => {});
+  }, []);
 
   React.useEffect(() => {
     if (initialReportId) {
@@ -167,6 +195,74 @@ export function StudentReportsView({
         )}
       </MotionCard>
 
+      {/* Async Roast & Fix Teardowns */}
+      {asyncReviews.length > 0 && (
+        <MotionCard className="p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3.5">
+            <h2 className="text-base font-semibold text-[#0F172A]">
+              Async Roast &amp; Fix Teardowns ({asyncReviews.length})
+            </h2>
+            <span className="text-xs text-[#475569]">Written Teardowns &amp; &le;5m Video Playback</span>
+          </div>
+          <div className="space-y-3">
+            {asyncReviews.map((ar) => (
+              <div
+                key={ar.id}
+                className="rounded-xl border border-indigo-200 bg-indigo-50/35 p-4 text-xs space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-[#4F46E5]">
+                    {ar.service_code} · {getServiceById(ar.service_code).name}
+                  </span>
+                  <StudentStatusBadge
+                    label={ar.status === "submitted" ? "Teardown Delivered" : ar.status}
+                    tone={ar.status === "submitted" ? "success" : "info"}
+                  />
+                </div>
+                {ar.status === "submitted" ? (
+                  <div className="space-y-2 text-[#0F172A]">
+                    {ar.mentor_teardown_json?.verdictSummary && (
+                      <p className="font-semibold">{ar.mentor_teardown_json.verdictSummary}</p>
+                    )}
+                    {Array.isArray(ar.mentor_teardown_json?.top3Fixes) &&
+                      ar.mentor_teardown_json.top3Fixes.length > 0 && (
+                        <ul className="list-disc pl-4 space-y-0.5 text-amber-950">
+                          {ar.mentor_teardown_json.top3Fixes.map((fix, i) => (
+                            <li key={i}>{fix}</li>
+                          ))}
+                        </ul>
+                      )}
+                    {ar.mentor_teardown_json?.lineByLineFindings && (
+                      <p className="text-[#475569] whitespace-pre-wrap">
+                        {ar.mentor_teardown_json.lineByLineFindings}
+                      </p>
+                    )}
+                    {ar.mentor_video_link && (
+                      <a
+                        href={ar.mentor_video_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#6366F1] px-3 py-1.5 font-semibold text-white hover:bg-[#4F46E5]"
+                      >
+                        Watch Mentor Teardown Video →
+                      </a>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[#475569]">
+                    Queued in mentor async desk (48h SLA target:{" "}
+                    {new Date(ar.sla_deadline_at).toLocaleString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                    })}
+                    ).
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </MotionCard>
+      )}
+
       {/* Full 11-Section Report Modal */}
       <StudentModal
         open={!!selectedReport}
@@ -222,6 +318,65 @@ export function StudentReportsView({
                 <span className="text-zinc-600">{selectedReport.bookingRef}</span>
               </div>
             </div>
+
+            {/* Verdict Card (Blind-Released Hire / Readiness Stance) */}
+            {selectedReport.verdict && (
+              <div
+                className={`rounded-xl border p-4 space-y-1.5 text-xs ${
+                  selectedReport.verdict === "strong_hire"
+                    ? "border-emerald-300 bg-emerald-50/70 text-emerald-950"
+                    : selectedReport.verdict === "lean_hire"
+                    ? "border-amber-300 bg-amber-50/70 text-amber-950"
+                    : "border-rose-300 bg-rose-50/70 text-rose-950"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold uppercase tracking-wider">
+                    Mentor Readiness Verdict:{" "}
+                    {selectedReport.verdict === "strong_hire"
+                      ? "Strong Hire / Ready Now"
+                      : selectedReport.verdict === "lean_hire"
+                      ? "Lean Hire / Close"
+                      : "Not Ready Yet"}
+                  </span>
+                  <span className="text-[11px] font-mono opacity-80">Independent Blind Assessment</span>
+                </div>
+                {selectedReport.verdictRationale && (
+                  <p className="leading-relaxed">{selectedReport.verdictRationale}</p>
+                )}
+              </div>
+            )}
+
+            {/* Top-3 Evidence-Backed Weaknesses */}
+            {selectedReport.weaknessesJson && selectedReport.weaknessesJson.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#475569]">
+                  Evidence-Backed Priority Improvements (Top {selectedReport.weaknessesJson.length})
+                </h3>
+                <div className="space-y-2">
+                  {selectedReport.weaknessesJson.map((w, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-xl border border-amber-200 bg-amber-50/45 p-3.5 text-xs space-y-1"
+                    >
+                      <div className="font-bold text-amber-950">
+                        #{idx + 1}: {w.weakness}
+                      </div>
+                      {w.evidence_example && (
+                        <p className="text-amber-900">
+                          <strong>Observed Evidence:</strong> {w.evidence_example}
+                        </p>
+                      )}
+                      {w.practical_step && (
+                        <p className="text-emerald-900">
+                          <strong>Practical Fix:</strong> {w.practical_step}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Assessment Purpose */}
             <div>
@@ -289,25 +444,66 @@ export function StudentReportsView({
               </div>
             </div>
 
-            {/* Action Plan */}
+            {/* Action Plan & AI Improvement Assistant */}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                   9. Action Plan
                 </h3>
-                {onOpenJourney && selectedReport.actionPlan.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedReport(null);
-                      onOpenJourney();
+                    disabled={aiPlanLoading}
+                    onClick={async () => {
+                      if (!selectedReport) return;
+                      setAiPlanLoading(true);
+                      setAiPlanMessage(null);
+                      try {
+                        const res = await fetch("/api/ai/improvement-plan", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ reportId: selectedReport.id }),
+                        });
+                        const json = await res.json();
+                        if (!res.ok) {
+                          setAiPlanMessage(json.error || "Could not generate AI Improvement Plan.");
+                        } else {
+                          setAiPlanMessage(
+                            `Created ${json.tasksInserted} Career Journey micro-task(s): ${json.readinessPrepSummary}`
+                          );
+                        }
+                      } finally {
+                        setAiPlanLoading(false);
+                      }
                     }}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#5145cd] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-violet-300 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-900 hover:bg-violet-100 disabled:opacity-50 cursor-pointer"
                   >
-                    Accept Action Items into Career Journey →
+                    {aiPlanLoading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5 text-[#8B5CF6]" />
+                    )}
+                    <span>Generate AI Improvement Plan</span>
                   </button>
-                )}
+                  {onOpenJourney && selectedReport.actionPlan.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedReport(null);
+                        onOpenJourney();
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#5145cd] hover:underline cursor-pointer"
+                    >
+                      Open Career Journey →
+                    </button>
+                  )}
+                </div>
               </div>
+              {aiPlanMessage && (
+                <div className="rounded-lg border border-violet-200 bg-violet-50/70 px-3 py-2 text-xs text-violet-950">
+                  {aiPlanMessage}
+                </div>
+              )}
               {selectedReport.actionPlan.map((act, idx) => (
                 <div
                   key={act.id}
@@ -325,6 +521,12 @@ export function StudentReportsView({
                 </div>
               ))}
             </div>
+
+            {/* 7-Day Fix Verification (₹149 Follow-Up) */}
+            <FixVerificationPanel
+              reportId={selectedReport.id}
+              weaknesses={selectedReport.weaknessesJson || []}
+            />
 
             {/* Suggested Next Steps */}
             {selectedReport.suggestedNextSteps.length > 0 && (

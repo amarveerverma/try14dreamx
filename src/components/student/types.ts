@@ -161,6 +161,15 @@ export interface StudentBooking {
   hasReviewed?: boolean;
   hoursUntilSession?: number;
   joinPermittedByServer: boolean;
+  prepBriefStatus?: "pending" | "submitted" | "exception_approved" | null;
+  prepBrief?: {
+    targetRole: string;
+    topQuestions: string[];
+    serviceSpecificAnswers: Record<string, string>;
+    sharedArtifactIds: string[];
+    status: string;
+    exceptionReason?: string | null;
+  } | null;
   meetingUrl?: string;
   reportStatus:
     | "Awaiting session"
@@ -189,6 +198,9 @@ export interface CareerJourneyTask {
   serviceCode?: string | null;
   status: "proposed" | "accepted" | "in_progress" | "completed" | "dismissed";
   priority: "high" | "medium" | "low";
+  microSteps?: string[];
+  resources?: Array<{ title: string; type: string; queryOrUrl: string }>;
+  practicePrompts?: string[];
   createdAt: string;
 }
 
@@ -245,6 +257,13 @@ export interface StudentReport {
   suggestedNextSteps: StudentSuggestedNextStep[];
   assessmentLimitations: string;
   versions: StudentReportVersion[];
+  verdict?: "strong_hire" | "lean_hire" | "not_ready" | null;
+  verdictRationale?: string | null;
+  weaknessesJson?: Array<{
+    weakness: string;
+    evidence_example: string;
+    practical_step: string;
+  }>;
 }
 
 export interface JourneyRequirement {
@@ -1312,6 +1331,91 @@ export const SERVICES_CATALOGUE: ServiceDefinition[] = [
         "label": "Complexity Analysis & Verbalization",
         "guidance": "Accurate Big-O reasoning explained clearly."
       }
+    ]
+  },
+  {
+    "id": "A01",
+    "slug": "a01-resume-roast-fix",
+    "name": "Async Resume Roast & Fix",
+    "category": "Profile & Assets",
+    "durationMinutes": 0,
+    "listPricePaise": 19900,
+    "shortOutcome": "No scheduling needed — upload resume & get line-by-line async fixes within 48h.",
+    "intendedFor": "Candidates wanting fast asynchronous resume fixes without booking a live call.",
+    "scopeIncluded": [
+      "Line-by-line bullet & clarity teardown",
+      "Top-3 quantified improvements",
+      "Optional <=5m Loom/Drive video walkthrough"
+    ],
+    "exclusions": ["Live 1:1 call not included (pure async 48h SLA)"],
+    "requiredStudentInputs": ["Resume PDF or Drive link", "Optional <=5m video context link"],
+    "deliverableName": "Async Resume Roast & Top-3 Fixes",
+    "reportSlaHours": 48,
+    "bookingModes": ["Direct"],
+    "mappedDimensions": ["Resume"],
+    "rubricCriteria": [
+      { "id": "a1_1", "label": "Impact Quantification", "guidance": "Clear scope and measurable results." },
+      { "id": "a1_2", "label": "ATS & Scannability", "guidance": "Clean single-column clarity." }
+    ]
+  },
+  {
+    "id": "A02",
+    "slug": "a02-linkedin-roast-fix",
+    "name": "Async LinkedIn Roast & Fix",
+    "category": "Profile & Assets",
+    "durationMinutes": 0,
+    "listPricePaise": 19900,
+    "shortOutcome": "No scheduling needed — async LinkedIn headline, About & recruiter SEO teardown in 48h.",
+    "intendedFor": "Job seekers looking to boost inbound recruiter search visibility quickly.",
+    "scopeIncluded": ["Headline & About rewrites", "Recruiter searchability checklist", "Optional <=5m video"],
+    "exclusions": ["Live 1:1 call not included (pure async 48h SLA)"],
+    "requiredStudentInputs": ["LinkedIn URL", "Target roles"],
+    "deliverableName": "Async LinkedIn Roast & SEO Fixes",
+    "reportSlaHours": 48,
+    "bookingModes": ["Direct"],
+    "mappedDimensions": ["LinkedIn"],
+    "rubricCriteria": [
+      { "id": "a2_1", "label": "Recruiter SEO", "guidance": "Title & skill keyword alignment." }
+    ]
+  },
+  {
+    "id": "A03",
+    "slug": "a03-portfolio-roast-fix",
+    "name": "Async Portfolio & GitHub Roast",
+    "category": "Profile & Assets",
+    "durationMinutes": 0,
+    "listPricePaise": 24900,
+    "shortOutcome": "Async audit of up to 2 flagship repos, READMEs, and architecture presentation in 48h.",
+    "intendedFor": "Engineers wanting sharper GitHub & project proof before applying.",
+    "scopeIncluded": ["Repo structure & README teardown", "Top-3 proof upgrades", "Optional <=5m video"],
+    "exclusions": ["No full codebase refactor"],
+    "requiredStudentInputs": ["GitHub or Portfolio URL"],
+    "deliverableName": "Async Portfolio & GitHub Roast",
+    "reportSlaHours": 48,
+    "bookingModes": ["Direct"],
+    "mappedDimensions": ["Portfolio", "Technical Skills"],
+    "rubricCriteria": [
+      { "id": "a3_1", "label": "Code & README Presentation", "guidance": "Clarity of architecture & tradeoffs." }
+    ]
+  },
+  {
+    "id": "A04",
+    "slug": "a04-complete-profile-roast",
+    "name": "Complete Career Profile Roast & Fix",
+    "category": "Profile & Assets",
+    "durationMinutes": 0,
+    "listPricePaise": 29900,
+    "shortOutcome": "All-in-one asynchronous audit of your Resume, LinkedIn & Portfolio within 48h.",
+    "intendedFor": "Candidates wanting unified cross-channel branding before peak hiring drives.",
+    "scopeIncluded": ["Resume + LinkedIn + Portfolio teardown", "Top-3 unified fixes", "Optional <=5m video"],
+    "exclusions": ["Live 1:1 call not included"],
+    "requiredStudentInputs": ["Resume + LinkedIn + Portfolio links"],
+    "deliverableName": "Unified Career Profile Roast & Fix",
+    "reportSlaHours": 48,
+    "bookingModes": ["Direct"],
+    "mappedDimensions": ["Resume", "LinkedIn", "Portfolio"],
+    "rubricCriteria": [
+      { "id": "a4_1", "label": "Cross-Channel Consistency", "guidance": "Unified target positioning across assets." }
     ]
   }
 ];

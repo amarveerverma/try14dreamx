@@ -29,6 +29,16 @@ export default function AdminDisputesPage() {
   const [playingAudio, setPlayingAudio] = React.useState(false);
   const [disputes, setDisputes] = React.useState<any[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [unmaskBookingId, setUnmaskBookingId] = React.useState("");
+  const [unmaskReason, setUnmaskReason] = React.useState("");
+  const [unmaskBusy, setUnmaskBusy] = React.useState(false);
+  const [unmaskError, setUnmaskError] = React.useState<string | null>(null);
+  const [unmaskResult, setUnmaskResult] = React.useState<{
+    bookingRef: string | null;
+    candidateAlias: string | null;
+    auditedAt: string;
+    student: { full_name: string | null; email: string | null; phone: string | null };
+  } | null>(null);
 
   React.useEffect(() => {
     async function loadDisputes() {
@@ -257,7 +267,94 @@ export default function AdminDisputesPage() {
       </div>
       )}
 
-      {/* 4. Closed Disputes Historical Log */}
+      {/* 4. Audited Anonymous Mode Identity Unmask (PRD §12 Governance) */}
+      <MotionCard className="p-5 space-y-3 border border-indigo-200/80 bg-indigo-50/30">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#6366F1]" />
+              Audited Candidate Unmask (Anonymous Mode Disputes Only)
+            </h3>
+            <p className="text-xs text-[#475569]">
+              Every identity unmask writes an immutable audit log entry (`admin_unmask_audit_logs`) with your admin ID and written justification.
+            </p>
+          </div>
+          <Link
+            href="/admin/trust-ai"
+            className="text-xs font-bold text-[#4F46E5] hover:underline shrink-0"
+          >
+            Open AI Trust &amp; Quality Desk →
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <input
+            type="text"
+            value={unmaskBookingId}
+            onChange={(e) => setUnmaskBookingId(e.target.value)}
+            placeholder="Booking UUID (e.g. from dispute row)..."
+            className="rounded-xl border border-zinc-300 bg-white px-3 py-2 font-mono"
+          />
+          <input
+            type="text"
+            value={unmaskReason}
+            onChange={(e) => setUnmaskReason(e.target.value)}
+            placeholder="Mandatory audit reason (min 8 chars)..."
+            className="rounded-xl border border-zinc-300 bg-white px-3 py-2"
+          />
+          <button
+            type="button"
+            disabled={unmaskBusy}
+            onClick={async () => {
+              setUnmaskError(null);
+              setUnmaskResult(null);
+              setUnmaskBusy(true);
+              try {
+                const res = await fetch("/api/admin/disputes/unmask", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    bookingId: unmaskBookingId.trim(),
+                    reason: unmaskReason.trim(),
+                  }),
+                });
+                const j = await res.json();
+                if (!res.ok) {
+                  setUnmaskError(j.error || "Could not unmask booking.");
+                  return;
+                }
+                setUnmaskResult(j);
+              } finally {
+                setUnmaskBusy(false);
+              }
+            }}
+            className="rounded-xl bg-[#6366F1] px-4 py-2 font-bold text-white hover:bg-[#4F46E5] disabled:opacity-60 cursor-pointer"
+          >
+            {unmaskBusy ? "Recording Audit Log..." : "Unmask Candidate Identity"}
+          </button>
+        </div>
+
+        {unmaskError && (
+          <p className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+            {unmaskError}
+          </p>
+        )}
+        {unmaskResult && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-950 space-y-1">
+            <p className="font-bold">
+              Audited Identity Resolved · {unmaskResult.bookingRef || "Booking"} (
+              {unmaskResult.candidateAlias || "Standard Mode"})
+            </p>
+            <p>
+              Name: <strong>{unmaskResult.student.full_name || "N/A"}</strong> · Email:{" "}
+              <strong>{unmaskResult.student.email || "N/A"}</strong> · Phone:{" "}
+              <strong>{unmaskResult.student.phone || "N/A"}</strong>
+            </p>
+          </div>
+        )}
+      </MotionCard>
+
+      {/* 5. Closed Disputes Historical Log */}
       <div className="bg-white rounded-xl border border-[#e7e7eb] p-5 shadow-xs space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-[#e7e7eb]">
           <div>

@@ -47,6 +47,7 @@ import { StudentReportsView } from "./views/StudentReportsView";
 import { StudentMembershipView } from "./views/StudentMembershipView";
 import { StudentReferralsView } from "./views/StudentReferralsView";
 import { StudentSettingsView } from "./views/StudentSettingsView";
+import { StudentPrivacyView } from "./views/StudentPrivacyView";
 
 import {
   StudentProfileData,
@@ -237,6 +238,7 @@ export function StudentPortalShell({
         directoryRes,
         refundsRes,
         smartMatchRes,
+        prepBriefsRes,
       ] = await Promise.all([
         fetch("/api/student/profile", { cache: "no-store" }),
         supabase
@@ -270,6 +272,10 @@ export function StudentPortalShell({
           .select("*")
           .eq("student_id", currentUserId)
           .order("created_at", { ascending: false }),
+        supabase
+          .from("booking_prep_briefs" as never)
+          .select("*")
+          .eq("student_id", currentUserId),
       ]);
 
       // 1. Hydrate Student Profile (profiles + student_profiles)
@@ -373,6 +379,12 @@ export function StudentPortalShell({
       }
 
       // 3. Hydrate Real Bookings
+      const prepBriefRows = (prepBriefsRes?.data || []) as Array<Record<string, unknown>>;
+      const prepBriefByBooking = new globalThis.Map<string, Record<string, unknown>>();
+      for (const pb of prepBriefRows) {
+        if (pb.booking_id) prepBriefByBooking.set(String(pb.booking_id), pb);
+      }
+
       const rawBookings = bookingsRes.data || [];
       const nowMs = Date.now();
       const mappedBookings: StudentBooking[] = rawBookings.map((b) => {
@@ -424,6 +436,13 @@ export function StudentPortalShell({
             : b.payment_status === "captured"
             ? "Payment Verified"
             : "Payment Pending";
+
+        const matchedBrief = prepBriefByBooking.get(b.id);
+        const briefStatus =
+          (matchedBrief?.status as "pending" | "submitted" | "exception_approved" | undefined) ??
+          "pending";
+        const briefAllowed =
+          briefStatus === "submitted" || briefStatus === "exception_approved";
 
         return {
           id: b.id,
@@ -501,7 +520,24 @@ export function StudentPortalShell({
             null,
           paymentStatus: uiPaymentStatus,
           hoursUntilSession: hoursUntil,
-          joinPermittedByServer: ["confirmed", "in_progress"].includes(b.status),
+          prepBriefStatus: briefStatus,
+          prepBrief: matchedBrief
+            ? {
+                targetRole: String(matchedBrief.target_role || ""),
+                topQuestions: Array.isArray(matchedBrief.top_questions)
+                  ? (matchedBrief.top_questions as string[])
+                  : [],
+                serviceSpecificAnswers:
+                  (matchedBrief.service_specific_answers as Record<string, string>) || {},
+                sharedArtifactIds: Array.isArray(matchedBrief.shared_artifact_ids)
+                  ? (matchedBrief.shared_artifact_ids as string[])
+                  : [],
+                status: String(matchedBrief.status || "pending"),
+                exceptionReason: (matchedBrief.exception_reason as string | null) || null,
+              }
+            : null,
+          joinPermittedByServer:
+            ["confirmed", "in_progress"].includes(b.status) && briefAllowed,
           meetingUrl: b.meeting_url || undefined,
           reportStatus: matchedReport
             ? "Report delivered"
@@ -682,6 +718,11 @@ export function StudentPortalShell({
               changeNote: "Verified deliverable submission",
             },
           ],
+          verdict: ((rep as Record<string, unknown>).verdict as StudentReport["verdict"]) || null,
+          verdictRationale: ((rep as Record<string, unknown>).verdict_rationale as string | null) || null,
+          weaknessesJson: Array.isArray((rep as Record<string, unknown>).weaknesses_json)
+            ? ((rep as Record<string, unknown>).weaknesses_json as StudentReport["weaknessesJson"])
+            : [],
         };
       });
       setReports(mappedReports);
@@ -759,6 +800,13 @@ export function StudentPortalShell({
             serviceCode: t.service_code ? String(t.service_code) : null,
             status: t.status as CareerJourneyTask["status"],
             priority: (t.priority as CareerJourneyTask["priority"]) || "medium",
+            microSteps: Array.isArray(t.micro_steps_json) ? (t.micro_steps_json as string[]) : [],
+            resources: Array.isArray(t.resources_json)
+              ? (t.resources_json as CareerJourneyTask["resources"])
+              : [],
+            practicePrompts: Array.isArray(t.practice_prompts_json)
+              ? (t.practice_prompts_json as string[])
+              : [],
             createdAt: String(t.created_at || new Date().toISOString()),
           }))
         );
@@ -1240,12 +1288,25 @@ export function StudentPortalShell({
     bookingId: string,
     rating: number,
     feedbackText: string,
-    recommendToPeers: boolean
+    recommendToPeers: boolean,
+    extras?: {
+      behaviourRating?: number;
+      clarityRating?: number;
+      disagreementNote?: string;
+    }
   ) => {
     const res = await fetch("/api/feedback/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bookingId, rating, feedbackText, recommendToPeers }),
+      body: JSON.stringify({
+        bookingId,
+        rating,
+        feedbackText,
+        recommendToPeers,
+        behaviourRating: extras?.behaviourRating ?? rating,
+        clarityRating: extras?.clarityRating ?? rating,
+        disagreementNote: extras?.disagreementNote ?? null,
+      }),
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -1498,6 +1559,7 @@ export function StudentPortalShell({
       badgeTone: "success" as const,
     },
     { id: "settings", label: "Profile & Settings", icon: Settings },
+    { id: "privacy", label: "Privacy & Data Control", icon: ShieldCheck },
   ];
 
   // Global search matching
@@ -2014,6 +2076,7 @@ export function StudentPortalShell({
                 onJoinSession={handleJoinSession}
                 onCompleteHeldCheckout={handleCompleteHeldCheckout}
                 onSubmitFeedback={handleSubmitFeedback}
+                onRefreshBookings={reloadStudentPortal}
                 onNavigate={handleNavigate}
               />
             )}
@@ -2134,7 +2197,14 @@ export function StudentPortalShell({
                   }))
                 }
                 onOpenOnboarding={() => router.push("/dashboard/onboarding")}
+                onOpenPrivacyCentre={() => handleNavigate("privacy")}
                 onPrivacyRequest={handlePrivacyRequest}
+              />
+            )}
+
+            {activeTab === "privacy" && (
+              <StudentPrivacyView
+                onToast={(t) => showToast(t.tone, t.title, t.detail)}
               />
             )}
             </PageTransition>

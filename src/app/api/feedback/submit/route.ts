@@ -45,6 +45,9 @@ export async function POST(req: NextRequest) {
       rating,
       feedbackText = null,
       recommendToPeers = true,
+      behaviourRating = null,
+      clarityRating = null,
+      disagreementNote = null,
     } = body;
 
     if (!bookingId || rating === undefined || rating === null) {
@@ -72,7 +75,10 @@ export async function POST(req: NextRequest) {
         p_rating: numRating,
         p_feedback_text: feedbackText,
         p_recommend_to_peers: recommendToPeers,
-      }
+        p_behaviour_rating: behaviourRating !== null ? Number(behaviourRating) : null,
+        p_clarity_rating: clarityRating !== null ? Number(clarityRating) : null,
+        p_disagreement_note: disagreementNote,
+      } as never
     );
 
     if (rpcError) {

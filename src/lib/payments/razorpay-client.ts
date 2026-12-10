@@ -23,6 +23,7 @@ export interface RazorpayCheckoutConfig {
     currency?: string;
     key_id?: string;
   };
+  verifyEndpoint?: string;
   verifyBody?: Record<string, unknown>;
   onStageChange?: (stageText: string) => void;
 }
@@ -173,7 +174,7 @@ export async function launchRazorpayCheckout<T = Record<string, unknown>>(
       handler: async (response: RazorpaySuccessPayload) => {
         try {
           config.onStageChange?.("Verifying payment signature...");
-          const verifyRes = await fetch("/api/verify-payment", {
+          const verifyRes = await fetch(config.verifyEndpoint || "/api/verify-payment", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

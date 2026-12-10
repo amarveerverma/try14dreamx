@@ -52,6 +52,13 @@ export async function POST(req: NextRequest) {
       isDraft = false,
       templateKey = null,
       structuredSections = {},
+      verdict = null,
+      verdictRationale = null,
+      strengthsJson = [],
+      weaknessesJson = [],
+      aiCheckUsed = false,
+      aiQualityAudit = null,
+      aiOverridesJson = [],
     } = body;
 
     if (!bookingId) {
@@ -87,6 +94,7 @@ export async function POST(req: NextRequest) {
         .eq("report_status", "draft")
         .maybeSingle();
 
+      const cappedWeaknesses = Array.isArray(weaknessesJson) ? weaknessesJson.slice(0, 3) : [];
       const nowIso = new Date().toISOString();
       if (existingDraft?.id) {
         await supabase
@@ -100,9 +108,16 @@ export async function POST(req: NextRequest) {
             deliverable_pdf_url: deliverablePdfUrl,
             template_key: templateKey,
             structured_sections: structuredSections,
+            verdict: verdict || null,
+            verdict_rationale: verdictRationale || null,
+            strengths_json: Array.isArray(strengthsJson) ? strengthsJson : [],
+            weaknesses_json: cappedWeaknesses,
+            ai_check_used: Boolean(aiCheckUsed),
+            ai_quality_audit: aiQualityAudit,
+            ai_overrides_json: Array.isArray(aiOverridesJson) ? aiOverridesJson : [],
             draft_saved_at: nowIso,
             updated_at: nowIso,
-          })
+          } as never)
           .eq("id", existingDraft.id);
       } else {
         await supabase.from("session_reports").insert({
@@ -121,9 +136,16 @@ export async function POST(req: NextRequest) {
           deliverable_pdf_url: deliverablePdfUrl,
           template_key: templateKey,
           structured_sections: structuredSections,
+          verdict: verdict || null,
+          verdict_rationale: verdictRationale || null,
+          strengths_json: Array.isArray(strengthsJson) ? strengthsJson : [],
+          weaknesses_json: cappedWeaknesses,
+          ai_check_used: Boolean(aiCheckUsed),
+          ai_quality_audit: aiQualityAudit,
+          ai_overrides_json: Array.isArray(aiOverridesJson) ? aiOverridesJson : [],
           sla_deadline_at: slaDeadline,
           draft_saved_at: nowIso,
-        });
+        } as never);
       }
 
       return NextResponse.json({
@@ -147,6 +169,7 @@ export async function POST(req: NextRequest) {
     // Enforces P9 Exit Criteria 1 & 3:
     // - Report uploaded within 48h unlocks mentor settlement payout from in_escrow -> eligible_for_payout
     // - Report revisions keep earlier versions (version++ and previous version is_latest=false)
+    const cappedWeaknesses = Array.isArray(weaknessesJson) ? weaknessesJson.slice(0, 3) : [];
     const { data: result, error: rpcError } = await supabase.rpc(
       "submit_structured_session_report",
       {
@@ -161,7 +184,14 @@ export async function POST(req: NextRequest) {
         p_deliverable_sha256: deliverableSha256,
         p_template_key: templateKey,
         p_structured_sections: structuredSections,
-      }
+        p_verdict: verdict || null,
+        p_verdict_rationale: verdictRationale || null,
+        p_strengths_json: Array.isArray(strengthsJson) ? strengthsJson : [],
+        p_weaknesses_json: cappedWeaknesses,
+        p_ai_check_used: Boolean(aiCheckUsed),
+        p_ai_quality_audit: aiQualityAudit,
+        p_ai_overrides_json: Array.isArray(aiOverridesJson) ? aiOverridesJson : [],
+      } as never
     );
 
     if (rpcError) {

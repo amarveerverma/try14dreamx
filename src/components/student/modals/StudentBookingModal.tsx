@@ -85,7 +85,19 @@ export function StudentBookingModal({
 }: StudentBookingModalProps) {
   const router = useRouter();
   const service = serviceId ? getServiceById(serviceId) : null;
-  const supportsSmartMatch = service ? service.bookingModes.includes("Smart Match") : true;
+  const isAsyncRoast = Boolean(service && ["A01", "A02", "A03", "A04"].includes(service.id));
+  const supportsSmartMatch = !isAsyncRoast && (service ? service.bookingModes.includes("Smart Match") : true);
+
+  const [asyncArtifactUrl, setAsyncArtifactUrl] = React.useState<string>("");
+  const [asyncVideoLink, setAsyncVideoLink] = React.useState<string>("");
+  const [asyncStudentNote, setAsyncStudentNote] = React.useState<string>("");
+  const [asyncMentorOptionalId, setAsyncMentorOptionalId] = React.useState<string>("");
+  const [isAnonymousMode, setIsAnonymousMode] = React.useState<boolean>(false);
+  const [privacyDocs, setPrivacyDocs] = React.useState<Array<{ id: string; title: string; doc_type: string }>>([]);
+  const [sharedDocumentIds, setSharedDocumentIds] = React.useState<string[]>([]);
+  const [privacyScanBusy, setPrivacyScanBusy] = React.useState<boolean>(false);
+  const [privacyScanFindings, setPrivacyScanFindings] = React.useState<Array<{ type: string; advice: string }>>([]);
+  const [redactedResumeText, setRedactedResumeText] = React.useState<string>("");
 
   const [approvedMentors, setApprovedMentors] = React.useState<MentorPreview[]>([]);
   const [loadingDirectory, setLoadingDirectory] = React.useState<boolean>(false);
@@ -149,6 +161,14 @@ export function StudentBookingModal({
     setCouponFeedback(null);
     setUseWalletCredit(false);
     setLiveQuote(null);
+    setAsyncArtifactUrl("");
+    setAsyncVideoLink("");
+    setAsyncStudentNote("");
+    setAsyncMentorOptionalId("");
+    setIsAnonymousMode(false);
+    setSharedDocumentIds([]);
+    setPrivacyScanFindings([]);
+    setRedactedResumeText("");
     setIssueSummary("");
     setCustomPriceInr(String(Math.round(service.listPricePaise / 100)));
     const initialQuick = buildQuickSameDaySmartMatchWindows(service.durationMinutes);
@@ -162,7 +182,16 @@ export function StudentBookingModal({
 
     const loadStudentResume = async () => {
       try {
-        const res = await fetch("/api/student/profile", { cache: "no-store" });
+        const [res, privRes] = await Promise.all([
+          fetch("/api/student/profile", { cache: "no-store" }),
+          fetch("/api/student/privacy-centre", { cache: "no-store" }),
+        ]);
+        if (privRes.ok && active) {
+          const pJson = await privRes.json();
+          const docs = Array.isArray(pJson?.documents) ? pJson.documents : [];
+          setPrivacyDocs(docs);
+          setSharedDocumentIds(docs.map((d: { id: string }) => d.id));
+        }
         if (!res.ok || !active) return;
         const json = await res.json();
         const rUrl = json?.studentProfile?.resume_url;
@@ -373,6 +402,96 @@ export function StudentBookingModal({
     setErrorMsg(null);
     setStep("verifying");
     try {
+      if (isAsyncRoast) {
+        setVerifyingMsg("Preparing Async Roast & Fix escrow order...");
+        const orderRes = await fetch("/api/async-reviews/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            step: "create_order",
+            serviceCode: service!.id,
+            mentorId: asyncMentorOptionalId || null,
+            artifactUrls: [asyncArtifactUrl.trim(), studentResumeUrl || ""].filter(Boolean),
+            studentNote: asyncStudentNote.trim(),
+            studentVideoLink: isAnonymousMode ? null : asyncVideoLink.trim() || null,
+            isAnonymousMode,
+            sharedDocumentIds,
+            redactedResumeText: redactedResumeText.trim() || null,
+          }),
+        });
+        const orderJson = await orderRes.json();
+        if (!orderRes.ok) {
+          throw new Error(orderJson?.error || "Could not initialize Async Roast checkout.");
+        }
+
+        if (orderJson.razorpayRequired) {
+          setVerifyingMsg("Opening Razorpay Checkout...");
+          const rzpRes = await launchRazorpayCheckout({
+            description: `${service!.name} (Async 48h)`,
+            preCreated: {
+              mode: "order",
+              order_id: orderJson.orderId,
+              amount: Number(orderJson.amountPaise || service!.listPricePaise),
+              currency: orderJson.currency || "INR",
+              key_id: orderJson.keyId,
+            },
+            verifyEndpoint: "/api/async-reviews/checkout",
+            verifyBody: {
+              step: "confirm",
+              serviceCode: service!.id,
+              mentorId: asyncMentorOptionalId || null,
+              artifactUrls: [asyncArtifactUrl.trim(), studentResumeUrl || ""].filter(Boolean),
+              studentNote: asyncStudentNote.trim(),
+              studentVideoLink: isAnonymousMode ? null : asyncVideoLink.trim() || null,
+              isAnonymousMode,
+              sharedDocumentIds,
+              redactedResumeText: redactedResumeText.trim() || null,
+            },
+            onStageChange: setVerifyingMsg,
+          });
+          if (rzpRes.status === "cancelled") {
+            throw new Error("Payment cancelled. No charge was made.");
+          }
+          if (rzpRes.status === "failed") {
+            throw new Error(rzpRes.error);
+          }
+        } else {
+          setVerifyingMsg("Confirming Async Roast submission...");
+          const confRes = await fetch("/api/async-reviews/checkout", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              step: "confirm",
+              serviceCode: service!.id,
+              mentorId: asyncMentorOptionalId || null,
+              artifactUrls: [asyncArtifactUrl.trim(), studentResumeUrl || ""].filter(Boolean),
+              studentNote: asyncStudentNote.trim(),
+              studentVideoLink: isAnonymousMode ? null : asyncVideoLink.trim() || null,
+              isAnonymousMode,
+              sharedDocumentIds,
+              redactedResumeText: redactedResumeText.trim() || null,
+            }),
+          });
+          const confJson = await confRes.json();
+          if (!confRes.ok) {
+            throw new Error(confJson?.error || "Async Roast confirmation failed.");
+          }
+        }
+
+        onBookingConfirmed({
+          serviceId: service!.id,
+          mode: "Direct",
+          slotDateLabel: "Async (No Scheduling Needed)",
+          slotTimeLabel: "Delivered within 48h SLA",
+          listedPricePaise: service!.listPricePaise,
+          appliedDiscountLabel: "Async Roast & Fix",
+          discountPaise: 0,
+          finalPaidPaise: service!.listPricePaise,
+        });
+        onClose();
+        return;
+      }
+
       if (bookingMode === "Direct") {
         if (!activeMentor || !activeSlot) {
           throw new Error("Please select an approved mentor and open IST slot.");
@@ -389,7 +508,10 @@ export function StudentBookingModal({
             sessionEnd: activeSlot.sessionEndIso,
             couponCode: appliedCoupon || undefined,
             useWalletCredit,
-            resumeUrl: studentResumeUrl || undefined,
+            resumeUrl: isAnonymousMode ? undefined : studentResumeUrl || undefined,
+            isAnonymousMode,
+            sharedDocumentIds,
+            redactedResumeText: redactedResumeText.trim() || undefined,
           }),
         });
         const claimData = await claimRes.json();
@@ -491,7 +613,10 @@ export function StudentBookingModal({
             issueSummary: issueSummary.trim(),
             preSessionNotes: issueSummary.trim(),
             preferredWindows,
-            resumeUrl: studentResumeUrl || undefined,
+            resumeUrl: isAnonymousMode ? undefined : studentResumeUrl || undefined,
+            isAnonymousMode,
+            sharedDocumentIds,
+            redactedResumeText: redactedResumeText.trim() || undefined,
           },
           onStageChange: setVerifyingMsg,
         });
@@ -544,6 +669,15 @@ export function StudentBookingModal({
         <button
           type="button"
           onClick={() => {
+            if (isAsyncRoast) {
+              if (!asyncArtifactUrl.trim() && !studentResumeUrl) {
+                setErrorMsg("Provide an artifact URL (LinkedIn / GitHub / Drive) or upload a resume on your profile.");
+                return;
+              }
+              setErrorMsg(null);
+              setStep("checkout");
+              return;
+            }
             if (bookingMode === "Direct") {
               if (!activeMentor || !activeSlot || activeSlot.status !== "Available") {
                 setErrorMsg("Please select an approved mentor and an available IST time slot.");
@@ -604,7 +738,206 @@ export function StudentBookingModal({
       subtitle={`${service.durationMinutes} min · Deliverable: ${service.deliverableName} (within 48h SLA) · IST`}
       footer={footerContent}
     >
-      {step === "configure" && (
+      {step === "configure" && isAsyncRoast && (
+        <div className="space-y-4 text-xs sm:text-sm">
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 text-xs text-indigo-950">
+            <strong>Zero-Scheduling Async Roast &amp; Fix:</strong> No live call or calendar slot
+            required. Submit your artifact and receive a structured teardown + Top-3 fixes within{" "}
+            <strong>48 hours</strong>.
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-zinc-800 mb-1">
+              1. Artifact Link to Roast (Resume / LinkedIn / GitHub URL)
+            </label>
+            <input
+              type="url"
+              value={asyncArtifactUrl}
+              onChange={(e) => setAsyncArtifactUrl(e.target.value)}
+              placeholder={
+                studentResumeUrl
+                  ? "Optional extra URL (your profile resume is already attached)"
+                  : "https://linkedin.com/in/... or https://github.com/..."
+              }
+              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-zinc-800 mb-1">
+              2. Optional Context Video (&le; 5 min — Loom / Unlisted YouTube / Google Drive)
+            </label>
+            <input
+              type="url"
+              disabled={isAnonymousMode}
+              value={isAnonymousMode ? "" : asyncVideoLink}
+              onChange={(e) => setAsyncVideoLink(e.target.value)}
+              placeholder={
+                isAnonymousMode
+                  ? "Disabled in Anonymous Mode (external hosts expose uploader identity)"
+                  : "https://www.loom.com/share/... or unlisted YouTube / Drive link"
+              }
+              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs disabled:bg-zinc-100 disabled:text-zinc-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-zinc-800 mb-1">
+              3. What Do You Want Fixed First?
+            </label>
+            <textarea
+              rows={2}
+              value={asyncStudentNote}
+              onChange={(e) => setAsyncStudentNote(e.target.value)}
+              placeholder="e.g., Applying to backend SDE-2 roles; bullets feel too generic..."
+              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-zinc-800 mb-1">
+              4. Mentor Assignment
+            </label>
+            <select
+              value={asyncMentorOptionalId}
+              onChange={(e) => setAsyncMentorOptionalId(e.target.value)}
+              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs"
+            >
+              <option value="">Fastest Verified Mentor Queue (Recommended · 48h SLA)</option>
+              {approvedMentors.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.displayName} — {m.headline}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {errorMsg && (
+            <p
+              key={errorMsg}
+              role="alert"
+              className="animate-shake text-xs font-semibold text-rose-600 flex items-center gap-1.5 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {errorMsg}
+            </p>
+          )}
+
+          {/* Anonymous Mock / Review Mode & Selective Document Sharing */}
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/45 p-3.5 space-y-2.5 text-xs">
+            <label className="flex items-start justify-between gap-3 cursor-pointer">
+              <div>
+                <p className="font-bold text-[#0F172A] flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 text-[#6366F1]" />
+                  Enable Anonymous Mode (Masked Candidate Alias)
+                </p>
+                <p className="text-[11px] text-zinc-600 mt-0.5">
+                  Hides your real name, email, phone, LinkedIn, GitHub &amp; Portfolio links from the mentor and auto-generates a PII-redacted brief.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={isAnonymousMode}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setIsAnonymousMode(next);
+                  if (next) setAsyncVideoLink("");
+                }}
+                className="mt-0.5 h-4 w-4 accent-[#6366F1]"
+              />
+            </label>
+
+            {isAnonymousMode && (
+              <div className="space-y-2 pt-1 border-t border-indigo-200/70">
+                <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2">
+                  <strong>Google Meet Privacy Notice:</strong> Google Meet cannot automatically mask your Google Account display name or camera feed. Join from an incognito/secondary Google profile with your camera OFF if you want strict voice-only anonymity. External video links are locked off.
+                </p>
+                {privacyDocs.length > 0 && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-semibold text-zinc-700 block">
+                      Selective Document Permissions ({sharedDocumentIds.length} selected):
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {privacyDocs.map((d) => {
+                        const checked = sharedDocumentIds.includes(d.id);
+                        return (
+                          <label
+                            key={d.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                setSharedDocumentIds((prev) =>
+                                  e.target.checked
+                                    ? [...prev, d.id]
+                                    : prev.filter((id) => id !== d.id)
+                                );
+                              }}
+                              className="accent-[#6366F1]"
+                            />
+                            <span>{d.title}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-zinc-700">
+                      Optional PII-Redacted Resume Summary / Notes
+                    </span>
+                    <button
+                      type="button"
+                      disabled={privacyScanBusy || !(redactedResumeText || asyncStudentNote || issueSummary).trim()}
+                      onClick={async () => {
+                        setPrivacyScanBusy(true);
+                        try {
+                          const targetText =
+                            redactedResumeText.trim() ||
+                            asyncStudentNote.trim() ||
+                            issueSummary.trim();
+                          const res = await fetch("/api/ai/privacy-scan", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ text: targetText }),
+                          });
+                          const j = await res.json();
+                          if (res.ok) {
+                            setPrivacyScanFindings(j.findings || []);
+                            if (j.redactedText) setRedactedResumeText(j.redactedText);
+                          }
+                        } finally {
+                          setPrivacyScanBusy(false);
+                        }
+                      }}
+                      className="text-[11px] font-bold text-[#4F46E5] hover:underline disabled:opacity-50"
+                    >
+                      {privacyScanBusy ? "Scanning PII..." : "Scan & Auto-Redact PII"}
+                    </button>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={redactedResumeText}
+                    onChange={(e) => setRedactedResumeText(e.target.value)}
+                    placeholder="Optional anonymized background summary (DreamX auto-redacts email/phone/URLs if present)..."
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px]"
+                  />
+                  {privacyScanFindings.length > 0 && (
+                    <p className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-2 py-1">
+                      AI Privacy Guard redacted: {privacyScanFindings.map((f) => f.type).join(", ")}.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {step === "configure" && !isAsyncRoast && (
         <div className="space-y-4 text-xs sm:text-sm">
           {/* Mode Switch */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -990,6 +1323,118 @@ export function StudentBookingModal({
               {errorMsg}
             </p>
           )}
+
+          {/* Anonymous Mock / Review Mode & Selective Document Sharing */}
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/45 p-3.5 space-y-2.5 text-xs">
+            <label className="flex items-start justify-between gap-3 cursor-pointer">
+              <div>
+                <p className="font-bold text-[#0F172A] flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 text-[#6366F1]" />
+                  Enable Anonymous Mode (Masked Candidate Alias)
+                </p>
+                <p className="text-[11px] text-zinc-600 mt-0.5">
+                  Hides your real name, email, phone, LinkedIn, GitHub &amp; Portfolio links from the mentor and auto-generates a PII-redacted brief.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={isAnonymousMode}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setIsAnonymousMode(next);
+                  if (next) setAsyncVideoLink("");
+                }}
+                className="mt-0.5 h-4 w-4 accent-[#6366F1]"
+              />
+            </label>
+
+            {isAnonymousMode && (
+              <div className="space-y-2 pt-1 border-t border-indigo-200/70">
+                <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2">
+                  <strong>Google Meet Privacy Notice:</strong> Google Meet cannot automatically mask your Google Account display name or camera feed. Join from an incognito/secondary Google profile with your camera OFF if you want strict voice-only anonymity. External video links are locked off.
+                </p>
+                {privacyDocs.length > 0 && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-semibold text-zinc-700 block">
+                      Selective Document Permissions ({sharedDocumentIds.length} selected):
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {privacyDocs.map((d) => {
+                        const checked = sharedDocumentIds.includes(d.id);
+                        return (
+                          <label
+                            key={d.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                setSharedDocumentIds((prev) =>
+                                  e.target.checked
+                                    ? [...prev, d.id]
+                                    : prev.filter((id) => id !== d.id)
+                                );
+                              }}
+                              className="accent-[#6366F1]"
+                            />
+                            <span>{d.title}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-zinc-700">
+                      Optional PII-Redacted Resume Summary / Notes
+                    </span>
+                    <button
+                      type="button"
+                      disabled={privacyScanBusy || !(redactedResumeText || asyncStudentNote || issueSummary).trim()}
+                      onClick={async () => {
+                        setPrivacyScanBusy(true);
+                        try {
+                          const targetText =
+                            redactedResumeText.trim() ||
+                            asyncStudentNote.trim() ||
+                            issueSummary.trim();
+                          const res = await fetch("/api/ai/privacy-scan", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ text: targetText }),
+                          });
+                          const j = await res.json();
+                          if (res.ok) {
+                            setPrivacyScanFindings(j.findings || []);
+                            if (j.redactedText) setRedactedResumeText(j.redactedText);
+                          }
+                        } finally {
+                          setPrivacyScanBusy(false);
+                        }
+                      }}
+                      className="text-[11px] font-bold text-[#4F46E5] hover:underline disabled:opacity-50"
+                    >
+                      {privacyScanBusy ? "Scanning PII..." : "Scan & Auto-Redact PII"}
+                    </button>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={redactedResumeText}
+                    onChange={(e) => setRedactedResumeText(e.target.value)}
+                    placeholder="Optional anonymized background summary (DreamX auto-redacts email/phone/URLs if present)..."
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px]"
+                  />
+                  {privacyScanFindings.length > 0 && (
+                    <p className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-2 py-1">
+                      AI Privacy Guard redacted: {privacyScanFindings.map((f) => f.type).join(", ")}.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -1254,6 +1699,118 @@ export function StudentBookingModal({
               {errorMsg}
             </p>
           )}
+
+          {/* Anonymous Mock / Review Mode & Selective Document Sharing */}
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/45 p-3.5 space-y-2.5 text-xs">
+            <label className="flex items-start justify-between gap-3 cursor-pointer">
+              <div>
+                <p className="font-bold text-[#0F172A] flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 text-[#6366F1]" />
+                  Enable Anonymous Mode (Masked Candidate Alias)
+                </p>
+                <p className="text-[11px] text-zinc-600 mt-0.5">
+                  Hides your real name, email, phone, LinkedIn, GitHub &amp; Portfolio links from the mentor and auto-generates a PII-redacted brief.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={isAnonymousMode}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setIsAnonymousMode(next);
+                  if (next) setAsyncVideoLink("");
+                }}
+                className="mt-0.5 h-4 w-4 accent-[#6366F1]"
+              />
+            </label>
+
+            {isAnonymousMode && (
+              <div className="space-y-2 pt-1 border-t border-indigo-200/70">
+                <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2">
+                  <strong>Google Meet Privacy Notice:</strong> Google Meet cannot automatically mask your Google Account display name or camera feed. Join from an incognito/secondary Google profile with your camera OFF if you want strict voice-only anonymity. External video links are locked off.
+                </p>
+                {privacyDocs.length > 0 && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-semibold text-zinc-700 block">
+                      Selective Document Permissions ({sharedDocumentIds.length} selected):
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {privacyDocs.map((d) => {
+                        const checked = sharedDocumentIds.includes(d.id);
+                        return (
+                          <label
+                            key={d.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                setSharedDocumentIds((prev) =>
+                                  e.target.checked
+                                    ? [...prev, d.id]
+                                    : prev.filter((id) => id !== d.id)
+                                );
+                              }}
+                              className="accent-[#6366F1]"
+                            />
+                            <span>{d.title}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-zinc-700">
+                      Optional PII-Redacted Resume Summary / Notes
+                    </span>
+                    <button
+                      type="button"
+                      disabled={privacyScanBusy || !(redactedResumeText || asyncStudentNote || issueSummary).trim()}
+                      onClick={async () => {
+                        setPrivacyScanBusy(true);
+                        try {
+                          const targetText =
+                            redactedResumeText.trim() ||
+                            asyncStudentNote.trim() ||
+                            issueSummary.trim();
+                          const res = await fetch("/api/ai/privacy-scan", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ text: targetText }),
+                          });
+                          const j = await res.json();
+                          if (res.ok) {
+                            setPrivacyScanFindings(j.findings || []);
+                            if (j.redactedText) setRedactedResumeText(j.redactedText);
+                          }
+                        } finally {
+                          setPrivacyScanBusy(false);
+                        }
+                      }}
+                      className="text-[11px] font-bold text-[#4F46E5] hover:underline disabled:opacity-50"
+                    >
+                      {privacyScanBusy ? "Scanning PII..." : "Scan & Auto-Redact PII"}
+                    </button>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={redactedResumeText}
+                    onChange={(e) => setRedactedResumeText(e.target.value)}
+                    placeholder="Optional anonymized background summary (DreamX auto-redacts email/phone/URLs if present)..."
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px]"
+                  />
+                  {privacyScanFindings.length > 0 && (
+                    <p className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-2 py-1">
+                      AI Privacy Guard redacted: {privacyScanFindings.map((f) => f.type).join(", ")}.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

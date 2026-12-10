@@ -18,6 +18,7 @@ import {
   DispatchOffer,
   FinancialLedgerRecord,
   MentorBooking,
+  MentorFairnessSnapshot,
   MentorProfileData,
   NotificationItem,
   ServiceApproval,
@@ -46,6 +47,8 @@ import {
   SessionConsoleView,
 } from "@/components/mentor/views/SessionConsoleView";
 import { ReportsView } from "@/components/mentor/views/ReportsView";
+import { FixVerificationQueuePanel } from "@/components/mentor/FixVerificationQueuePanel";
+import { AsyncRoastQueuePanel } from "@/components/mentor/AsyncRoastQueuePanel";
 import { EarningsView, type ReferralCommissionRow } from "@/components/mentor/views/EarningsView";
 import { ReferralsBadgesView } from "@/components/mentor/views/ReferralsBadgesView";
 import { PerformanceView } from "@/components/mentor/views/PerformanceView";
@@ -292,6 +295,8 @@ function MentorConsoleContent() {
   const [responseSlaMinutes, setResponseSlaMinutes] = React.useState(15);
   const [reviewCount, setReviewCount] = React.useState(0);
   const [averageRating, setAverageRating] = React.useState(0);
+  const [fairnessSnapshot, setFairnessSnapshot] =
+    React.useState<MentorFairnessSnapshot | null>(null);
 
   const [trustPillars, setTrustPillars] = React.useState<TrustPillar[]>(
     DEFAULT_TRUST_PILLARS
@@ -476,6 +481,25 @@ function MentorConsoleContent() {
         const profRow = profileRes.data;
         const mp = mentorProfileRes.data;
         const app = applicationRes.data;
+        const { data: fairnessRpcData, error: fairnessRpcErr } = await supabase.rpc(
+          "compute_mentor_fairness_snapshot" as never,
+          { p_mentor_id: uid } as never
+        );
+        if (!fairnessRpcErr && fairnessRpcData) {
+          setFairnessSnapshot(fairnessRpcData as unknown as MentorFairnessSnapshot);
+        }
+
+        const bookingIdsForBrief = (bookingsRes.data || []).map((bk) => bk.id);
+        const prepBriefByBookingId = new Map<string, Record<string, unknown>>();
+        if (bookingIdsForBrief.length > 0) {
+          const { data: briefRows } = await supabase
+            .from("booking_prep_briefs" as never)
+            .select("*")
+            .in("booking_id", bookingIdsForBrief);
+          for (const br of (briefRows || []) as Array<Record<string, unknown>>) {
+            if (br.booking_id) prepBriefByBookingId.set(String(br.booking_id), br);
+          }
+        }
 
         const standing =
           mp?.account_status || profRow?.account_status || "active";
@@ -917,18 +941,35 @@ function MentorConsoleContent() {
             bookingRef: b.booking_ref,
             serviceId: b.service_code,
             bookingMode: b.booking_ref.includes("SM") ? "Smart Match" : "Direct",
-            studentName:
-              counterpart?.full_name ||
-              studentNameMap.get(b.student_id) ||
-              "DreamX Candidate",
+            studentName: (b as Record<string, unknown>).is_anonymous_mode
+              ? `${String((b as Record<string, unknown>).candidate_alias || `Candidate #${b.id.slice(0, 4).toUpperCase()}`)} (Anonymous)`
+              : counterpart?.full_name ||
+                studentNameMap.get(b.student_id) ||
+                "DreamX Candidate",
             studentSegment: counterpart?.career_stage || "Candidate",
             targetRole: counterpart?.target_role || "Engineering Role",
             targetDomain: counterpart?.target_domain || "Software Engineering",
             sessionGoal: b.pre_session_notes || "",
-            studentLinkedinUrl: counterpart?.linkedin_url || null,
-            studentGithubUrl: counterpart?.github_url || null,
-            studentPortfolioUrl: counterpart?.portfolio_url || null,
-            hasResume: hasSharedResume,
+            studentLinkedinUrl: (b as Record<string, unknown>).is_anonymous_mode ? null : (counterpart?.linkedin_url || null),
+            studentGithubUrl: (b as Record<string, unknown>).is_anonymous_mode ? null : (counterpart?.github_url || null),
+            studentPortfolioUrl: (b as Record<string, unknown>).is_anonymous_mode ? null : (counterpart?.portfolio_url || null),
+            hasResume: (b as Record<string, unknown>).is_anonymous_mode
+              ? Boolean((b as Record<string, unknown>).redacted_resume_path)
+              : hasSharedResume,
+            prepBriefStatus: (prepBriefByBookingId.get(b.id)?.status as MentorBooking["prepBriefStatus"]) || "pending",
+            prepBrief: prepBriefByBookingId.get(b.id)
+              ? {
+                  targetRole: String(prepBriefByBookingId.get(b.id)?.target_role || ""),
+                  topQuestions: Array.isArray(prepBriefByBookingId.get(b.id)?.top_questions)
+                    ? (prepBriefByBookingId.get(b.id)?.top_questions as string[])
+                    : [],
+                  serviceSpecificAnswers:
+                    (prepBriefByBookingId.get(b.id)?.service_specific_answers as Record<string, string>) || {},
+                  status: String(prepBriefByBookingId.get(b.id)?.status || "pending"),
+                  exceptionReason:
+                    (prepBriefByBookingId.get(b.id)?.exception_reason as string | null) || null,
+                }
+              : null,
             scheduledDate: formatDateYMD(b.session_start),
             scheduledTime: formatTimeHM(b.session_start),
             durationMinutes: b.duration_minutes,
@@ -1011,14 +1052,16 @@ function MentorConsoleContent() {
           const rawActions = Array.isArray(r.action_items)
             ? (r.action_items as Array<Record<string, unknown>>)
             : [];
+          const rExt = r as Record<string, unknown>;
 
           return {
             id: r.id,
             bookingId: r.booking_id,
             bookingRef: b?.booking_ref || r.booking_id.slice(0, 8),
             serviceId: r.service_code,
-            studentName:
-              studentNameMap.get(r.student_id) || "DreamX Candidate",
+            studentName: (b as Record<string, unknown> | undefined)?.is_anonymous_mode
+              ? `${String((b as Record<string, unknown>).candidate_alias || "Candidate #ANON")} (Anonymous)`
+              : studentNameMap.get(r.student_id) || "DreamX Candidate",
             studentSegment: "Candidate",
             targetRole: "Engineering Role",
             sessionDate: b ? formatDateYMD(b.session_start) : formatDateYMD(r.created_at),
@@ -1066,6 +1109,11 @@ function MentorConsoleContent() {
                     : "Final report submitted",
               },
             ],
+            verdict: (rExt.verdict as SessionReport["verdict"]) || null,
+            verdictRationale: (rExt.verdict_rationale as string | null) || null,
+            weaknessesJson: Array.isArray(rExt.weaknesses_json)
+              ? (rExt.weaknesses_json as SessionReport["weaknessesJson"])
+              : [],
           };
         });
 
@@ -1081,8 +1129,9 @@ function MentorConsoleContent() {
               bookingId: b.id,
               bookingRef: b.booking_ref,
               serviceId: b.service_code,
-              studentName:
-                studentNameMap.get(b.student_id) || "DreamX Candidate",
+              studentName: (b as Record<string, unknown>).is_anonymous_mode
+                ? `${String((b as Record<string, unknown>).candidate_alias || `Candidate #${b.id.slice(0, 4).toUpperCase()}`)} (Anonymous)`
+                : studentNameMap.get(b.student_id) || "DreamX Candidate",
               studentSegment: "Candidate",
               targetRole: "Engineering Role",
               sessionDate: formatDateYMD(b.session_start),
@@ -1121,8 +1170,9 @@ function MentorConsoleContent() {
             id: s.id,
             bookingRef: b?.booking_ref || s.booking_id.slice(0, 8),
             serviceId: b?.service_code || "S01",
-            studentName:
-              (b && studentNameMap.get(b.student_id)) || "DreamX Candidate",
+            studentName: (b as Record<string, unknown> | undefined)?.is_anonymous_mode
+              ? `${String((b as Record<string, unknown>).candidate_alias || "Candidate #ANON")} (Anonymous)`
+              : (b && studentNameMap.get(b.student_id)) || "DreamX Candidate",
             completedDate: b
               ? formatDateYMD(b.session_start)
               : formatDateYMD(s.created_at),
@@ -1249,7 +1299,9 @@ function MentorConsoleContent() {
             id: d.id,
             requestCode: reqRow?.request_ref || d.request_id.slice(0, 8),
             serviceId: reqRow?.service_code || "S01",
-            studentAlias: "Verified Candidate",
+            studentAlias: reqExt.is_anonymous_mode
+              ? `${String(reqExt.candidate_alias || "Candidate #ANON")} (Anonymous Mode)`
+              : "Verified Candidate",
             studentSegment: reqRow?.target_role || "Tech Candidate",
             targetDomain: reqRow?.target_role || "Software Engineering",
             goalSummary:
@@ -1638,6 +1690,13 @@ function MentorConsoleContent() {
           actionItems: payload.actionItems || [],
           templateKey: payload.templateKey || null,
           structuredSections: payload.structuredSections || {},
+          verdict: payload.verdict || null,
+          verdictRationale: payload.verdictRationale || null,
+          strengthsJson: payload.strengthsJson || [],
+          weaknessesJson: payload.weaknessesJson || [],
+          aiCheckUsed: Boolean(payload.aiCheckUsed),
+          aiQualityAudit: payload.aiQualityAudit || null,
+          aiOverridesJson: payload.aiOverridesJson || [],
           isDraft: !submitFinal,
         }),
       });
@@ -2116,14 +2175,17 @@ function MentorConsoleContent() {
               )}
 
               {activeTab === "dispatch" && (
-                <DispatchView
-                  isApplicantMode={isApplicantMode}
-                  offers={dispatchOffers}
-                  highlightedOfferId={highlightedOfferId}
-                  onClaimOffer={handleClaimOffer}
-                  onDeclineOffer={handleDeclineOffer}
-                  onNavigate={handleNavigate}
-                />
+                <div className="space-y-6">
+                  <AsyncRoastQueuePanel onSubmitted={() => loadWorkspaceData(true)} />
+                  <DispatchView
+                    isApplicantMode={isApplicantMode}
+                    offers={dispatchOffers}
+                    highlightedOfferId={highlightedOfferId}
+                    onClaimOffer={handleClaimOffer}
+                    onDeclineOffer={handleDeclineOffer}
+                    onNavigate={handleNavigate}
+                  />
+                </div>
               )}
 
               {activeTab === "bookings" && (
@@ -2153,17 +2215,26 @@ function MentorConsoleContent() {
               )}
 
               {activeTab === "reports" && (
-                <ReportsView
-                  reports={reports}
-                  mentorName={profile.displayName}
-                  initialReportId={selectedReportId}
-                  onOpenBookingInConsole={(bId) => {
-                    setSelectedBookingId(bId);
-                    setActiveTab("sessions");
-                  }}
-                  onSaveOrSubmitReport={handleSaveOrSubmitReport}
-                  onNavigate={handleNavigate}
-                />
+                <div className="space-y-6">
+                  <AsyncRoastQueuePanel onSubmitted={() => loadWorkspaceData(true)} />
+                  {user?.id && (
+                    <FixVerificationQueuePanel
+                      mentorId={user.id}
+                      onCompleted={() => loadWorkspaceData(true)}
+                    />
+                  )}
+                  <ReportsView
+                    reports={reports}
+                    mentorName={profile.displayName}
+                    initialReportId={selectedReportId}
+                    onOpenBookingInConsole={(bId) => {
+                      setSelectedBookingId(bId);
+                      setActiveTab("sessions");
+                    }}
+                    onSaveOrSubmitReport={handleSaveOrSubmitReport}
+                    onNavigate={handleNavigate}
+                  />
+                </div>
               )}
 
               {activeTab === "earnings" && (
@@ -2194,6 +2265,7 @@ function MentorConsoleContent() {
                   averageRating={averageRating}
                   reports={reports}
                   serviceAssessments={serviceAssessments}
+                  fairnessSnapshot={fairnessSnapshot}
                   onNavigate={handleNavigate}
                 />
               )}

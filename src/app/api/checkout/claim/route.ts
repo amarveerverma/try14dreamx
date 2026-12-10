@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getPaymentAdapter } from "@/lib/payments/adapter";
+import { attachBookingAnonymity } from "@/lib/privacy/anonymous-mode";
 
 export async function POST(req: NextRequest) {
   try {
@@ -52,6 +53,9 @@ export async function POST(req: NextRequest) {
       resumeUrl,
       couponCode,
       useWalletCredit,
+      isAnonymousMode,
+      sharedDocumentIds,
+      redactedResumeText,
     } = body;
 
     if (!mentorId || !serviceCode || !sessionStart || !sessionEnd) {
@@ -104,6 +108,16 @@ export async function POST(req: NextRequest) {
         },
         { status: isConflict ? 409 : 400 }
       );
+    }
+
+    if (isAnonymousMode || (Array.isArray(sharedDocumentIds) && sharedDocumentIds.length > 0)) {
+      await attachBookingAnonymity({
+        bookingId: claimResult.booking_id,
+        studentId: user.id,
+        isAnonymousMode: Boolean(isAnonymousMode),
+        sharedDocumentIds: Array.isArray(sharedDocumentIds) ? sharedDocumentIds.map(String) : [],
+        redactedResumeText: redactedResumeText ? String(redactedResumeText) : null,
+      });
     }
 
     // 4. Atomically apply promo coupon, referral welcome discount & wallet credit if requested

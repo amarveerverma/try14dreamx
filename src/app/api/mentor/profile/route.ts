@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     if (!auth.ok) return auth.response;
 
     const uid = auth.user.id;
-    const [profileRes, mpRes, workRes, eduRes, servicesRes, slotsRes] = await Promise.all([
+    const [profileRes, mpRes, workRes, eduRes, servicesRes, slotsRes, fairnessRes] = await Promise.all([
       auth.supabase
         .from("profiles")
         .select("id, full_name, email, phone, avatar_url, linkedin_url, account_status, onboarding_completed")
@@ -49,6 +49,7 @@ export async function GET(request: NextRequest) {
         .select("id, day_of_week, is_active")
         .eq("mentor_id", uid)
         .eq("is_active", true),
+      auth.supabase.rpc("compute_mentor_fairness_snapshot" as never, { p_mentor_id: uid } as never),
     ]);
 
     if (profileRes.error || !profileRes.data) {
@@ -66,6 +67,7 @@ export async function GET(request: NextRequest) {
       education: eduRes.data ?? [],
       serviceApprovals: servicesRes.data ?? [],
       activeSlotsCount: (slotsRes.data ?? []).length,
+      fairnessSnapshot: fairnessRes.error ? null : (fairnessRes.data ?? null),
     });
   } catch (err: unknown) {
     return NextResponse.json(

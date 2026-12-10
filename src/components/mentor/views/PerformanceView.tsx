@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { StatusBadge } from "../StatusBadge";
+import { FairnessScorecardPanel } from "../FairnessScorecardPanel";
 import {
+  MentorFairnessSnapshot,
   MentorProfileData,
   ServiceAssessmentSummary,
   SessionReport,
@@ -35,6 +37,7 @@ interface PerformanceViewProps {
   averageRating: number;
   reports: SessionReport[];
   serviceAssessments: ServiceAssessmentSummary[];
+  fairnessSnapshot?: MentorFairnessSnapshot | null;
   onNavigate: (tab: string) => void;
 }
 
@@ -50,6 +53,7 @@ export function PerformanceView({
   averageRating,
   reports,
   serviceAssessments,
+  fairnessSnapshot = null,
   onNavigate,
 }: PerformanceViewProps) {
   const deliveredReports = reports.filter(
@@ -192,6 +196,9 @@ export function PerformanceView({
           </div>
         </div>
       </div>
+
+      {/* 8-Criteria Fairness Scorecard */}
+      <FairnessScorecardPanel snapshot={fairnessSnapshot} />
 
       {/* AI Service Qualification Breakdown */}
       <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-4">

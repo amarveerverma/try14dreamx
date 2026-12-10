@@ -33,10 +33,56 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    let rawUrl = booking.candidate_resume_url;
+    const adminClient = createAdminClient();
+    const [{ data: docGrant }, { data: studentConsent }] = await Promise.all([
+      adminClient
+        .from("document_access_grants" as never)
+        .select("id, document_id, is_active")
+        .eq("booking_id", booking.id)
+        .eq("student_id", booking.student_id)
+        .maybeSingle(),
+      adminClient
+        .from("user_privacy_consents" as never)
+        .select("allow_mentor_doc_sharing")
+        .eq("user_id", booking.student_id)
+        .maybeSingle(),
+    ]);
+
+    const grantRow = docGrant as { id?: string; document_id?: string | null; is_active?: boolean } | null;
+    const consentRow = studentConsent as { allow_mentor_doc_sharing?: boolean } | null;
+    if (
+      auth.profile.role !== "admin" &&
+      ((grantRow && grantRow.is_active === false) ||
+        (consentRow && consentRow.allow_mentor_doc_sharing === false))
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Access Revoked: The candidate has revoked document sharing for this booking in Privacy & Data Control.",
+        },
+        { status: 403 }
+      );
+    }
+
+    const bookingExt = booking as Record<string, unknown>;
+    let rawUrl =
+      bookingExt.is_anonymous_mode === true
+        ? (bookingExt.redacted_resume_path as string | null) || null
+        : booking.candidate_resume_url;
+
+    const logResumeAccess = async (accessKind = "resume_signed_url") => {
+      await adminClient.from("document_access_logs" as never).insert({
+        document_id: grantRow?.document_id ?? null,
+        booking_id: booking.id,
+        student_id: booking.student_id,
+        accessor_id: auth.user.id,
+        accessor_role: auth.profile.role,
+        access_kind: accessKind,
+      } as never);
+    };
 
     // Fallback: resolve candidate's profile resume if booking predated forwarding or Smart Match didn't attach explicitly
-    if (!rawUrl && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (!rawUrl && bookingExt.is_anonymous_mode !== true && process.env.SUPABASE_SERVICE_ROLE_KEY) {
       const admin = createAdminClient();
       const { data: sp } = await admin
         .from("student_profiles")
@@ -59,6 +105,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
+      await logResumeAccess("resume_external_url");
       return NextResponse.json({ success: true, signedUrl: rawUrl });
     }
 
@@ -78,6 +125,9 @@ export async function GET(request: NextRequest) {
         );
       }
 
+      await logResumeAccess(
+        bookingExt.is_anonymous_mode === true ? "anonymous_redacted_resume" : "resume_signed_url"
+      );
       return NextResponse.json({
         success: true,
         signedUrl: signed.signedUrl,
@@ -101,6 +151,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    await logResumeAccess(
+      bookingExt.is_anonymous_mode === true ? "anonymous_redacted_resume" : "resume_signed_url"
+    );
     return NextResponse.json({
       success: true,
       signedUrl: signed.signedUrl,

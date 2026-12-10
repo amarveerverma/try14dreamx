@@ -216,6 +216,18 @@ export function StudentJourneyView({
                           {task.title}
                         </p>
                         {task.description && <p className="text-zinc-600">{task.description}</p>}
+                        {task.microSteps && task.microSteps.length > 0 && (
+                          <ul className="mt-1.5 list-disc pl-4 space-y-0.5 text-[11px] text-zinc-700">
+                            {task.microSteps.map((ms, mIdx) => (
+                              <li key={mIdx}>{ms}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {task.practicePrompts && task.practicePrompts.length > 0 && (
+                          <p className="mt-1 text-[11px] text-[#5145cd] font-medium">
+                            Practice Prompt: {task.practicePrompts[0]}
+                          </p>
+                        )}
                       </div>
 
                       {onUpdateTaskStatus && (

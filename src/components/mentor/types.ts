@@ -184,6 +184,33 @@ export interface AuthorizedDocument {
   summaryPreview: string;
 }
 
+export interface ReportEvidenceWeakness {
+  weakness: string;
+  evidence_example: string;
+  practical_step: string;
+}
+
+export interface MentorFairnessSnapshot {
+  overall_fairness_score: number;
+  completed_sessions: number;
+  criteria: {
+    report_completion_rate: number;
+    sla_compliance_rate: number;
+    feedback_quality_score: number;
+    student_satisfaction_score: number;
+    evidence_score: number;
+    valid_complaints_count: number;
+    repeat_rate: number;
+    evaluation_consistency_score: number;
+  };
+  comparison: {
+    prev_sla_rate: number | null;
+    prev_completion_rate: number | null;
+    sla_delta: number;
+    feedback_count: number;
+  };
+}
+
 export interface ReadinessDimensionScore {
   dimension: string;
   score: number | string | null;
@@ -227,6 +254,14 @@ export interface MentorBooking {
   studentGithubUrl?: string | null;
   studentPortfolioUrl?: string | null;
   hasResume?: boolean;
+  prepBriefStatus?: "pending" | "submitted" | "exception_approved" | null;
+  prepBrief?: {
+    targetRole: string;
+    topQuestions: string[];
+    serviceSpecificAnswers: Record<string, string>;
+    status: string;
+    exceptionReason?: string | null;
+  } | null;
   refundTracking?: {
     id?: string;
     amountPaise: number;
@@ -310,6 +345,9 @@ export interface SessionReport {
   suggestedNextSteps: SuggestedNextStep[];
   assessmentLimitations: string;
   versions: ReportVersion[];
+  verdict?: "strong_hire" | "lean_hire" | "not_ready" | null;
+  verdictRationale?: string | null;
+  weaknessesJson?: ReportEvidenceWeakness[];
 }
 
 export interface FinancialLedgerRecord {
@@ -599,6 +637,78 @@ export const SERVICES_CATALOGUE: ServiceDefinition[] = [
       { id: "cp2", label: "Code Correctness & Edge-Case Dry Run", guidance: "Clean syntax, boundary handling, bug testing." },
       { id: "cp3", label: "Complexity Analysis & Verbalization", guidance: "Accurate Big-O reasoning explained clearly." }
     ]
+  },
+  {
+    id: "A01",
+    slug: "a01-resume-roast-fix",
+    name: "Async Resume Roast & Fix",
+    category: "Resume & LinkedIn",
+    durationMinutes: 0,
+    listPricePaise: 19900,
+    shortOutcome: "Slot-free async resume teardown within 48h.",
+    intendedFor: "Candidates wanting fast asynchronous feedback.",
+    scopeIncluded: ["Written teardown", "Top-3 fixes", "Optional <=5m video"],
+    exclusions: ["Live call not included"],
+    requiredStudentInputs: ["Resume PDF/link"],
+    deliverableName: "Async Resume Roast & Fixes",
+    reportSlaHours: 48,
+    bookingModes: ["Direct"],
+    mappedDimensions: ["Resume"],
+    rubricCriteria: [{ id: "a1", label: "Impact Clarity", guidance: "Quantified outcomes." }]
+  },
+  {
+    id: "A02",
+    slug: "a02-linkedin-roast-fix",
+    name: "Async LinkedIn Roast & Fix",
+    category: "Resume & LinkedIn",
+    durationMinutes: 0,
+    listPricePaise: 19900,
+    shortOutcome: "Slot-free async LinkedIn headline & About teardown within 48h.",
+    intendedFor: "Candidates optimizing recruiter discovery.",
+    scopeIncluded: ["Headline & About rewrite", "SEO checklist"],
+    exclusions: ["Live call not included"],
+    requiredStudentInputs: ["LinkedIn URL"],
+    deliverableName: "Async LinkedIn Roast & Fixes",
+    reportSlaHours: 48,
+    bookingModes: ["Direct"],
+    mappedDimensions: ["LinkedIn"],
+    rubricCriteria: [{ id: "a2", label: "Recruiter SEO", guidance: "Keyword & niche alignment." }]
+  },
+  {
+    id: "A03",
+    slug: "a03-portfolio-roast-fix",
+    name: "Async Portfolio & GitHub Roast",
+    category: "Portfolio & Proof",
+    durationMinutes: 0,
+    listPricePaise: 24900,
+    shortOutcome: "Slot-free async repo & portfolio audit within 48h.",
+    intendedFor: "Engineers polishing proof-of-work.",
+    scopeIncluded: ["Repo & README audit", "Top-3 improvements"],
+    exclusions: ["Live call not included"],
+    requiredStudentInputs: ["GitHub/Portfolio URL"],
+    deliverableName: "Async Portfolio Roast & Fixes",
+    reportSlaHours: 48,
+    bookingModes: ["Direct"],
+    mappedDimensions: ["Portfolio"],
+    rubricCriteria: [{ id: "a3", label: "Architecture Proof", guidance: "Clear engineering depth." }]
+  },
+  {
+    id: "A04",
+    slug: "a04-complete-profile-roast",
+    name: "Complete Career Profile Roast & Fix",
+    category: "Resume & LinkedIn",
+    durationMinutes: 0,
+    listPricePaise: 29900,
+    shortOutcome: "Unified Resume + LinkedIn + Portfolio async teardown within 48h.",
+    intendedFor: "Candidates preparing multi-channel profiles.",
+    scopeIncluded: ["Cross-asset teardown", "Top-3 unified fixes"],
+    exclusions: ["Live call not included"],
+    requiredStudentInputs: ["Profile links + resume"],
+    deliverableName: "Unified Career Profile Roast",
+    reportSlaHours: 48,
+    bookingModes: ["Direct"],
+    mappedDimensions: ["Resume", "LinkedIn", "Portfolio"],
+    rubricCriteria: [{ id: "a4", label: "Signal Consistency", guidance: "Unified positioning." }]
   }
 ];
 

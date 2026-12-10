@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Award,
   CheckCircle2,
@@ -284,14 +285,22 @@ export default function AdminAdvancementDeskPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadApplications()}
-          className="tactile tactile-target inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F9F9FB] px-3.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#EEF2FF] self-start cursor-pointer"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
-          <span>Refresh Queue</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <Link
+            href="/admin/trust-ai"
+            className="tactile inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-[#4F46E5] hover:bg-indigo-100"
+          >
+            AI Mentor Analyst →
+          </Link>
+          <button
+            type="button"
+            onClick={() => void loadApplications()}
+            className="tactile tactile-target inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F9F9FB] px-3.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#EEF2FF] cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
+            <span>Refresh Queue</span>
+          </button>
+        </div>
       </MotionCard>
 
       {toast && (

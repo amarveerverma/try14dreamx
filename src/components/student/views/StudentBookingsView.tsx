@@ -18,7 +18,9 @@ import {
 } from "lucide-react";
 import { HydratedBookingSlot } from "@/lib/mentors/directory-client";
 import { BookingResolutionStepper } from "@/components/bookings/BookingResolutionStepper";
+import { BookingChatDrawer } from "@/components/chat/BookingChatDrawer";
 import { StudentModal } from "../ui/StudentModal";
+import { PrepBriefModal } from "../modals/PrepBriefModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
 import { StudentBooking, getServiceById, formatPaise } from "../types";
 import { MotionCard, MotionTabs } from "@/components/ui/motion";
@@ -47,8 +49,14 @@ export interface StudentBookingsViewProps {
     bookingId: string,
     rating: number,
     feedbackText: string,
-    recommendToPeers: boolean
+    recommendToPeers: boolean,
+    extras?: {
+      behaviourRating?: number;
+      clarityRating?: number;
+      disagreementNote?: string;
+    }
   ) => Promise<void> | void;
+  onRefreshBookings?: () => Promise<void> | void;
   onNavigate: (tab: string, recordId?: string) => void;
 }
 
@@ -65,6 +73,7 @@ export function StudentBookingsView({
   onJoinSession,
   onCompleteHeldCheckout,
   onSubmitFeedback,
+  onRefreshBookings,
   onNavigate,
 }: StudentBookingsViewProps) {
   const [activeFilter, setActiveFilter] = React.useState<string>("all");
@@ -89,9 +98,13 @@ export function StudentBookingsView({
   const [issueError, setIssueError] = React.useState<string | null>(null);
   const [reviewBooking, setReviewBooking] = React.useState<StudentBooking | null>(null);
   const [reviewRating, setReviewRating] = React.useState<number>(5);
+  const [reviewBehaviour, setReviewBehaviour] = React.useState<number>(5);
+  const [reviewClarity, setReviewClarity] = React.useState<number>(5);
   const [reviewText, setReviewText] = React.useState<string>("");
+  const [reviewDisagreement, setReviewDisagreement] = React.useState<string>("");
   const [reviewRecommend, setReviewRecommend] = React.useState<boolean>(true);
   const [submittingReview, setSubmittingReview] = React.useState<boolean>(false);
+  const [briefBooking, setBriefBooking] = React.useState<StudentBooking | null>(null);
 
   React.useEffect(() => {
     if (initialSelectedId) {
@@ -308,6 +321,26 @@ export function StudentBookingsView({
                         Complete Payment
                       </button>
                     )}
+                    {["Upcoming", "Ready to Join"].includes(b.status) &&
+                      !b.isHeld &&
+                      !b.rawStatus?.startsWith("sm_") && (
+                        <button
+                          type="button"
+                          onClick={() => setBriefBooking(b)}
+                          className={`tactile tactile-target rounded-lg border px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                            b.prepBriefStatus === "submitted" ||
+                            b.prepBriefStatus === "exception_approved"
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                              : "border-indigo-300 bg-indigo-50 text-[#5145cd] hover:bg-indigo-100"
+                          }`}
+                        >
+                          {b.prepBriefStatus === "submitted"
+                            ? "Pre-Session Brief Ready"
+                            : b.prepBriefStatus === "exception_approved"
+                            ? "Brief Exception Active"
+                            : "Complete Pre-Session Brief"}
+                        </button>
+                      )}
                     {b.joinPermittedByServer && (
                       <button
                         type="button"
@@ -559,11 +592,20 @@ export function StudentBookingsView({
                           <Lock className="h-4 w-4 text-[#5145cd]" />
                           <span>
                             {b.joinPermittedByServer
-                              ? "Server confirmed your meeting entry authorization."
-                              : "Join Session button unlocks only when authorized by the backend."}
+                              ? "Server confirmed your meeting entry authorization (Pre-Session Brief verified)."
+                              : b.prepBriefStatus === "pending" && ["Upcoming", "Ready to Join"].includes(b.status)
+                              ? "Complete your Zero-Waste Pre-Session Brief (or request an exception) to unlock Meet entry at T-10m."
+                              : "Join Session button unlocks at T-10m only when authorized by the backend."}
                           </span>
                         </div>
                       </div>
+                      {!b.isHeld && !b.rawStatus?.startsWith("sm_") && (
+                        <BookingChatDrawer
+                          bookingId={b.id}
+                          viewerRole="student"
+                          onTasksExtracted={onRefreshBookings}
+                        />
+                      )}
                     </div>
 
                     <div className="lg:col-span-5 space-y-3">
@@ -965,7 +1007,7 @@ export function StudentBookingsView({
               ? `Rate Session ${reviewBooking.bookingRef}`
               : "Rate Mentor Session"
           }
-          subtitle="Your verified session rating updates the mentor's public rating and review ledger immediately."
+          subtitle="Blind Two-Way Isolation: Your mentor only sees this rating after publishing their Verdict & Report."
           footer={
             <>
               <button
@@ -986,7 +1028,12 @@ export function StudentBookingsView({
                       reviewBooking.id,
                       reviewRating,
                       reviewText.trim(),
-                      reviewRecommend
+                      reviewRecommend,
+                      {
+                        behaviourRating: reviewBehaviour,
+                        clarityRating: reviewClarity,
+                        disagreementNote: reviewDisagreement.trim() || undefined,
+                      }
                     );
                     setReviewBooking(null);
                   } finally {
@@ -1002,7 +1049,7 @@ export function StudentBookingsView({
         >
           <div className="space-y-4 text-xs">
             <div className="space-y-1.5">
-              <span className="font-bold text-zinc-900 block">Rating (1 to 5 Stars)</span>
+              <span className="font-bold text-zinc-900 block">Overall Experience Rating (1 to 5 Stars)</span>
               <div className="flex items-center gap-2">
                 {[1, 2, 3, 4, 5].map((num) => (
                   <button
@@ -1021,6 +1068,37 @@ export function StudentBookingsView({
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="font-semibold text-zinc-800 block mb-1">
+                  Mentor Behaviour &amp; Empathy
+                </label>
+                <select
+                  value={reviewBehaviour}
+                  onChange={(e) => setReviewBehaviour(Number(e.target.value))}
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  {[5, 4, 3, 2, 1].map((n) => (
+                    <option key={n} value={n}>{n} / 5</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="font-semibold text-zinc-800 block mb-1">
+                  Feedback Clarity &amp; Depth
+                </label>
+                <select
+                  value={reviewClarity}
+                  onChange={(e) => setReviewClarity(Number(e.target.value))}
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  {[5, 4, 3, 2, 1].map((n) => (
+                    <option key={n} value={n}>{n} / 5</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
             <div className="space-y-1.5">
               <label className="font-bold text-zinc-900 block">Session Review (Optional)</label>
               <textarea
@@ -1029,6 +1107,19 @@ export function StudentBookingsView({
                 onChange={(e) => setReviewText(e.target.value)}
                 placeholder="Share specific, constructive feedback about mentor depth, preparation, and actionability..."
                 className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold text-zinc-800 block">
+                Respectful Disagreement / Calibration Note (Optional — Private to Quality Desk)
+              </label>
+              <input
+                type="text"
+                value={reviewDisagreement}
+                onChange={(e) => setReviewDisagreement(e.target.value)}
+                placeholder="If you felt a score missed context, share specifics here..."
+                className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-xs"
               />
             </div>
 
@@ -1043,6 +1134,20 @@ export function StudentBookingsView({
             </label>
           </div>
         </StudentModal>
+      )}
+
+      {briefBooking && (
+        <PrepBriefModal
+          open={!!briefBooking}
+          onClose={() => setBriefBooking(null)}
+          bookingId={briefBooking.id}
+          bookingRef={briefBooking.bookingRef}
+          serviceCode={briefBooking.serviceId}
+          initialBrief={briefBooking.prepBrief}
+          onSaved={async () => {
+            if (onRefreshBookings) await onRefreshBookings();
+          }}
+        />
       )}
     </div>
   );

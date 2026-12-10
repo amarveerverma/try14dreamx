@@ -13,6 +13,7 @@ import {
   MIN_CUSTOM_SMART_MATCH_OFFER_PAISE,
   RazorpayPaymentAdapter,
 } from "@/lib/payments/adapter";
+import { attachSmartMatchAnonymity } from "@/lib/privacy/anonymous-mode";
 
 export async function POST(req: NextRequest) {
   try {
@@ -302,6 +303,22 @@ export async function POST(req: NextRequest) {
 
       if (smErr) {
         return NextResponse.json({ error: smErr.message }, { status: 500 });
+      }
+
+      const parsedSm = smResult && typeof smResult === "object" ? (smResult as Record<string, unknown>) : {};
+      if (
+        parsedSm.request_id &&
+        (body?.isAnonymousMode || (Array.isArray(body?.sharedDocumentIds) && body.sharedDocumentIds.length > 0))
+      ) {
+        await attachSmartMatchAnonymity({
+          requestId: String(parsedSm.request_id),
+          studentId: user.id,
+          isAnonymousMode: Boolean(body?.isAnonymousMode),
+          sharedDocumentIds: Array.isArray(body?.sharedDocumentIds)
+            ? body.sharedDocumentIds.map(String)
+            : [],
+          redactedResumeText: body?.redactedResumeText ? String(body.redactedResumeText) : null,
+        });
       }
 
       return NextResponse.json({

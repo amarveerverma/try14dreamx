@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   ShieldCheck,
   CheckCircle2,
@@ -324,15 +325,23 @@ export default function AdminVerificationPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={loadQueue}
-          disabled={loading}
-          className="tactile tactile-target inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#E2E8F0] bg-[#F9F9FB] hover:bg-white text-xs font-bold cursor-pointer self-start"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh Queue
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <Link
+            href="/admin/trust-ai"
+            className="tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 text-xs font-bold text-[#4F46E5] hover:bg-indigo-100"
+          >
+            AI Mentor Analyst →
+          </Link>
+          <button
+            type="button"
+            onClick={loadQueue}
+            disabled={loading}
+            className="tactile tactile-target inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#E2E8F0] bg-[#F9F9FB] hover:bg-white text-xs font-bold cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh Queue
+          </button>
+        </div>
       </MotionCard>
 
       {!hasServiceRoleKey && (

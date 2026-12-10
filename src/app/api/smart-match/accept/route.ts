@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { copyAnonymousFlagsFromSmartMatchToBooking } from "@/lib/privacy/anonymous-mode";
 
 export async function POST(req: NextRequest) {
   try {
@@ -73,6 +74,15 @@ export async function POST(req: NextRequest) {
             : "ACCEPT_FAILED",
         },
         { status: isAlreadyAccepted ? 409 : 400 }
+      );
+    }
+
+    const parsedAccept =
+      result && typeof result === "object" ? (result as Record<string, unknown>) : {};
+    if (parsedAccept.booking_id) {
+      await copyAnonymousFlagsFromSmartMatchToBooking(
+        String(requestId),
+        String(parsedAccept.booking_id)
       );
     }
 

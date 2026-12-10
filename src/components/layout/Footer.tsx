@@ -111,6 +111,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/dashboard?tab=privacy" className="text-on-surface-variant hover:text-on-surface transition-colors font-medium">
+                  Privacy &amp; Data Control
+                </Link>
+              </li>
+              <li>
                 <Link href="/terms" className="text-on-surface-variant hover:text-on-surface transition-colors font-medium">
                   Terms of Service
                 </Link>

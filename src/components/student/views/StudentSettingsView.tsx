@@ -27,6 +27,7 @@ export interface StudentSettingsViewProps {
   onSaveProfile: (updatedProfile: StudentProfileData) => Promise<boolean> | void;
   onOpenOnboarding: () => void;
   onPrivacyRequest: (requestType: string) => Promise<void> | void;
+  onOpenPrivacyCentre?: () => void;
   onResumeUpdated?: (resumeUrl: string | null, resumeFileName: string | null) => void;
 }
 
@@ -44,6 +45,7 @@ export function StudentSettingsView({
   onSaveProfile,
   onOpenOnboarding,
   onPrivacyRequest,
+  onOpenPrivacyCentre,
   onResumeUpdated,
 }: StudentSettingsViewProps) {
   const [formState, setFormState] = React.useState<StudentProfileData>(profile);
@@ -769,6 +771,15 @@ export function StudentSettingsView({
               </li>
             </ul>
 
+            {onOpenPrivacyCentre && (
+              <button
+                type="button"
+                onClick={onOpenPrivacyCentre}
+                className="w-full rounded-xl bg-indigo-50 border border-indigo-200 px-3.5 py-2 text-xs font-bold text-[#4F46E5] hover:bg-indigo-100 cursor-pointer"
+              >
+                Open Privacy &amp; Data Control Centre
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowPrivacyModal(true)}

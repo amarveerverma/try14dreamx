@@ -12,7 +12,22 @@ export type VerificationStatus = "pending" | "in_review" | "approved" | "rejecte
 export type AssessmentStatus = "in_progress" | "passed" | "review_required" | "failed" | "retake_allowed" | "appealed";
 export type AdvancementStatus = "pending" | "under_review" | "approved" | "partially_approved" | "rejected";
 export type AccountStandingStatus = "active" | "restricted" | "suspended" | "under_review";
-export type ServiceCode = "S01" | "S02" | "S03" | "S04" | "S05" | "S06" | "S07" | "S08" | "S09" | "S10";
+export type ServiceCode =
+  | "S01"
+  | "S02"
+  | "S03"
+  | "S04"
+  | "S05"
+  | "S06"
+  | "S07"
+  | "S08"
+  | "S09"
+  | "S10"
+  | "V01"
+  | "A01"
+  | "A02"
+  | "A03"
+  | "A04";
 export type BookingStatus = "draft" | "held" | "confirmed" | "in_progress" | "completed" | "cancelled" | "refunded";
 export type PaymentStatus = "unpaid" | "authorized" | "captured" | "refunded" | "failed";
 export type RefundStatus = "initiated" | "processing" | "completed" | "failed";
@@ -4037,6 +4052,11 @@ export type Database = {
         | "S08"
         | "S09"
         | "S10"
+        | "V01"
+        | "A01"
+        | "A02"
+        | "A03"
+        | "A04"
       settlement_status:
         | "accrued"
         | "in_escrow"
@@ -4261,6 +4281,11 @@ export const Constants = {
         "S08",
         "S09",
         "S10",
+        "V01",
+        "A01",
+        "A02",
+        "A03",
+        "A04",
       ],
       settlement_status: [
         "accrued",
