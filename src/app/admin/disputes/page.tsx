@@ -97,18 +97,18 @@ export default function AdminDisputesPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       {/* 1. Header Section */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#e7e7eb]">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#F5DCE8]">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1E1B2E] tracking-tight">
               Dispute Resolution &amp; Escrow Arbitration Desk
             </h1>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#3828b5]/10 text-[#3828b5] border border-[#3828b5]/25 text-xs font-bold">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EC4899]/10 text-[#EC4899] border border-[#EC4899]/25 text-xs font-bold">
               <Gavel className="w-3.5 h-3.5" />
               PRD §12.1 Statutory Governance
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-[#474554] mt-1 max-w-3xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#5B536E] mt-1 max-w-3xl leading-relaxed">
             Enforcing PRD §12.1, §12.2 and §21. 72-hour binding dual-control arbitration window for candidate-mentor session exceptions, 48-hour deliverable SLA breaches, and automated Razorpay nodal escrow disgorgement.
           </p>
         </div>
@@ -117,17 +117,17 @@ export default function AdminDisputesPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={handleExportCSV}
-            className="tactile tactile-target inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F9F9FB] text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+            className="tactile tactile-target inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#F5DCE8] text-[#1E1B2E] hover:bg-[#FFF7FA] text-xs font-semibold shadow-xs transition-colors cursor-pointer"
           >
-            <Download className="w-4 h-4 text-[#475569]" />
+            <Download className="w-4 h-4 text-[#5B536E]" />
             <span>Export Dispute Manifest (CSV)</span>
           </button>
 
           <Link
             href="/refunds"
-            className="tactile tactile-target inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F9F9FB] text-xs font-semibold shadow-xs transition-colors"
+            className="tactile tactile-target inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#F5DCE8] text-[#1E1B2E] hover:bg-[#FFF7FA] text-xs font-semibold shadow-xs transition-colors"
           >
-            <FileText className="w-4 h-4 text-[#6366F1]" />
+            <FileText className="w-4 h-4 text-[#EC4899]" />
             <span>Arbitration Manual &amp; SLAs</span>
           </Link>
         </div>
@@ -145,7 +145,7 @@ export default function AdminDisputesPage() {
               <AlertTriangle className="w-4 h-4 text-red-500" />
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A]">
+              <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#1E1B2E]">
                 <AnimatedNumber
                   value={activeDisputes.length}
                   suffix={activeDisputes.length === 1 ? " Case" : " Cases"}
@@ -183,7 +183,7 @@ export default function AdminDisputesPage() {
               <RotateCcw className="w-4 h-4 text-[#16834a]" />
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A]">
+              <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#1E1B2E]">
                 <AnimatedNumber
                   value={Math.round(
                     resolvedDisputes.reduce((acc, d) => acc + (d.refund_amount_paise || 0) / 100, 0)
@@ -213,10 +213,10 @@ export default function AdminDisputesPage() {
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
                 Platform Dispute Rate
               </span>
-              <ShieldCheck className="w-4 h-4 text-[#6366F1]" />
+              <ShieldCheck className="w-4 h-4 text-[#EC4899]" />
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A]">
+              <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#1E1B2E]">
                 {disputes.length > 0 ? `${((activeDisputes.length / disputes.length) * 100).toFixed(2)}%` : "0.00%"}
               </span>
               <span className="text-xs font-bold text-[#16834a] bg-[#eaf5ef] px-2 py-0.5 rounded">
@@ -228,7 +228,7 @@ export default function AdminDisputesPage() {
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-600">
-            <span className="font-bold text-[#6366F1]">100% Dual-Signed Protocol</span>
+            <span className="font-bold text-[#EC4899]">100% Dual-Signed Protocol</span>
             <span className="font-mono text-gray-400 font-semibold">PRD §21 Compliant</span>
           </div>
         </MotionCard>
@@ -236,29 +236,29 @@ export default function AdminDisputesPage() {
 
       {/* 3. In-Depth Active Dispute Case Card */}
       {activeDisputes.length === 0 ? (
-        <div className="rounded-xl border border-[#e7e7eb] bg-white shadow-xs p-12 text-center space-y-3">
+        <div className="rounded-xl border border-[#F5DCE8] bg-white shadow-xs p-12 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-[#eaf5ef] text-[#16834a] flex items-center justify-center mx-auto border border-[#16834a]/20">
             <ShieldCheck className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-extrabold text-[#1c1b1b]">Zero Active Escrow Disputes</h3>
+          <h3 className="text-base font-extrabold text-[#1E1B2E]">Zero Active Escrow Disputes</h3>
           <p className="text-xs text-gray-500 max-w-md mx-auto leading-relaxed">
             All candidate bookings, mentor deliveries, and nodal escrow transactions are operating normally under PRD §12.1. Any arbitration escalation raised by a candidate or mentor will populate here in real time.
           </p>
         </div>
       ) : (
-      <div className="rounded-xl border border-[#e7e7eb] bg-white shadow-xs overflow-hidden">
+      <div className="rounded-xl border border-[#F5DCE8] bg-white shadow-xs overflow-hidden">
         {/* Card Header & Metadata Bar */}
-        <div className="bg-[#f6f3f2] p-5 border-b border-[#e7e7eb]">
+        <div className="bg-[#FFF7FA] p-5 border-b border-[#F5DCE8]">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-xl font-extrabold text-[#1c1b1b] font-mono">
+              <span className="text-xl font-extrabold text-[#1E1B2E] font-mono">
                 Case #{activeDisputes[0]?.dispute_ref || activeDisputes[0]?.id?.slice(0, 8)}
               </span>
               <span className="text-gray-300">•</span>
-              <h2 className="text-base font-bold text-[#1c1b1b]">
+              <h2 className="text-base font-bold text-[#1E1B2E]">
                 {activeDisputes[0]?.reason_code || "SLA Delivery Exception"}
               </h2>
-              <span className="rounded bg-[#3828b5]/10 border border-[#3828b5]/20 px-2 py-0.5 text-xs font-bold text-[#3828b5]">
+              <span className="rounded bg-[#EC4899]/10 border border-[#EC4899]/20 px-2 py-0.5 text-xs font-bold text-[#EC4899]">
                 {activeDisputes[0]?.bookings?.service_code || "Active Session"}
               </span>
             </div>
@@ -268,20 +268,20 @@ export default function AdminDisputesPage() {
       )}
 
       {/* 4. Audited Anonymous Mode Identity Unmask (PRD §12 Governance) */}
-      <MotionCard className="p-5 space-y-3 border border-indigo-200/80 bg-indigo-50/30">
+      <MotionCard className="p-5 space-y-3 border border-[#FBCFE8]/80 bg-[#FFF1F7]/30">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#6366F1]" />
+            <h3 className="text-sm font-bold text-[#1E1B2E] flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#EC4899]" />
               Audited Candidate Unmask (Anonymous Mode Disputes Only)
             </h3>
-            <p className="text-xs text-[#475569]">
+            <p className="text-xs text-[#5B536E]">
               Every identity unmask writes an immutable audit log entry (`admin_unmask_audit_logs`) with your admin ID and written justification.
             </p>
           </div>
           <Link
             href="/admin/trust-ai"
-            className="text-xs font-bold text-[#4F46E5] hover:underline shrink-0"
+            className="text-xs font-bold text-[#DB2777] hover:underline shrink-0"
           >
             Open AI Trust &amp; Quality Desk →
           </Link>
@@ -328,7 +328,7 @@ export default function AdminDisputesPage() {
                 setUnmaskBusy(false);
               }
             }}
-            className="rounded-xl bg-[#6366F1] px-4 py-2 font-bold text-white hover:bg-[#4F46E5] disabled:opacity-60 cursor-pointer"
+            className="rounded-xl bg-[#EC4899] px-4 py-2 font-bold text-white hover:bg-[#DB2777] disabled:opacity-60 cursor-pointer"
           >
             {unmaskBusy ? "Recording Audit Log..." : "Unmask Candidate Identity"}
           </button>
@@ -355,10 +355,10 @@ export default function AdminDisputesPage() {
       </MotionCard>
 
       {/* 5. Closed Disputes Historical Log */}
-      <div className="bg-white rounded-xl border border-[#e7e7eb] p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-[#e7e7eb]">
+      <div className="bg-white rounded-xl border border-[#F5DCE8] p-5 shadow-xs space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[#F5DCE8]">
           <div>
-            <h3 className="font-bold text-base text-[#1c1b1b]">
+            <h3 className="font-bold text-base text-[#1E1B2E]">
               Closed Disputes &amp; Historical Arbitration Log
             </h3>
             <p className="text-xs text-gray-500">
@@ -375,12 +375,12 @@ export default function AdminDisputesPage() {
             No historical disputes recorded. All completed sessions have concluded cleanly with zero escalations.
           </div>
         ) : (
-          <div className="divide-y divide-[#e7e7eb]">
+          <div className="divide-y divide-[#F5DCE8]">
             {resolvedDisputes.map((d) => (
               <div key={d.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-[#1c1b1b]">{d.dispute_ref || d.id?.slice(0, 8)}</span>
+                    <span className="font-mono font-bold text-[#1E1B2E]">{d.dispute_ref || d.id?.slice(0, 8)}</span>
                     <span className="text-gray-400">•</span>
                     <span className="font-semibold text-gray-800">{d.reason_code}</span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700">

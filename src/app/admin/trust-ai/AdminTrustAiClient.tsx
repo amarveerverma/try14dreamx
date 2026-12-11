@@ -148,7 +148,7 @@ export function AdminTrustAiClient() {
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 pb-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-bold text-[#4F46E5]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF1F7] border border-[#FBCFE8] px-2.5 py-0.5 text-[11px] font-bold text-[#DB2777]">
             <ShieldAlert className="h-3.5 w-3.5" />
             15 AI Governance Rules · Advisory Only
           </span>
@@ -194,7 +194,7 @@ export function AdminTrustAiClient() {
 
       {loading ? (
         <div className="flex items-center justify-center py-16 text-xs text-zinc-500 gap-2">
-          <Loader2 className="h-4 w-4 animate-spin text-[#6366F1]" />
+          <Loader2 className="h-4 w-4 animate-spin text-[#EC4899]" />
           Loading governance telemetry...
         </div>
       ) : tab === "alerts" ? (
@@ -253,7 +253,7 @@ export function AdminTrustAiClient() {
                       type="button"
                       disabled={busyId === a.id}
                       onClick={() => void reviewItem("alert", a.id, "acknowledged")}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#6366F1] px-3 py-2 text-xs font-bold text-white hover:bg-[#4F46E5]"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#EC4899] px-3 py-2 text-xs font-bold text-white hover:bg-[#DB2777]"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Acknowledge
@@ -281,10 +281,10 @@ export function AdminTrustAiClient() {
         </div>
       ) : (
         <div className="space-y-5">
-          <MotionCard className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <MotionCard className="rounded-2xl border border-[#FBCFE8] bg-[#FFF1F7]/40 p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1.5 flex-1">
               <label className="text-xs font-bold text-zinc-900 flex items-center gap-1.5">
-                <Users className="h-3.5 w-3.5 text-[#6366F1]" />
+                <Users className="h-3.5 w-3.5 text-[#EC4899]" />
                 Select Mentor for AI Coaching &amp; SLA Pattern Audit
               </label>
               <select
@@ -303,7 +303,7 @@ export function AdminTrustAiClient() {
               type="button"
               disabled={!selectedMentorId || generatingInsight}
               onClick={() => void generateInsight()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#6366F1] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#4F46E5] disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#EC4899] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#DB2777] disabled:opacity-60"
             >
               {generatingInsight ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -327,7 +327,7 @@ export function AdminTrustAiClient() {
                         ins.risk_level === "coaching_recommended"
                           ? "bg-amber-100 text-amber-800"
                           : ins.risk_level === "watch"
-                          ? "bg-indigo-100 text-indigo-800"
+                          ? "bg-[#FCE7F3] text-[#DB2777]"
                           : "bg-emerald-100 text-emerald-800"
                       }`}
                     >

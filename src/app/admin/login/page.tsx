@@ -51,17 +51,17 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#fafafc] text-[#171717] flex items-center justify-center p-6">
-      <div className="max-w-md w-full bg-white border border-[#e7e7eb] rounded-3xl p-8 shadow-sm space-y-6">
+    <div className="min-h-screen bg-rose-grid text-[#1E1B2E] flex items-center justify-center p-6">
+      <div className="max-w-md w-full bg-white border border-[#F5DCE8] rounded-3xl p-8 shadow-xl space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-[#5145cd]/10 text-[#5145cd] flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#EC4899] to-[#A855F7] text-white flex items-center justify-center mx-auto shadow-pink-glow">
             <ShieldCheck className="w-6 h-6" />
           </div>
-          <h1 className="text-xl font-extrabold tracking-tight text-[#171717]">
-            DreamX Admin Operations
+          <h1 className="text-xl font-extrabold tracking-tight text-[#1E1B2E]">
+            DreamX Admin Control Center
           </h1>
-          <p className="text-xs text-[#66666f]">
-            Restricted to verified platform administrators (`profiles.role = admin`).
+          <p className="text-xs text-[#5B536E]">
+            Restricted to verified platform administrators (<code className="font-mono text-[#DB2777]">profiles.role = admin</code>).
           </p>
         </div>
 
@@ -74,11 +74,11 @@ export default function AdminLoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="admin-email" className="block text-xs font-bold text-[#171717] mb-1.5">
+            <label htmlFor="admin-email" className="block text-xs font-bold text-[#1E1B2E] mb-1.5">
               Administrator Email
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-[#66666f] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-[#9488A6] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 id="admin-email"
                 type="email"
@@ -86,17 +86,17 @@ export default function AdminLoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@dreamx.in"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#fafafc] border border-[#e7e7eb] text-sm text-[#171717] focus:outline-none focus:ring-2 focus:ring-[#5145cd]/20 focus:border-[#5145cd]"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#FFF7FA] border border-[#F5DCE8] text-sm text-[#1E1B2E] focus:outline-none focus:ring-2 focus:ring-[#EC4899]/20 focus:border-[#EC4899]"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="admin-password" className="block text-xs font-bold text-[#171717] mb-1.5">
+            <label htmlFor="admin-password" className="block text-xs font-bold text-[#1E1B2E] mb-1.5">
               Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-[#66666f] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-[#9488A6] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 id="admin-password"
                 type="password"
@@ -104,7 +104,7 @@ export default function AdminLoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#fafafc] border border-[#e7e7eb] text-sm text-[#171717] focus:outline-none focus:ring-2 focus:ring-[#5145cd]/20 focus:border-[#5145cd]"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#FFF7FA] border border-[#F5DCE8] text-sm text-[#1E1B2E] focus:outline-none focus:ring-2 focus:ring-[#EC4899]/20 focus:border-[#EC4899]"
               />
             </div>
           </div>
@@ -112,7 +112,7 @@ export default function AdminLoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-3 px-4 rounded-xl bg-[#5145cd] hover:bg-[#4336be] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+            className="tactile w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#EC4899] to-[#A855F7] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-pink-glow cursor-pointer disabled:opacity-60"
           >
             {submitting ? (
               <>
@@ -121,18 +121,18 @@ export default function AdminLoginPage() {
               </>
             ) : (
               <>
-                <span>Access Operations Console</span>
+                <span>Access Control Center</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>
         </form>
 
-        <div className="pt-4 border-t border-[#e7e7eb] flex items-center justify-between text-xs text-[#66666f]">
-          <Link href="/login" className="hover:text-[#171717]">
+        <div className="pt-4 border-t border-[#F5DCE8] flex items-center justify-between text-xs text-[#5B536E]">
+          <Link href="/login" className="hover:text-[#DB2777]">
             ← Student Login
           </Link>
-          <Link href="/mentor/login" className="hover:text-[#171717]">
+          <Link href="/mentor/login" className="hover:text-[#DB2777]">
             Mentor Login →
           </Link>
         </div>

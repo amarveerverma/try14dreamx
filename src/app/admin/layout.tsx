@@ -2,25 +2,94 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { MotionConfig } from "framer-motion";
 import {
   LayoutDashboard,
   Users,
-  Scale,
-  ShieldCheck,
-  CheckCircle2,
+  GraduationCap,
+  CalendarClock,
+  SlidersHorizontal,
+  Ticket,
+  IndianRupee,
+  Award,
+  Activity,
+  ShieldAlert,
   FileCode2,
-  Sliders,
+  CheckCircle2,
   LogOut,
   Lock,
-  Bell,
-  ChevronRight,
-  ExternalLink,
-  ShieldAlert,
-  Award,
-  Ticket,
+  Menu,
+  X,
+  Plus,
+  Search,
+  ChevronDown,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { AdminCommandPalette } from "@/components/admin/AdminCommandPalette";
+
+const ROUTE_META: Array<{ match: string; title: string; subtitle: string }> = [
+  {
+    match: "/admin/verification",
+    title: "Mentors & 3-Check Trust Verification",
+    subtitle: "Independent Identity, Experience & Service Approvals + AI Assessments (PRD §9)",
+  },
+  {
+    match: "/admin/students",
+    title: "Students & 8-Dimension Career Readiness",
+    subtitle: "Candidate cohorts, 8D readiness progression & DPDP Privacy Controls (PRD §8, §18.3)",
+  },
+  {
+    match: "/admin/bookings",
+    title: "Bookings, Smart Match Waves & 48h SLA",
+    subtitle: "Direct, Smart Match Waves, Pre-Session Brief Gates, Anonymous Mode & Async Roast SLA",
+  },
+  {
+    match: "/admin/services",
+    title: "Services, Plans & Bundles CMS",
+    subtitle: "Official S01–S10 + Async A01–A04 + Fix Verification V01 Catalogue (80/20 Split)",
+  },
+  {
+    match: "/admin/coupons",
+    title: "Coupons & Referral Growth",
+    subtitle: "Single-best non-stacking promo codes, welcome rewards & scratch campaigns (PRD §7.3)",
+  },
+  {
+    match: "/admin/disputes",
+    title: "Payments, Nodal Escrow & Disputes",
+    subtitle: "Razorpay 80/20 Settlement Ledger, Refund Status Tracker & Audited Anonymous Unmask",
+  },
+  {
+    match: "/admin/advancement",
+    title: "Level-2 Advancement Desk",
+    subtitle: "Review 25-session mentors applying for custom pricing and bespoke services (PRD §9.4)",
+  },
+  {
+    match: "/admin/launch-gates",
+    title: "APIs, Flags & Launch Gates",
+    subtitle: "Provider adapters, webhook telemetry, Phase 1/2 feature flags & Validation Register (PRD §17, §24)",
+  },
+  {
+    match: "/admin/trust-ai",
+    title: "AI Trust Monitor & Performance Analyst",
+    subtitle: "15 AI Governance Rules · Advisory communication & SLA moderation alerts",
+  },
+  {
+    match: "/admin/audit",
+    title: "Immutable Audit Logs",
+    subtitle: "3-Yr Audit Retention · 8-Yr Statutory Payment Records · SHA-256 tamper-locked (PRD §15.2)",
+  },
+  {
+    match: "/admin/pilot",
+    title: "Pilot Acceptance Scorecard (P14)",
+    subtitle: "Live unit economics, completion rates & cohort expansion signoff (PRD §22)",
+  },
+  {
+    match: "/admin",
+    title: "Mission Control",
+    subtitle: "Real-time student, mentor, payment & backend operations · Asia/Kolkata (IST)",
+  },
+];
 
 export default function AdminWorkspaceLayout({
   children,
@@ -28,12 +97,35 @@ export default function AdminWorkspaceLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { user, isLoading, logout } = useAuth();
   const [currentTime, setCurrentTime] = React.useState<string>("");
-  const [counts, setCounts] = React.useState<{ verifications?: number; disputes?: number }>({});
+  const [counts, setCounts] = React.useState<{
+    verifications?: number;
+    disputes?: number;
+    bookings?: number;
+    audits?: number;
+  }>({});
+  const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
+  const [cmdOpen, setCmdOpen] = React.useState(false);
 
   const isAuthorizedAdmin = user?.role === "admin";
+
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      } else if (e.key === "Escape") {
+        setCmdOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  React.useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
 
   React.useEffect(() => {
     if (isAuthorizedAdmin) {
@@ -44,6 +136,8 @@ export default function AdminWorkspaceLayout({
             setCounts({
               verifications: d.metrics.queues.pendingVerifications,
               disputes: d.metrics.queues.activeDisputes,
+              bookings: d.metrics.bookings?.confirmed ?? 0,
+              audits: Array.isArray(d.auditLogs) ? d.auditLogs.length : undefined,
             });
           }
         })
@@ -53,406 +147,341 @@ export default function AdminWorkspaceLayout({
 
   React.useEffect(() => {
     const updateTime = () => {
-      const now = new Date();
-      const istString = now.toLocaleTimeString("en-GB", {
-        timeZone: "Asia/Kolkata",
-        hour12: false,
-      });
-      setCurrentTime(istString);
+      setCurrentTime(
+        new Date().toLocaleTimeString("en-GB", {
+          timeZone: "Asia/Kolkata",
+          hour12: false,
+        })
+      );
     };
     updateTime();
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
   }, []);
 
-  // Dedicated Admin Gateway renders standalone without authenticated shell
   if (pathname === "/admin/login") {
-    return <>{children}</>;
+    return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
   }
 
-  // 1. Loading State
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-[#11131c] text-white">
-        <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center mb-4 animate-pulse">
-          <Lock className="w-6 h-6 text-indigo-400" />
+      <div className="flex flex-col items-center justify-center min-h-screen bg-rose-grid text-[#1E1B2E]">
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#EC4899] to-[#A855F7] flex items-center justify-center mb-4 shadow-pink-glow animate-pulse">
+          <Lock className="w-6 h-6 text-white" />
         </div>
-        <p className="text-sm font-bold tracking-tight">Verifying Administrator Credentials...</p>
-        <span className="text-xs text-gray-400 mt-1">DreamX PRD §15 Statutory RBAC Guard</span>
+        <p className="text-sm font-bold tracking-tight">
+          Verifying Administrator Credentials...
+        </p>
+        <span className="text-xs text-[#5B536E] mt-1 font-mono">
+          DreamX PRD §15 Statutory RBAC Guard · IST
+        </span>
       </div>
     );
   }
 
-  // 2. Unauthenticated State
   if (!user) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-[#11131c] p-6 text-white">
-        <div className="max-w-md w-full bg-[#181a26] border border-[#262a3d] p-8 rounded-3xl shadow-2xl text-center space-y-5">
-          <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-center mx-auto text-red-400">
+      <div className="flex flex-col items-center justify-center min-h-screen bg-rose-grid p-6 text-[#1E1B2E]">
+        <div className="max-w-md w-full bg-white border border-[#F5DCE8] p-8 rounded-3xl shadow-xl text-center space-y-5">
+          <div className="w-16 h-16 rounded-2xl bg-[#FFF1F7] border border-[#FBCFE8] flex items-center justify-center mx-auto text-[#EC4899]">
             <Lock className="w-8 h-8" />
           </div>
           <div className="space-y-2">
-            <h1 className="text-xl font-extrabold tracking-tight font-heading">
-              Admin Console Is Private
+            <h1 className="text-xl font-extrabold tracking-tight">
+              Admin Control Center Is Private
             </h1>
-            <p className="text-xs text-gray-400 leading-relaxed">
-              This operations workspace is restricted to accredited platform administrators. Please sign in with your administrative account to access escrow reserves and verification queues.
+            <p className="text-xs text-[#5B536E] leading-relaxed">
+              Restricted to accredited platform administrators. Sign in with your administrator credentials to access nodal escrow ledgers, verification queues, and launch gates.
             </p>
           </div>
-          <div className="pt-2">
-            <Link
-              href="/admin/login"
-              className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md"
-            >
-              <Lock className="w-4 h-4" />
-              <span>Sign In with Admin Account →</span>
-            </Link>
-          </div>
+          <Link
+            href="/admin/login"
+            className="tactile w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-gradient-to-r from-[#EC4899] to-[#A855F7] text-white text-xs font-bold shadow-pink-glow"
+          >
+            <Lock className="w-4 h-4" />
+            <span>Sign In with Admin Account →</span>
+          </Link>
         </div>
       </div>
     );
   }
 
-  // 3. Unauthorized User State (Candidate without admin role and not owner)
   if (!isAuthorizedAdmin) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-[#11131c] p-6 text-white">
-        <div className="max-w-md w-full bg-[#181a26] border border-[#262a3d] p-8 rounded-3xl shadow-2xl text-center space-y-5">
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto text-amber-400">
+      <div className="flex flex-col items-center justify-center min-h-screen bg-rose-grid p-6 text-[#1E1B2E]">
+        <div className="max-w-md w-full bg-white border border-[#F5DCE8] p-8 rounded-3xl shadow-xl text-center space-y-5">
+          <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto text-amber-600">
             <ShieldAlert className="w-8 h-8" />
           </div>
           <div className="space-y-2">
-            <h1 className="text-xl font-extrabold tracking-tight font-heading">
+            <h1 className="text-xl font-extrabold tracking-tight">
               Restricted: Administrator Access Only
             </h1>
-            <p className="text-xs text-gray-400 leading-relaxed">
-              Your account (<span className="text-white font-mono">{user.email}</span>) is registered under the <strong className="text-indigo-400 uppercase">{user.role}</strong> role. Only super administrators can access operational ledgers and disputes.
+            <p className="text-xs text-[#5B536E] leading-relaxed">
+              Your account (<span className="font-mono text-[#1E1B2E]">{user.email}</span>) has role{" "}
+              <strong className="text-[#DB2777] uppercase">{user.role}</strong>. Only authorized DreamX admins can enter.
             </p>
           </div>
-
-          <div className="pt-2 flex flex-col gap-2.5">
-            <Link
-              href="/dashboard"
-              className="w-full py-3 px-4 rounded-xl bg-[#232738] hover:bg-[#2c3247] text-white text-xs font-semibold transition-all"
-            >
-              ← Return to Candidate Dashboard
-            </Link>
-          </div>
+          <Link
+            href="/dashboard"
+            className="tactile w-full inline-block py-3 px-4 rounded-xl bg-[#FFF1F7] border border-[#FBCFE8] text-[#DB2777] text-xs font-bold hover:bg-[#FCE7F3]"
+          >
+            ← Return to Candidate Dashboard
+          </Link>
         </div>
       </div>
     );
   }
 
-  const navItems = [
+  const navGroups = [
     {
-      name: "Operations Overview",
-      href: "/admin",
-      icon: LayoutDashboard,
-      badge: null,
-      badgeColor: "",
+      group: "OPERATIONS",
+      items: [
+        { name: "Mission Control", href: "/admin", icon: LayoutDashboard },
+        {
+          name: "Mentors & Trust",
+          href: "/admin/verification",
+          icon: Users,
+          badge: counts.verifications ? String(counts.verifications) : undefined,
+          badgeClass: "bg-[#FCE7F3] text-[#BE185D]",
+        },
+        { name: "Students & Readiness", href: "/admin/students", icon: GraduationCap },
+        {
+          name: "Bookings & Match",
+          href: "/admin/bookings",
+          icon: CalendarClock,
+          badge: counts.bookings ? String(counts.bookings) : undefined,
+          badgeClass: "bg-amber-100 text-amber-700",
+        },
+      ],
     },
     {
-      name: "Mentor Verification",
-      href: "/admin/verification",
-      icon: Users,
-      badge: counts.verifications !== undefined ? `${counts.verifications} Pending` : "Queue",
-      badgeColor: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+      group: "COMMERCE & CMS",
+      items: [
+        { name: "Services, Plans & Bundles", href: "/admin/services", icon: SlidersHorizontal },
+        { name: "Coupons & Growth", href: "/admin/coupons", icon: Ticket },
+        {
+          name: "Payments & Disputes",
+          href: "/admin/disputes",
+          icon: IndianRupee,
+          badge: counts.disputes ? String(counts.disputes) : undefined,
+          badgeClass: "bg-red-100 text-red-700",
+        },
+        { name: "Level-2 Advancement", href: "/admin/advancement", icon: Award },
+      ],
     },
     {
-      name: "Advancement Desk",
-      href: "/admin/advancement",
-      icon: Award,
-      badge: "PRD §9.4",
-      badgeColor: "bg-purple-500/20 text-purple-300 border-purple-400/30",
-    },
-    {
-      name: "Coupons & Growth",
-      href: "/admin/coupons",
-      icon: Ticket,
-      badge: "PRD §7.3",
-      badgeColor: "bg-pink-500/20 text-pink-300 border-pink-400/30",
-    },
-    {
-      name: "Disputes & Escrow",
-      href: "/admin/disputes",
-      icon: Scale,
-      badge: counts.disputes !== undefined ? `${counts.disputes} Active` : "Arbitration",
-      badgeColor: "bg-red-500/20 text-red-300 border-red-500/30",
-    },
-    {
-      name: "AI Trust & Quality",
-      href: "/admin/trust-ai",
-      icon: ShieldAlert,
-      badge: "AI Guard",
-      badgeColor: "bg-indigo-500/20 text-indigo-300 border-indigo-400/30",
-    },
-    {
-      name: "Launch Gates Matrix",
-      href: "/admin/launch-gates",
-      icon: ShieldCheck,
-      badge: "PRD §22.3",
-      badgeColor: "bg-emerald-500/20 text-emerald-300 border-emerald-400/30",
-    },
-    {
-      name: "Pilot Acceptance (P14)",
-      href: "/admin/pilot",
-      icon: CheckCircle2,
-      badge: "PRD §22",
-      badgeColor: "bg-purple-500/20 text-purple-300 border-purple-400/30",
-    },
-    {
-      name: "Smart Match Dispatch",
-      href: "/mentor/dispatch",
-      icon: ShieldCheck,
-      badge: "Live Dispatch",
-      badgeColor: "bg-indigo-500/20 text-indigo-300 border-indigo-400/30",
-      external: true,
+      group: "SYSTEM & BACKEND",
+      items: [
+        { name: "APIs, Flags & Gates", href: "/admin/launch-gates", icon: Activity },
+        { name: "AI Trust & Quality", href: "/admin/trust-ai", icon: ShieldAlert },
+        {
+          name: "Audit Logs",
+          href: "/admin/audit",
+          icon: FileCode2,
+          badge: counts.audits ? String(counts.audits) : undefined,
+          badgeClass: "bg-[#F3F4F6] text-[#5B536E]",
+        },
+        { name: "Pilot Acceptance", href: "/admin/pilot", icon: CheckCircle2 },
+      ],
     },
   ];
 
-  const adminInitials = user.name
-    ? user.name
-        .split(" ")
-        .map((p) => p[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase()
-    : "AD";
+  const activeMeta =
+    ROUTE_META.find((m) =>
+      m.match === "/admin" ? pathname === "/admin" : pathname.startsWith(m.match)
+    ) || ROUTE_META[ROUTE_META.length - 1];
 
-  return (
-    <div className="flex flex-col lg:flex-row min-h-screen w-full bg-[#fcf9f8] text-[#1c1b1b]">
-      {/* 1. PERSISTENT LEFT ADMIN SIDEBAR (#171923 deep slate) */}
-      <aside className="w-full lg:w-72 bg-[#171923] text-gray-200 shrink-0 flex flex-col justify-between border-r border-[#262a38] z-40 select-none">
-        <div>
-          {/* Brand & Statutory Dual-Control Indicator */}
-          <div className="p-5 border-b border-[#252839]">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#3828b5] to-[#705cf6] flex items-center justify-center shadow-md shadow-indigo-950/40">
-                <span className="font-extrabold text-white text-base tracking-tight font-mono">
-                  DX
-                </span>
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-white tracking-tight text-base">
-                    DreamX
-                  </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 uppercase tracking-wider font-mono">
-                    ADMIN
-                  </span>
-                </div>
-                <p className="text-[11px] text-gray-400 font-medium">
-                  Operations &amp; Trust Desk
-                </p>
-              </div>
+  const sidebarInner = (
+    <div className="flex flex-col h-full justify-between p-4 select-none">
+      <div className="space-y-5">
+        {/* Brand Header (h-12) */}
+        <div className="flex items-center justify-between gap-2 px-1">
+          <Link href="/admin" className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#EC4899] to-[#A855F7] flex items-center justify-center text-white font-extrabold text-xs shadow-pink-glow">
+              DX
             </div>
-
-            {/* Dual Control Protocol Active Chip */}
-            <div className="mt-4 px-3 py-2 rounded-lg bg-[#1f2334] border border-[#2d334d] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
-                </span>
-                <span className="text-[11px] font-semibold text-gray-200">
-                  Private Admin Vault
-                </span>
-              </div>
-              <span className="text-[10px] text-indigo-300 font-mono bg-indigo-900/40 px-1.5 py-0.5 rounded border border-indigo-500/30">
-                STAFF-SUPER
-              </span>
-            </div>
-          </div>
-
-          {/* Main Navigation */}
-          <nav className="p-3 space-y-1" aria-label="Admin Navigation">
-            <div className="px-3 pt-2 pb-1.5">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                Operational Ledgers
-              </span>
-            </div>
-
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = pathname === item.href;
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  className={`group flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold transition-all ${
-                    isActive
-                      ? "bg-[#27264a] text-white border-l-4 border-[#705cf6] shadow-sm shadow-indigo-950/30 font-bold"
-                      : "text-gray-300 hover:text-white hover:bg-[#202436]"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Icon
-                      className={`w-4 h-4 ${
-                        isActive
-                          ? "text-[#a5b4fc]"
-                          : "text-gray-400 group-hover:text-indigo-300"
-                      }`}
-                    />
-                    <span>{item.name}</span>
-                    {item.external && (
-                      <ExternalLink className="w-3 h-3 text-gray-500 opacity-60" />
-                    )}
-                  </div>
-                  {item.badge ? (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${item.badgeColor}`}
-                    >
-                      {item.badge}
-                    </span>
-                  ) : isActive ? (
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 shadow-sm shadow-indigo-400"></span>
-                  ) : null}
-                </Link>
-              );
-            })}
-
-            <div className="px-3 pt-4 pb-1.5">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                Governance &amp; Trust
-              </span>
-            </div>
-
-            <Link
-              href="/admin#audit-ledger"
-              className="group flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-gray-400 hover:text-white hover:bg-[#202436] transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <FileCode2 className="w-4 h-4 text-gray-500 group-hover:text-emerald-400" />
-                <span>Live Audit Ledger</span>
-              </div>
-              <span className="text-[10px] text-gray-500 font-mono">SHA-256</span>
-            </Link>
-
-            <Link
-              href="/terms"
-              className="group flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-gray-400 hover:text-white hover:bg-[#202436] transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <Sliders className="w-4 h-4 text-gray-500 group-hover:text-indigo-300" />
-                <span>Statutory Compliance</span>
-              </div>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-gray-800 text-gray-300 border border-gray-700">
-                DPDP-23
-              </span>
-            </Link>
-          </nav>
-        </div>
-
-        {/* Bottom Real Admin Identity */}
-        <div className="p-4 border-t border-[#252839] bg-[#13151f] space-y-3">
-          <div className="p-2.5 rounded-lg bg-[#1a1e2f] border border-[#2c334b] text-[11px] text-gray-300 leading-tight flex items-start gap-2">
-            <Lock className="w-3.5 h-3.5 text-indigo-400 mt-0.5 shrink-0" />
             <div>
-              <span className="font-bold text-gray-200 block text-xs">
-                Statutory Custody Guard
-              </span>
-              <p className="text-[10px] text-gray-400 mt-0.5">
-                DPDP Act 2023 §8 &amp; RBI Nodal Direction compliant. Audit trail tamper-locked.
+              <p className="text-sm font-extrabold text-[#1E1B2E] leading-tight">
+                DreamX Admin
+              </p>
+              <p className="text-[10px] font-mono text-[#9488A6]">
+                PRD V3.0 · IST · ₹ INR
               </p>
             </div>
-          </div>
-
-          <div className="flex items-center justify-between pt-1">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="relative shrink-0">
-                <div className="w-9 h-9 rounded-full bg-indigo-900 border border-indigo-500/50 flex items-center justify-center font-bold text-xs text-indigo-200">
-                  {adminInitials}
-                </div>
-                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[#13151f]"></span>
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-white leading-none truncate">
-                  {user.name || "DreamX Admin"}
-                </p>
-                <p className="text-[10px] text-gray-400 mt-1 font-mono truncate">
-                  {user.email}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => logout()}
-              className="p-1.5 rounded-md hover:bg-[#24293e] text-gray-400 hover:text-red-400 transition-colors"
-              title="Sign Out Session"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            className="lg:hidden rounded-lg p-1.5 text-[#5B536E] hover:bg-[#FFF1F7]"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-      </aside>
 
-      {/* Main Workspace Canvas */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-screen overflow-x-hidden">
-        {/* Top Sticky Header */}
-        <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-md border-b border-[#e7e7eb] px-4 sm:px-6 flex items-center justify-between shrink-0 shadow-xs">
-          {/* Breadcrumb Hierarchy */}
-          <div className="flex items-center gap-2 text-xs text-[#66666f] font-medium">
-            <span className="font-semibold text-[#3828b5]">Admin Console</span>
-            <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
-            <span className="hidden sm:inline">Trust Governance</span>
-            <ChevronRight className="w-3.5 h-3.5 text-gray-400 hidden sm:inline" />
-            <span className="font-bold text-[#1c1b1b]">
-              {pathname === "/admin"
-                ? "Operations Overview"
-                : pathname === "/admin/verification"
-                ? "Mentor Verification Queue"
-                : pathname === "/admin/disputes"
-                ? "Disputes & Escrow Arbitration"
-                : pathname === "/admin/trust-ai"
-                ? "AI Trust Monitor & Analyst"
-                : "Admin Workspace"}
+        {/* Navigation Groups */}
+        <nav className="space-y-4" aria-label="Admin Navigation">
+          {navGroups.map((grp) => (
+            <div key={grp.group} className="space-y-1">
+              <p className="px-2.5 text-[10px] font-bold tracking-wider uppercase text-[#9488A6]">
+                {grp.group}
+              </p>
+              {grp.items.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  item.href === "/admin"
+                    ? pathname === "/admin"
+                    : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`tactile flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs transition-all ${
+                      isActive
+                        ? "bg-[#FFF1F7] text-[#DB2777] font-semibold"
+                        : "text-[#5B536E] font-medium hover:bg-[#FFF7FA] hover:text-[#1E1B2E]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive ? "text-[#DB2777]" : "text-[#5B536E]"
+                        }`}
+                      />
+                      <span className="truncate">{item.name}</span>
+                    </span>
+                    {item.badge && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono ${item.badgeClass}`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+      </div>
+
+      {/* Footer Status Card + Session */}
+      <div className="space-y-2.5 pt-4">
+        <div className="rounded-xl bg-[#FFF1F7] border border-[#FBCFE8] p-3 space-y-1">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="flex items-center gap-1.5 font-bold text-[#1E1B2E]">
+              <span className="h-2 w-2 rounded-full bg-[#EC4899] animate-pulse" />
+              Pilot Mode Active
             </span>
+            <span className="font-mono text-[10px] text-[#9488A6]">V3.0</span>
           </div>
+          <p className="text-[10px] text-[#5B536E] leading-relaxed">
+            Phase 2 AI &amp; Paid Settlement gates controlled in Backend.
+          </p>
+        </div>
 
-          {/* Right Header Chips & Actions */}
-          <div className="flex items-center gap-3">
-            {/* Live IST Clock */}
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#f0eded] border border-[#e7e7eb] font-mono text-xs text-[#1c1b1b]">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
-              </span>
-              <span className="font-semibold">
-                Asia/Kolkata: {currentTime || "Live"}
-              </span>
-              <span className="text-[10px] px-1 bg-white rounded text-[#474554]">
-                UTC+05:30
-              </span>
-            </div>
-
-            {/* Private Mode Badge */}
-            <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold">
-              <Lock className="w-3 h-3 text-indigo-600" />
-              <span>Private Owner Session</span>
-            </div>
-
-            {/* Escrow Status Badge */}
-            <div className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#edf3fc] text-[#2864c5] border border-[#2864c5]/30 text-xs font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#2864c5]" />
-              <span>Nodal Escrow Active</span>
-            </div>
-
-            {/* Notifications */}
-            <button
-              className="relative p-2 rounded-lg hover:bg-gray-100 text-gray-600 transition-colors"
-              title="Notifications"
-            >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-indigo-600 rounded-full ring-2 ring-white"></span>
-            </button>
+        <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl border border-[#F5DCE8] bg-[#FFF7FA]">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold text-[#1E1B2E] truncate">
+              {user.name || "Super Admin"}
+            </p>
+            <p className="text-[10px] font-mono text-[#9488A6] truncate">
+              {currentTime ? `${currentTime} IST` : user.email}
+            </p>
           </div>
-        </header>
-
-        {/* Workspace Children */}
-        <div className="flex-1 min-w-0 bg-[#fafafc]">
-          {children}
+          <button
+            type="button"
+            onClick={() => logout()}
+            title="Sign Out"
+            className="tactile rounded-lg p-1.5 text-[#5B536E] hover:bg-rose-100 hover:text-[#BE185D] cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
     </div>
+  );
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="admin-editorial-pink flex min-h-screen w-full bg-rose-grid text-[#1E1B2E]">
+        {/* Desktop Persistent Sidebar (w-64) */}
+        <aside className="hidden lg:block w-64 shrink-0 bg-white border-r border-[#F5DCE8] sticky top-0 h-screen overflow-y-auto z-30">
+          {sidebarInner}
+        </aside>
+
+        {/* Mobile Drawer */}
+        {mobileNavOpen && (
+          <div
+            className="fixed inset-0 z-50 lg:hidden bg-[#1E1B2E]/40 backdrop-blur-xs flex"
+            onClick={() => setMobileNavOpen(false)}
+          >
+            <aside
+              className="w-68 max-w-[85vw] h-full bg-white border-r border-[#F5DCE8] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {sidebarInner}
+            </aside>
+          </div>
+        )}
+
+        {/* Main Workspace */}
+        <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
+          {/* Sticky Glassmorphic Topbar (h-16) */}
+          <header className="sticky top-0 z-20 min-h-16 bg-white/85 backdrop-blur-xl border-b border-[#F5DCE8] px-4 sm:px-7 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                aria-label="Open admin menu"
+                className="lg:hidden rounded-xl border border-[#F5DCE8] bg-white p-2 text-[#1E1B2E]"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg font-extrabold text-[#1E1B2E] tracking-tight truncate">
+                  {activeMeta.title}
+                </h1>
+                <p className="text-[11px] text-[#5B536E] truncate">
+                  {activeMeta.subtitle}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                className="tactile inline-flex items-center gap-2 rounded-xl border border-[#F5DCE8] bg-[#FFF7FA] hover:bg-[#FFF1F7] px-3 py-1.5 text-xs font-medium text-[#5B536E] cursor-pointer"
+              >
+                <Search className="w-3.5 h-3.5 text-[#EC4899]" />
+                <span className="hidden sm:inline">Jump / Action</span>
+                <kbd className="rounded-md border border-[#F5DCE8] bg-white px-1.5 py-0.5 text-[10px] font-mono text-[#9488A6]">
+                  ⌘K
+                </kbd>
+              </button>
+
+              <div className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-[#F5DCE8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1E1B2E]">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                <span>Super Admin</span>
+                <ChevronDown className="w-3.5 h-3.5 text-[#9488A6]" />
+              </div>
+
+              <Link
+                href="/admin/services?new=1"
+                className="tactile inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#EC4899] to-[#A855F7] px-3.5 py-2 text-xs font-bold text-white shadow-pink-glow"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">New Service</span>
+              </Link>
+            </div>
+          </header>
+
+          <main className="flex-1 min-w-0">{children}</main>
+        </div>
+
+        <AdminCommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+      </div>
+    </MotionConfig>
   );
 }

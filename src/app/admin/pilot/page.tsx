@@ -125,16 +125,16 @@ export default function PilotAcceptancePage() {
   return (
     <div className="space-y-6 pb-12">
       {/* 1. Header & Navigation Context */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#e7e7eb]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F5DCE8]">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold text-[#5145cd] bg-[#5145cd]/10 px-2.5 py-0.5 rounded-full font-mono uppercase tracking-wider">
+            <span className="text-[11px] font-bold text-[#EC4899] bg-[#EC4899]/10 px-2.5 py-0.5 rounded-full font-mono uppercase tracking-wider">
               PRD §22 • Phase P14 Acceptance
             </span>
             <span className="text-gray-300">•</span>
             <span className="text-xs text-gray-500">Controlled Pilot Review &amp; Metric Integrity</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b] tracking-tight font-heading mt-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1E1B2E] tracking-tight font-heading mt-1">
             Pilot Acceptance &amp; Launch Cohort Scorecard
           </h1>
         </div>
@@ -144,14 +144,14 @@ export default function PilotAcceptancePage() {
             type="button"
             onClick={fetchScorecard}
             disabled={isLoading}
-            className="px-3.5 py-2 rounded-xl bg-white border border-[#e7e7eb] text-xs font-bold text-[#1c1b1b] hover:bg-[#f6f3f2] flex items-center gap-1.5 transition-all shadow-xs"
+            className="px-3.5 py-2 rounded-xl bg-white border border-[#F5DCE8] text-xs font-bold text-[#1E1B2E] hover:bg-[#FFF7FA] flex items-center gap-1.5 transition-all shadow-xs"
           >
             <RotateCcw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
             <span>Refresh Audit</span>
           </button>
           <Link
             href="/admin/launch-gates"
-            className="px-3.5 py-2 rounded-xl bg-[#5145cd] text-white text-xs font-bold hover:bg-[#4337b9] flex items-center gap-1.5 transition-all shadow-xs"
+            className="px-3.5 py-2 rounded-xl bg-[#EC4899] text-white text-xs font-bold hover:bg-[#DB2777] flex items-center gap-1.5 transition-all shadow-xs"
           >
             <span>Launch Gates (9/9) →</span>
           </Link>
@@ -166,7 +166,7 @@ export default function PilotAcceptancePage() {
       )}
 
       {/* 2. Top Cohort Banner: 3 Official Launch Domains */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-[#1c1b1b] to-[#2c2b3b] text-white shadow-lg space-y-4">
+      <div className="p-5 rounded-2xl bg-gradient-to-r from-[#1E1B2E] to-[#2c2b3b] text-white shadow-lg space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <span className="text-[11px] font-mono text-emerald-400 font-bold uppercase tracking-wider">
@@ -202,7 +202,7 @@ export default function PilotAcceptancePage() {
       {/* 3. Four Core Pilot Questions Grid (PRD §22.2) */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-extrabold text-[#1c1b1b] font-heading">
+          <h3 className="text-base font-extrabold text-[#1E1B2E] font-heading">
             Statutory Pilot Acceptance Metric Gates (PRD §22.2)
           </h3>
           <span className="text-xs text-gray-500 font-mono">Real-Time Database Aggregation</span>
@@ -210,7 +210,7 @@ export default function PilotAcceptancePage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Question 1: Completion Rate */}
-          <div className="p-4 rounded-xl bg-white border border-[#e7e7eb] shadow-xs space-y-3">
+          <div className="p-4 rounded-xl bg-white border border-[#F5DCE8] shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-gray-500 uppercase tracking-wider font-mono">Q1: Bookings</span>
               {data?.metrics?.completion_rate?.passed ? (
@@ -224,7 +224,7 @@ export default function PilotAcceptancePage() {
               )}
             </div>
             <div>
-              <div className="text-2xl font-extrabold text-[#1c1b1b]">
+              <div className="text-2xl font-extrabold text-[#1E1B2E]">
                 {data?.metrics?.completion_rate?.value ?? 0}%
               </div>
               <span className="text-xs text-gray-500">Target: {data?.metrics?.completion_rate?.target || ">= 85.0%"}</span>
@@ -235,7 +235,7 @@ export default function PilotAcceptancePage() {
           </div>
 
           {/* Question 2: Deliverable SLA Compliance */}
-          <div className="p-4 rounded-xl bg-white border border-[#e7e7eb] shadow-xs space-y-3">
+          <div className="p-4 rounded-xl bg-white border border-[#F5DCE8] shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-gray-500 uppercase tracking-wider font-mono">Q2: 48h SLA</span>
               {data?.metrics?.sla_compliance?.passed ? (
@@ -249,7 +249,7 @@ export default function PilotAcceptancePage() {
               )}
             </div>
             <div>
-              <div className="text-2xl font-extrabold text-[#1c1b1b]">
+              <div className="text-2xl font-extrabold text-[#1E1B2E]">
                 {data?.metrics?.sla_compliance?.value ?? 0}%
               </div>
               <span className="text-xs text-gray-500">Target: {data?.metrics?.sla_compliance?.target || ">= 95.0%"}</span>
@@ -260,7 +260,7 @@ export default function PilotAcceptancePage() {
           </div>
 
           {/* Question 3: Dispute Rate */}
-          <div className="p-4 rounded-xl bg-white border border-[#e7e7eb] shadow-xs space-y-3">
+          <div className="p-4 rounded-xl bg-white border border-[#F5DCE8] shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-gray-500 uppercase tracking-wider font-mono">Q3: Disputes</span>
               {data?.metrics?.dispute_rate?.passed ? (
@@ -268,13 +268,13 @@ export default function PilotAcceptancePage() {
                   <Check className="w-3 h-3" /> Met
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#DB2777] bg-[#FFF1F7] px-2 py-0.5 rounded-full">
                   <Clock className="w-3 h-3" /> Monitored
                 </span>
               )}
             </div>
             <div>
-              <div className="text-2xl font-extrabold text-[#1c1b1b]">
+              <div className="text-2xl font-extrabold text-[#1E1B2E]">
                 {data?.metrics?.dispute_rate?.value ?? 0}%
               </div>
               <span className="text-xs text-gray-500">Target: {data?.metrics?.dispute_rate?.target || "< 5.0%"}</span>
@@ -285,7 +285,7 @@ export default function PilotAcceptancePage() {
           </div>
 
           {/* Question 4: Nodal Escrow Integrity */}
-          <div className="p-4 rounded-xl bg-white border border-[#e7e7eb] shadow-xs space-y-3">
+          <div className="p-4 rounded-xl bg-white border border-[#F5DCE8] shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-gray-500 uppercase tracking-wider font-mono">Q4: Escrow</span>
               {data?.metrics?.nodal_escrow_integrity?.passed ? (
@@ -299,7 +299,7 @@ export default function PilotAcceptancePage() {
               )}
             </div>
             <div>
-              <div className="text-2xl font-extrabold text-[#1c1b1b]">
+              <div className="text-2xl font-extrabold text-[#1E1B2E]">
                 {data?.metrics?.nodal_escrow_integrity?.violations ?? 0}
               </div>
               <span className="text-xs text-gray-500">Target: 0 Nodal Violations</span>
@@ -312,10 +312,10 @@ export default function PilotAcceptancePage() {
       </div>
 
       {/* 4. Unit Economics & Platform Margin (PRD §22.2, V-22) */}
-      <div className="bg-white rounded-2xl border border-[#e7e7eb] shadow-xs p-5 sm:p-6 space-y-4">
+      <div className="bg-white rounded-2xl border border-[#F5DCE8] shadow-xs p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div className="space-y-0.5">
-            <h3 className="text-base font-bold text-[#1c1b1b] font-heading">
+            <h3 className="text-base font-bold text-[#1E1B2E] font-heading">
               Unit Economics &amp; Nodal Cashflow Verification (PRD §22.2, V-22)
             </h3>
             <p className="text-xs text-gray-500">
@@ -328,16 +328,16 @@ export default function PilotAcceptancePage() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <div className="p-3.5 rounded-xl bg-[#f6f3f2] space-y-1">
+          <div className="p-3.5 rounded-xl bg-[#FFF7FA] space-y-1">
             <span className="text-[10px] uppercase font-bold text-gray-500 block">Gross Merchandise Value</span>
-            <span className="text-sm sm:text-base font-black text-[#1c1b1b] block">
+            <span className="text-sm sm:text-base font-black text-[#1E1B2E] block">
               {formatInr(data?.unit_economics_paise?.gmv_paise ?? 0)}
             </span>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100 space-y-1">
-            <span className="text-[10px] uppercase font-bold text-indigo-700 block">Nodal Escrow Held</span>
-            <span className="text-sm sm:text-base font-black text-[#3828b5] block">
+          <div className="p-3.5 rounded-xl bg-[#FFF1F7]/70 border border-[#FBCFE8] space-y-1">
+            <span className="text-[10px] uppercase font-bold text-[#DB2777] block">Nodal Escrow Held</span>
+            <span className="text-sm sm:text-base font-black text-[#EC4899] block">
               {formatInr(data?.unit_economics_paise?.escrow_held_paise ?? 0)}
             </span>
           </div>
@@ -349,21 +349,21 @@ export default function PilotAcceptancePage() {
             </span>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[#f6f3f2] space-y-1">
+          <div className="p-3.5 rounded-xl bg-[#FFF7FA] space-y-1">
             <span className="text-[10px] uppercase font-bold text-gray-500 block">Platform Net Cut</span>
-            <span className="text-sm sm:text-base font-black text-[#1c1b1b] block">
+            <span className="text-sm sm:text-base font-black text-[#1E1B2E] block">
               {formatInr(data?.unit_economics_paise?.platform_net_revenue_paise ?? 0)}
             </span>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[#f6f3f2] space-y-1">
+          <div className="p-3.5 rounded-xl bg-[#FFF7FA] space-y-1">
             <span className="text-[10px] uppercase font-bold text-gray-500 block">18% GST Remitted</span>
             <span className="text-sm sm:text-base font-black text-gray-700 block">
               {formatInr(data?.unit_economics_paise?.gst_remitted_paise ?? 0)}
             </span>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[#f6f3f2] space-y-1">
+          <div className="p-3.5 rounded-xl bg-[#FFF7FA] space-y-1">
             <span className="text-[10px] uppercase font-bold text-gray-500 block">10% TDS Withheld</span>
             <span className="text-sm sm:text-base font-black text-gray-700 block">
               {formatInr(data?.unit_economics_paise?.tds_withheld_paise ?? 0)}
@@ -373,13 +373,13 @@ export default function PilotAcceptancePage() {
       </div>
 
       {/* 5. Go / No-Go Decision Console (Implementation Plan P14 Exit Criteria 3) */}
-      <div className="bg-white rounded-2xl border border-[#e7e7eb] shadow-md p-6 space-y-5">
+      <div className="bg-white rounded-2xl border border-[#F5DCE8] shadow-md p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-wider text-[#5145cd] font-bold">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#EC4899] font-bold">
               Exit Criteria 3: Formal Pilot Decision Recording
             </span>
-            <h3 className="text-lg font-extrabold text-[#1c1b1b] font-heading mt-0.5">
+            <h3 className="text-lg font-extrabold text-[#1E1B2E] font-heading mt-0.5">
               Executive Go / No-Go Determination
             </h3>
           </div>
@@ -397,7 +397,7 @@ export default function PilotAcceptancePage() {
           </div>
         </div>
 
-        <p className="text-xs text-gray-600 leading-relaxed bg-[#f6f3f2] p-3.5 rounded-xl border border-gray-200">
+        <p className="text-xs text-gray-600 leading-relaxed bg-[#FFF7FA] p-3.5 rounded-xl border border-gray-200">
           <strong>Review Rationale:</strong> {data?.decision_evaluation?.rationale || "Awaiting audit verification"}
         </p>
 
@@ -498,7 +498,7 @@ export default function PilotAcceptancePage() {
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Unit economics verified across 3 domains. 48h SLA compliance at 100%. Recommending scale-up to 100 candidate cohort."
               rows={3}
-              className="w-full p-3 rounded-xl border border-[#e7e7eb] text-xs font-medium text-[#1c1b1b] focus:outline-none focus:ring-2 focus:ring-[#5145cd] bg-white"
+              className="w-full p-3 rounded-xl border border-[#F5DCE8] text-xs font-medium text-[#1E1B2E] focus:outline-none focus:ring-2 focus:ring-[#EC4899] bg-white"
             />
           </div>
 
@@ -506,7 +506,7 @@ export default function PilotAcceptancePage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-6 py-2.5 rounded-xl bg-[#5145cd] hover:bg-[#4337b9] text-white text-xs font-bold transition-all shadow-md flex items-center gap-2"
+              className="px-6 py-2.5 rounded-xl bg-[#EC4899] hover:bg-[#DB2777] text-white text-xs font-bold transition-all shadow-md flex items-center gap-2"
             >
               {isSubmitting ? <RotateCcw className="w-4 h-4 animate-spin" /> : <FileCheck className="w-4 h-4" />}
               <span>Record Executive Sign-Off Certificate</span>

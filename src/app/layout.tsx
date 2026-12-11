@@ -6,6 +6,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { AuthProvider } from "@/lib/auth-context";
 import { MotionProvider } from "@/components/ui/motion/MotionProvider";
+import { AgentationToolbar } from "@/components/dev/AgentationToolbar";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -63,6 +64,7 @@ export default function RootLayout({
             <React.Suspense fallback={null}>
               <Footer />
             </React.Suspense>
+            {process.env.NODE_ENV === "development" && <AgentationToolbar />}
           </AuthProvider>
         </MotionProvider>
       </body>

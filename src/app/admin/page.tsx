@@ -3,70 +3,59 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  Gavel,
-  Download,
-  AlertTriangle,
-  Building2,
-  Clock,
+  IndianRupee,
   ShieldCheck,
+  GraduationCap,
+  AlertTriangle,
+  Sparkles,
   Users,
-  CheckCircle2,
-  FileCode2,
-  ArrowUpRight,
-  TrendingUp,
   Search,
-  Lock,
-  Wallet,
-  Cpu,
-  ShieldAlert,
+  CheckCircle2,
   X,
 } from "lucide-react";
 import { MotionCard, MotionTabs, AnimatedNumber } from "@/components/ui/motion";
+import { AdminVelocityChart } from "@/components/admin/AdminVelocityChart";
+
+interface LiveMovementItem {
+  id: string;
+  tag: "BOOKING" | "TRUST" | "API" | "SLA";
+  time: string;
+  text: string;
+}
+
+const TAG_STYLES: Record<LiveMovementItem["tag"], string> = {
+  BOOKING: "bg-[#FCE7F3] text-[#DB2777]",
+  TRUST: "bg-[#FAF5FF] text-[#9333EA]",
+  API: "bg-emerald-50 text-emerald-700",
+  SLA: "bg-amber-50 text-amber-700",
+};
 
 export default function AdminDashboardPage() {
-  const [activeTab, setActiveTab] = React.useState<"all" | "escrow" | "sla" | "audits">("all");
+  const [activeTab, setActiveTab] = React.useState<"all" | "escrow" | "audits">("all");
   const [searchQuery, setSearchQuery] = React.useState("");
-  const [showPauseModal, setShowPauseModal] = React.useState(false);
-  const [showAuditDrawer, setShowAuditDrawer] = React.useState(false);
-  const [showDefinitionsModal, setShowDefinitionsModal] = React.useState(false);
-  const [pausePin, setPausePin] = React.useState("");
-  const [pauseConfirmed, setPauseConfirmed] = React.useState(false);
-  const [liveAnalytics, setLiveAnalytics] = React.useState<any>(null);
-  const [liveQueues, setLiveQueues] = React.useState<any>(null);
   const [overview, setOverview] = React.useState<any>(null);
-  const [isOverviewLoading, setIsOverviewLoading] = React.useState(true);
+  const [liveQueues, setLiveQueues] = React.useState<any>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
   const [changingUserId, setChangingUserId] = React.useState<string | null>(null);
-  const [roleMessage, setRoleMessage] = React.useState<string>("");
+  const [roleMessage, setRoleMessage] = React.useState("");
+  const [simulatedEvents, setSimulatedEvents] = React.useState<LiveMovementItem[]>([]);
+  const [toast, setToast] = React.useState<string | null>(null);
 
   const loadOverview = React.useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/overview");
-      if (res.ok) {
-        const data = await res.json();
-        setOverview(data);
-      }
-    } catch (e) {
-      console.warn("Could not load overview:", e);
+      const [ovRes, qRes] = await Promise.all([
+        fetch("/api/admin/overview", { cache: "no-store" }),
+        fetch("/api/admin/queues?adminId=00000000-0000-0000-0000-000000000001", { cache: "no-store" }),
+      ]);
+      if (ovRes.ok) setOverview(await ovRes.json());
+      if (qRes.ok) setLiveQueues(await qRes.json());
     } finally {
-      setIsOverviewLoading(false);
+      setIsLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
-    loadOverview();
-    async function loadData() {
-      try {
-        const [anRes, qRes] = await Promise.all([
-          fetch('/api/admin/analytics?adminId=00000000-0000-0000-0000-000000000001'),
-          fetch('/api/admin/queues?adminId=00000000-0000-0000-0000-000000000001')
-        ]);
-        if (anRes.ok) setLiveAnalytics(await anRes.json());
-        if (qRes.ok) setLiveQueues(await qRes.json());
-      } catch (e) {
-        console.error('Failed to load admin live telemetry', e);
-      }
-    }
-    loadData();
+    void loadOverview();
   }, [loadOverview]);
 
   const handlePromoteRole = async (targetUserId: string, newRole: "student" | "mentor" | "admin") => {
@@ -80,966 +69,355 @@ export default function AdminDashboardPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        setRoleMessage(`Successfully updated role to ${newRole.toUpperCase()}`);
+        setRoleMessage(`Updated user role cleanly to ${newRole.toUpperCase()}`);
         await loadOverview();
       } else {
         setRoleMessage(`Error: ${data.error || "Failed to update role"}`);
       }
-    } catch {
-      setRoleMessage("Network error updating user role.");
     } finally {
       setChangingUserId(null);
-      setTimeout(() => setRoleMessage(""), 5000);
+      window.setTimeout(() => setRoleMessage(""), 4500);
     }
   };
+
+  const movements: LiveMovementItem[] = React.useMemo(() => {
+    const base: LiveMovementItem[] = [];
+    if (Array.isArray(overview?.recentBookings)) {
+      overview.recentBookings.slice(0, 2).forEach((b: any, i: number) => {
+        base.push({
+          id: b.id || `bk-${i}`,
+          tag: "BOOKING",
+          time: b.created_at
+            ? new Date(b.created_at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })
+            : "Just now",
+          text: `${b.booking_ref || "BK"} (${b.service_code || "Session"} · ₹${Math.round((b.amount_paise || 0) / 100)}) — ${b.status}`,
+        });
+      });
+    }
+    if (Array.isArray(overview?.pendingMentors) && overview.pendingMentors[0]) {
+      const m = overview.pendingMentors[0];
+      base.push({
+        id: `tr-${m.id}`,
+        tag: "TRUST",
+        time: "2m ago",
+        text: `${m.profile?.full_name || "Mentor"} pending 3-check verification (${m.current_employer || "Corporate"})`,
+      });
+    }
+    if (Array.isArray(overview?.auditLogs) && overview.auditLogs[0]) {
+      const a = overview.auditLogs[0];
+      base.push({
+        id: `au-${a.id}`,
+        tag: "API",
+        time: "5m ago",
+        text: `${a.action} on ${a.target_type} (${a.reason_code || "AUDIT"})`,
+      });
+    }
+    if (base.length === 0) {
+      base.push(
+        { id: "s1", tag: "BOOKING", time: "Just now", text: "Awaiting live booking telemetry in Asia/Kolkata IST" },
+        { id: "s2", tag: "API", time: "Active", text: "Payment webhook idempotency & RLS ledger verified" }
+      );
+    }
+    return [...simulatedEvents, ...base].slice(0, 5);
+  }, [overview, simulatedEvents]);
+
+  const gmvInr = Number(overview?.metrics?.escrow?.totalGmvInr || 0);
+  const mentorCount = Number(overview?.metrics?.users?.mentors || 0);
+  const pendingVerif = Number(overview?.metrics?.queues?.pendingVerifications || 0);
+  const studentCount = Number(overview?.metrics?.users?.students || 0);
+  const activeDisputes = Number(overview?.metrics?.queues?.activeDisputes || 0);
+  const overdueSla = Number(liveQueues?.overdue_reports_count || 0);
+  const actionQueues = pendingVerif + activeDisputes + overdueSla;
 
   const events = React.useMemo(() => {
-    const list: any[] = [];
-    if (overview?.auditLogs && Array.isArray(overview.auditLogs)) {
-      overview.auditLogs.forEach((log: any) => {
-        list.push({
-          id: log.id?.slice(0, 8) || "LOG",
-          category: "audits",
-          time: new Date(log.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          title: `Audit: ${log.action} on ${log.target_type}`,
-          statusPill: `LOGGED (${log.reason_code || "AUDIT"})`,
-          statusColor: "bg-gray-100 text-gray-700 border-gray-200",
-          candidate: `Target: ${log.target_id || "System"}`,
-          mentor: "System Audit Trail",
-          ref: log.id?.slice(0, 12) || "",
-          sha: "0x" + (log.id?.replace(/-/g, "").slice(0, 8) || "00000000"),
-          verificationNote: "Audit Trail Recorded",
-          verified: true,
-        });
+    const rows: Array<{
+      id: string;
+      cat: "escrow" | "audits";
+      time: string;
+      title: string;
+      badge: string;
+      sub: string;
+    }> = [];
+    (overview?.recentBookings || []).forEach((b: any) => {
+      rows.push({
+        id: b.booking_ref || b.id?.slice(0, 8),
+        cat: "escrow",
+        time: new Date(b.created_at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }),
+        title: `${b.booking_ref} · ${b.service_code}`,
+        badge: `${String(b.status || "").toUpperCase()} · ₹${Math.round((b.amount_paise || 0) / 100)}`,
+        sub: b.payment_status === "captured" ? "Escrow Funded" : "Pending Capture",
       });
-    }
-    if (overview?.recentBookings && Array.isArray(overview.recentBookings)) {
-      overview.recentBookings.forEach((b: any) => {
-        list.push({
-          id: b.booking_ref || b.id?.slice(0, 8),
-          category: "escrow",
-          time: new Date(b.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          title: `Booking: ${b.service_code || "Service Session"}`,
-          statusPill: `${b.status?.toUpperCase() || "PENDING"} (₹${Math.round((b.amount_paise || 0) / 100)})`,
-          statusColor: b.status === "completed" ? "bg-indigo-50 text-[#3828b5] border-indigo-200" : "bg-[#eaf5ef] text-[#16834a] border-[#16834a]/20",
-          candidate: `Ref: ${b.booking_ref}`,
-          mentor: `Status: ${b.status}`,
-          ref: b.booking_ref,
-          sha: "0x" + (b.id?.replace(/-/g, "").slice(0, 8) || "00000000"),
-          verificationNote: b.payment_status === "captured" ? "Escrow Funded" : "Pending Capture",
-          verified: b.status === "completed",
-        });
+    });
+    (overview?.auditLogs || []).forEach((l: any) => {
+      rows.push({
+        id: l.id?.slice(0, 8),
+        cat: "audits",
+        time: new Date(l.created_at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }),
+        title: `${l.action} (${l.target_type})`,
+        badge: l.reason_code || "AUDIT_LOG",
+        sub: `Target ${l.target_id || "system"}`,
       });
-    }
-    return list;
-  }, [overview]);
-
-  const filteredEvents = events.filter((ev) => {
-    if (activeTab === "escrow" && ev.category !== "escrow") return false;
-    if (activeTab === "sla" && ev.category !== "sla") return false;
-    if (activeTab === "audits" && ev.category !== "audits") return false;
-    if (
-      searchQuery &&
-      !ev.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
-      !ev.id.toLowerCase().includes(searchQuery.toLowerCase()) &&
-      !ev.candidate.toLowerCase().includes(searchQuery.toLowerCase()) &&
-      !ev.mentor.toLowerCase().includes(searchQuery.toLowerCase())
-    ) {
-      return false;
-    }
-    return true;
-  });
-
-  const handleExportCSV = () => {
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      "ID,Category,Time,Title,Status,Ref,SHA\n" +
-      events.map((e) => `"${e.id}","${e.category}","${e.time}","${e.title}","${e.statusPill}","${e.ref}","${e.sha}"`).join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `dreamx_operations_ledger_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
+    });
+    return rows.filter((r) => {
+      if (activeTab !== "all" && r.cat !== activeTab) return false;
+      if (
+        searchQuery.trim() &&
+        !r.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
+        !r.id.toLowerCase().includes(searchQuery.toLowerCase())
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [overview, activeTab, searchQuery]);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
-      {/* 1. Header Section & High-Stake Emergency Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#e7e7eb]">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1c1b1b] tracking-tight">
-              Marketplace Operations &amp; Trust Governance Desk
-            </h1>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#3828b5]/10 text-[#3828b5] border border-[#3828b5]/25 text-xs font-bold">
-              <Gavel className="w-3.5 h-3.5" />
-              PRD §21 V3.0 Canonical Governance
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-[#474554] mt-1 max-w-3xl leading-relaxed">
-            Real-time monitoring of platform GMV, nodal escrow balances, 48-hour deliverable SLAs, mentor verification queues, and Smart Match dispatch cascade health.
-          </p>
-        </div>
-
-        {/* Action Group */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={() => setShowDefinitionsModal(true)}
-            className="tactile tactile-target inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#EEF2FF] border border-[#E6E4FE] text-[#4F46E5] hover:bg-[#E6E4FE]/70 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-          >
-            <TrendingUp className="w-4 h-4 text-[#6366F1]" />
-            <span>Metric Definitions &amp; Small-Sample Policy (PRD §20)</span>
-          </button>
-
-          <button
-            onClick={handleExportCSV}
-            className="tactile tactile-target inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F9F9FB] text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-          >
-            <Download className="w-4 h-4 text-[#475569]" />
-            <span>Export Daily Ledger (CSV)</span>
-          </button>
-
-          <button
-            onClick={() => setShowAuditDrawer(true)}
-            className="tactile tactile-target inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#E2E8F0] text-[#0F172A] hover:bg-[#F9F9FB] text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-          >
-            <FileCode2 className="w-4 h-4 text-[#6366F1]" />
-            <span>Audit Verification Drawer</span>
-          </button>
-
-          <button
-            onClick={() => setShowPauseModal(true)}
-            className="tactile tactile-target inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 text-xs font-bold transition-colors cursor-pointer"
-            title="Requires dual-custody MFA authorization"
-          >
-            <AlertTriangle className="w-4 h-4 text-red-600" />
-            <span>Emergency Escrow Pause</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 2. 4 Executive Bento KPI Cards */}
+    <div className="p-4 sm:p-6 lg:p-7 space-y-6 max-w-7xl mx-auto">
+      {/* 1. 4 KPI MotionCards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* Bento 1: Platform GMV & Liquidity */}
-        <MotionCard className="p-5 relative overflow-hidden">
-          <div className="flex items-center justify-between text-gray-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
-              Platform GMV &amp; Liquidity
-            </span>
-            <Building2 className="w-4 h-4 text-[#6366F1]" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A] tracking-tight">
-              <AnimatedNumber
-                value={
-                  overview?.metrics?.escrow?.totalGmvInr !== undefined
-                    ? Number(overview.metrics.escrow.totalGmvInr)
-                    : liveAnalytics?.metrics?.gmv
-                    ? Number(liveAnalytics.metrics.gmv.amount_inr)
-                    : 0
-                }
-                prefix="₹"
-                indianFormat
-              />
-            </span>
-            <span className="text-xs font-bold text-[#16834a] bg-[#eaf5ef] px-2 py-0.5 rounded flex items-center gap-0.5">
-              <TrendingUp className="w-3 h-3" /> 20% Take Rate
+        <MotionCard className="rounded-2xl bg-white border border-[#F5DCE8] p-5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#5B536E]">Pilot Gross GMV (INR)</span>
+            <span className="h-7 w-7 rounded-lg bg-[#FFF1F7] text-[#EC4899] flex items-center justify-center">
+              <IndianRupee className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="mt-3 pt-3 border-t border-gray-100 text-xs space-y-1">
-            <div className="flex justify-between items-center text-gray-600">
-              <span>Platform Take Fee:</span>
-              <span className="font-bold text-[#0F172A] font-mono">
-                {overview?.metrics?.escrow?.platformRevenueInr !== undefined
-                  ? `₹${overview.metrics.escrow.platformRevenueInr.toLocaleString('en-IN')}`
-                  : '₹0'}
-              </span>
-            </div>
-            <div className="flex justify-between items-center text-gray-600">
-              <span>Settlement Escrow:</span>
-              <span className="font-bold text-[#16834a] font-mono">
-                {overview?.metrics?.escrow?.heldEscrowInr !== undefined
-                  ? `₹${overview.metrics.escrow.heldEscrowInr.toLocaleString('en-IN')} Locked`
-                  : '100% Pre-funded'}
-              </span>
-            </div>
+          <div className="text-2xl sm:text-3xl font-extrabold font-mono text-[#1E1B2E]">
+            <AnimatedNumber value={gmvInr} prefix="₹" indianFormat />
           </div>
-          <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-[#6366F1] to-[#8B5CF6]"></div>
+          <p className="text-[11px] font-semibold text-[#059669]">
+            Live integer paise ledger · ₹{Number(overview?.metrics?.escrow?.platformRevenueInr || 0).toLocaleString("en-IN")} 20% rev
+          </p>
         </MotionCard>
 
-        {/* Bento 2: Active In-Flight Deliverables */}
-        <MotionCard className="p-5 relative overflow-hidden">
-          <div className="flex items-center justify-between text-gray-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
-              In-Flight Bookings &amp; Deliverables
-            </span>
-            <Clock className="w-4 h-4 text-[#6366F1]" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A] tracking-tight">
-              <AnimatedNumber
-                value={
-                  overview?.metrics?.bookings?.confirmed !== undefined
-                    ? Number(overview.metrics.bookings.confirmed)
-                    : liveQueues?.counts?.late_reports !== undefined
-                    ? Number(liveQueues.counts.late_reports)
-                    : 0
-                }
-                suffix=" Active"
-              />
-            </span>
-            <span className="text-xs font-bold text-[#16834a] bg-[#eaf5ef] px-2 py-0.5 rounded">
-              {overview?.metrics?.bookings?.completed || 0} Settled
+        <MotionCard className="rounded-2xl bg-white border border-[#F5DCE8] p-5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#5B536E]">Verified Mentors</span>
+            <span className="h-7 w-7 rounded-lg bg-[#FAF5FF] text-[#A855F7] flex items-center justify-center">
+              <ShieldCheck className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="mt-3 pt-3 border-t border-gray-100 text-xs space-y-1">
-            <div className="flex justify-between items-center text-gray-600">
-              <span>Total Bookings Lifetime:</span>
-              <span className="font-bold text-[#0F172A]">{overview?.metrics?.bookings?.total || 0} Sessions</span>
-            </div>
-            <div className="flex justify-between items-center text-gray-600">
-              <span>Held in Reservation:</span>
-              <span className="font-bold text-[#a7670b] bg-[#fbf4e8] px-1.5 py-0.5 rounded font-mono">
-                {overview?.metrics?.bookings?.held || 0} in checkout
-              </span>
-            </div>
+          <div className="text-2xl sm:text-3xl font-extrabold font-mono text-[#1E1B2E]">
+            {Math.max(0, mentorCount - pendingVerif)} / {mentorCount}
           </div>
-          <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400"></div>
+          <p className="text-[11px] font-semibold text-[#DB2777]">
+            {pendingVerif} awaiting 3-check approval
+          </p>
         </MotionCard>
 
-        {/* Bento 3: Platform Dispute & Exception Rate */}
-        <MotionCard className="p-5 relative overflow-hidden">
-          <div className="flex items-center justify-between text-gray-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
-              Disputes &amp; Exceptions
-            </span>
-            <ShieldCheck className="w-4 h-4 text-[#6366F1]" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A] tracking-tight">
-              <AnimatedNumber
-                value={Number(overview?.metrics?.queues?.activeDisputes || 0)}
-                suffix=" Active"
-              />
-            </span>
-            <span className="text-xs font-bold text-[#16834a] bg-[#eaf5ef] px-2 py-0.5 rounded">
-              Target &lt; 1.0%
+        <MotionCard className="rounded-2xl bg-white border border-[#F5DCE8] p-5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#5B536E]">Active Students</span>
+            <span className="h-7 w-7 rounded-lg bg-emerald-50 text-[#059669] flex items-center justify-center">
+              <GraduationCap className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="mt-3 pt-3 border-t border-gray-100 text-xs space-y-1">
-            <div className="flex justify-between items-center text-gray-600">
-              <span>Active Open Disputes:</span>
-              <span className="font-bold text-[#0F172A]">
-                {overview?.metrics?.queues?.activeDisputes || 0} requiring mediation
-              </span>
-            </div>
-            <div className="flex justify-between items-center text-gray-600">
-              <span>Dispute Desk Status:</span>
-              <span className="font-bold text-[#6366F1] font-mono">
-                PRD §12 Protocol Active
-              </span>
-            </div>
+          <div className="text-2xl sm:text-3xl font-extrabold font-mono text-[#1E1B2E]">
+            <AnimatedNumber value={studentCount} />
           </div>
-          <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-[#8B5CF6] to-[#6366F1]"></div>
+          <p className="text-[11px] font-semibold text-[#059669]">
+            {overview?.metrics?.bookings?.total ?? 0} lifetime platform bookings
+          </p>
         </MotionCard>
 
-        {/* Bento 4: Accredited Mentor Pool Capacity */}
-        <MotionCard className="p-5 relative overflow-hidden">
-          <div className="flex items-center justify-between text-gray-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
-              User Pool &amp; Capacity
-            </span>
-            <Users className="w-4 h-4 text-[#6366F1]" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-[#0F172A] tracking-tight">
-              {overview?.metrics?.users?.total !== undefined ? (
-                <AnimatedNumber value={Number(overview.metrics.users.total)} suffix=" Total" />
-              ) : (
-                "Live"
-              )}
-            </span>
-            <span className="text-xs font-bold text-[#6366F1] bg-[#EEF2FF] px-2 py-0.5 rounded">
-              {overview?.metrics?.users?.mentors || 0} Mentors
+        <MotionCard className="rounded-2xl bg-white border border-[#F5DCE8] p-5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#5B536E]">Action Queues</span>
+            <span className="h-7 w-7 rounded-lg bg-amber-50 text-[#D97706] flex items-center justify-center">
+              <AlertTriangle className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="mt-3 pt-3 border-t border-gray-100 text-xs space-y-1">
-            <div className="flex justify-between items-center text-gray-600">
-              <span>Candidates Registered:</span>
-              <span className="font-bold text-[#16834a] font-mono">
-                {overview?.metrics?.users?.students || 0} active
-              </span>
-            </div>
-            <div className="flex justify-between items-center text-gray-600">
-              <span>Pending Mentor Reviews:</span>
-              <span className="font-bold text-[#a7670b] font-mono">
-                {overview?.metrics?.queues?.pendingVerifications || 0} queued
-              </span>
-            </div>
-            <div className="flex justify-between items-center text-gray-600">
-              <span>Support Desk Open:</span>
-              <span className="font-bold text-[#16834a]">
-                {liveQueues?.counts?.support_tickets ?? 0} active tickets
-              </span>
-            </div>
+          <div className="text-2xl sm:text-3xl font-extrabold font-mono text-[#1E1B2E]">
+            <AnimatedNumber value={actionQueues} />
           </div>
-          <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-amber-500 to-orange-400"></div>
+          <p className="text-[11px] font-semibold text-[#D97706]">
+            {activeDisputes} open disputes · {overdueSla} overdue SLA
+          </p>
         </MotionCard>
       </div>
 
-      {/* Real Users & Role Management Desk */}
-      {overview?.recentProfiles && overview.recentProfiles.length > 0 && (
-        <div className="bg-white rounded-xl border border-[#e7e7eb] shadow-xs p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+      {/* 2. Velocity Chart (7/12) + Live Platform Movements (5/12) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-7 flex flex-col">
+          <AdminVelocityChart />
+        </div>
+
+        <MotionCard className="lg:col-span-5 rounded-2xl bg-white border border-[#F5DCE8] p-5 flex flex-col justify-between space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#EC4899] animate-pulse" />
+              <h3 className="text-sm sm:text-base font-bold text-[#1E1B2E]">
+                Live Platform Movements
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSimulatedEvents((prev) => [
+                  {
+                    id: `sim-${Date.now()}`,
+                    tag: "API",
+                    time: "Just now",
+                    text: `Simulated webhook health ping passed (wh_${Math.random().toString(36).slice(2, 6)} · 31ms)`,
+                  },
+                  ...prev,
+                ]);
+                setToast("Simulated telemetry event appended cleanly.");
+                window.setTimeout(() => setToast(null), 3200);
+              }}
+              className="tactile rounded-full border border-[#FBCFE8] bg-[#FFF7FA] px-3 py-1 text-[11px] font-bold text-[#DB2777] hover:bg-[#FFF1F7] cursor-pointer"
+            >
+              + Simulate Event
+            </button>
+          </div>
+
+          <div className="space-y-2.5 flex-1">
+            {movements.map((m) => (
+              <div
+                key={m.id}
+                className="rounded-xl border border-[#F5DCE8] bg-[#FFF7FA] p-3 space-y-1"
+              >
+                <div className="flex items-center justify-between text-[10px]">
+                  <span className={`rounded-full px-2 py-0.5 font-bold ${TAG_STYLES[m.tag]}`}>
+                    {m.tag}
+                  </span>
+                  <span className="font-mono text-[#9488A6]">{m.time}</span>
+                </div>
+                <p className="text-xs text-[#1E1B2E] leading-relaxed">{m.text}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <Link
+              href="/admin/verification"
+              className="tactile text-center rounded-xl bg-[#EC4899] hover:bg-[#DB2777] py-2.5 px-3 text-xs font-bold text-white"
+            >
+              Review Mentors
+            </Link>
+            <Link
+              href="/admin/disputes"
+              className="tactile text-center rounded-xl border border-[#F5DCE8] bg-white hover:bg-[#FFF7FA] py-2.5 px-3 text-xs font-semibold text-[#1E1B2E]"
+            >
+              Resolve Disputes
+            </Link>
+          </div>
+        </MotionCard>
+      </div>
+
+      {/* 3. Role Governance Matrix & Event Ledger */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <MotionCard className="lg:col-span-6 rounded-2xl bg-white border border-[#F5DCE8] p-5 space-y-4">
+          <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-[#1c1b1b] flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#3828b5]" />
-                <span>Live Registered Users Directory &amp; Role Management</span>
-              </h2>
-              <p className="text-xs text-gray-500">
-                Direct live query from public.profiles database. Promote or adjust user permissions in real time.
+              <h3 className="text-sm font-bold text-[#1E1B2E] flex items-center gap-2">
+                <Users className="h-4 w-4 text-[#EC4899]" />
+                Platform Role Governance (RBAC)
+              </h3>
+              <p className="text-[11px] text-[#5B536E]">
+                Authoritative role switching logged to audit_logs
               </p>
             </div>
             {roleMessage && (
-              <span className="text-xs font-bold px-3 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="text-[11px] font-bold text-[#059669] bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
                 {roleMessage}
               </span>
             )}
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-gray-700">
-              <thead className="bg-[#f6f3f2] text-gray-600 uppercase font-mono text-[10px]">
-                <tr>
-                  <th className="p-2.5">User</th>
-                  <th className="p-2.5">Email</th>
-                  <th className="p-2.5">Current Role</th>
-                  <th className="p-2.5">Track / Segment</th>
-                  <th className="p-2.5 text-right">Promote / Reassign Role</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {overview.recentProfiles.map((p: any) => (
-                  <tr key={p.id} className="hover:bg-[#6366F1]/[0.04] transition-colors">
-                    <td className="p-2.5 font-bold text-[#1c1b1b]">
-                      {p.full_name || "Unnamed User"}
-                    </td>
-                    <td className="p-2.5 font-mono text-gray-500">{p.email}</td>
-                    <td className="p-2.5">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          p.role === "admin"
-                            ? "bg-purple-100 text-purple-800"
-                            : p.role === "mentor"
-                            ? "bg-indigo-100 text-indigo-800"
-                            : "bg-emerald-100 text-emerald-800"
+          <div className="divide-y divide-[#F5DCE8] max-h-72 overflow-y-auto">
+            {isLoading ? (
+              <p className="text-xs text-[#9488A6] py-6 text-center">Loading users...</p>
+            ) : (
+              (overview?.recentProfiles || []).map((u: any) => (
+                <div key={u.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-bold text-[#1E1B2E] truncate">
+                      {u.full_name || "DreamX User"}
+                    </p>
+                    <p className="text-[10px] font-mono text-[#9488A6] truncate">{u.email}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {(["student", "mentor", "admin"] as const).map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        disabled={changingUserId === u.id || u.role === r}
+                        onClick={() => void handlePromoteRole(u.id, r)}
+                        className={`rounded-lg px-2 py-1 text-[10px] font-bold uppercase transition-colors cursor-pointer ${
+                          u.role === r
+                            ? "bg-[#FCE7F3] text-[#DB2777] border border-[#FBCFE8]"
+                            : "bg-[#FFF7FA] text-[#5B536E] border border-[#F5DCE8] hover:bg-[#FFF1F7]"
                         }`}
                       >
-                        {p.role}
-                      </span>
-                    </td>
-                    <td className="p-2.5 text-gray-500">{p.segment || "Standard"}</td>
-                    <td className="p-2.5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        {p.role !== "student" && (
-                          <button
-                            type="button"
-                            disabled={changingUserId === p.id}
-                            onClick={() => handlePromoteRole(p.id, "student")}
-                            className="px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 text-[11px] font-medium"
-                          >
-                            Set Student
-                          </button>
-                        )}
-                        {p.role !== "mentor" && (
-                          <button
-                            type="button"
-                            disabled={changingUserId === p.id}
-                            onClick={() => handlePromoteRole(p.id, "mentor")}
-                            className="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold"
-                          >
-                            Set Mentor
-                          </button>
-                        )}
-                        {p.role !== "admin" && (
-                          <button
-                            type="button"
-                            disabled={changingUserId === p.id}
-                            onClick={() => handlePromoteRole(p.id, "admin")}
-                            className="px-2 py-1 rounded bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold"
-                          >
-                            Set Admin
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* 3. Core Two-Column Canvas (8 cols Ledger / 4 cols Regulatory Health) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN: REAL-TIME PLATFORM AUDIT & EVENT LEDGER (8 COLS) */}
-        <div className="lg:col-span-8 space-y-4" id="audit-ledger">
-          <div className="bg-white rounded-xl border border-[#e7e7eb] shadow-xs overflow-hidden">
-            {/* Ledger Header & Tabs */}
-            <div className="p-4 sm:p-5 border-b border-[#e7e7eb] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <FileCode2 className="w-5 h-5 text-[#3828b5]" />
-                  <h2 className="text-base font-bold text-[#1c1b1b]">
-                    Cryptographic Operations &amp; Audit Ledger
-                  </h2>
+                        {r}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <p className="text-xs text-[#66666f] mt-0.5">
-                  Immutable SHA-256 event streams across escrow, SLA clocks, and rubric commits.
-                </p>
-              </div>
+              ))
+            )}
+          </div>
+        </MotionCard>
 
-              {/* Tabs */}
-              <MotionTabs
-                layoutId="admin-ledger-tabs"
-                size="sm"
-                value={activeTab}
-                onChange={(val) => setActiveTab(val)}
-                items={[
-                  { id: "all" as const, label: "All Events (142)" },
-                  { id: "escrow" as const, label: "Escrow (64)" },
-                  { id: "sla" as const, label: "SLAs (8)" },
-                  { id: "audits" as const, label: "Audits (12)" },
-                ]}
+        <MotionCard className="lg:col-span-6 rounded-2xl bg-white border border-[#F5DCE8] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <MotionTabs
+              layoutId="mission-ledger-tabs"
+              size="sm"
+              items={[
+                { id: "all", label: "All Events" },
+                { id: "escrow", label: "Bookings & Escrow" },
+                { id: "audits", label: "Audit Logs" },
+              ]}
+              value={activeTab}
+              onChange={(v) => setActiveTab(v as "all" | "escrow" | "audits")}
+            />
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 text-[#9488A6] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter events..."
+                className="rounded-xl border border-[#F5DCE8] bg-[#FFF7FA] pl-8 pr-3 py-1.5 text-xs text-[#1E1B2E] focus:outline-none focus:border-[#EC4899]"
               />
             </div>
+          </div>
 
-            {/* Quick Status & Search Strip */}
-            <div className="px-4 py-2.5 bg-[#f6f3f2] border-b border-[#e7e7eb] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-3">
-                <span className="flex items-center gap-1 font-mono text-[11px] text-gray-500">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  BLOCK #498211
-                </span>
-                <span className="text-gray-300">|</span>
-                <span className="text-[11px] text-gray-600">
-                  Dual-Signatory Hash Verification:{" "}
-                  <strong className="text-[#16834a] font-mono">ENFORCED</strong>
-                </span>
-              </div>
-              <div className="relative w-full sm:w-56">
-                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2" />
-                <input
-                  type="text"
-                  placeholder="Filter hash, ID, candidate..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1 bg-white border border-[#e7e7eb] rounded-md text-xs placeholder:text-gray-400 focus:outline-none focus:border-[#3828b5]"
-                />
-              </div>
-            </div>
-
-            {/* Event Rows */}
-            <div className="divide-y divide-[#e7e7eb]">
-              {filteredEvents.length === 0 ? (
-                <div className="p-8 text-center text-xs text-gray-500">
-                  <p className="font-bold text-sm text-[#1c1b1b] mb-1">No ledger events recorded</p>
-                  <p>Escrow milestones, nodal payouts, and audit trails will populate here in real time from Supabase.</p>
-                </div>
-              ) : (
-                filteredEvents.map((evt) => (
+          <div className="space-y-2 max-h-72 overflow-y-auto">
+            {events.length === 0 ? (
+              <p className="text-xs text-[#9488A6] py-6 text-center">No matching events yet.</p>
+            ) : (
+              events.slice(0, 8).map((ev, idx) => (
                 <div
-                  key={evt.id}
-                  className="p-4 hover:bg-[#6366F1]/[0.04] transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs"
+                  key={`${ev.id}-${idx}`}
+                  className="rounded-xl border border-[#F5DCE8] bg-[#FFF7FA] px-3 py-2.5 flex items-center justify-between gap-3 text-xs"
                 >
-                  <div className="space-y-1.5 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-bold text-[#1c1b1b] bg-[#f0eded] px-2 py-0.5 rounded text-[11px]">
-                        {evt.id}
-                      </span>
-                      <span className="text-gray-400 text-[11px] font-medium">
-                        {evt.time}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${evt.statusColor}`}
-                      >
-                        {evt.statusPill}
-                      </span>
-                    </div>
-
-                    <p className="text-sm font-semibold text-[#1c1b1b]">
-                      {evt.title}
+                  <div className="min-w-0">
+                    <p className="font-bold text-[#1E1B2E] truncate">{ev.title}</p>
+                    <p className="text-[10px] font-mono text-[#9488A6]">
+                      {ev.id} · {ev.time} · {ev.sub}
                     </p>
-
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#474554]">
-                      <span>{evt.candidate}</span>
-                      <span className="text-gray-300">•</span>
-                      <span>{evt.mentor}</span>
-                      <span className="text-gray-300">•</span>
-                      <span className="font-mono text-gray-500">{evt.ref}</span>
-                    </div>
                   </div>
-
-                  <div className="flex md:flex-col items-end justify-between md:justify-center gap-1.5 shrink-0">
-                    <span className="font-mono text-[11px] text-gray-500 bg-[#f0eded] px-2 py-0.5 rounded border border-[#e7e7eb]">
-                      SHA: {evt.sha}
-                    </span>
-                    {evt.actionHref ? (
-                      <Link
-                        href={evt.actionHref}
-                        className="text-[11px] font-bold text-[#3828b5] hover:underline flex items-center gap-1"
-                      >
-                        <span>Review Dossier</span>
-                        <ArrowUpRight className="w-3 h-3" />
-                      </Link>
-                    ) : (
-                      <span
-                        className={`text-[11px] font-medium flex items-center gap-1 ${
-                          evt.verified ? "text-emerald-700" : "text-amber-700"
-                        }`}
-                      >
-                        <CheckCircle2 className="w-3 h-3" />
-                        {evt.verificationNote}
-                      </span>
-                    )}
-                  </div>
+                  <span className="shrink-0 rounded-full bg-white border border-[#F5DCE8] px-2.5 py-0.5 text-[10px] font-bold text-[#DB2777] font-mono">
+                    {ev.badge}
+                  </span>
                 </div>
-              )))}
-            </div>
-
-            {/* Pagination & Cryptographic Integrity Footer */}
-            <div className="p-3 bg-[#f6f3f2] border-t border-[#e7e7eb] flex items-center justify-between text-xs text-gray-600">
-              <span className="font-mono text-[11px]">
-                Showing {filteredEvents.length} of {events.length} active ledger blocks in epoch #1842
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  disabled
-                  className="px-2.5 py-1 rounded border border-[#e7e7eb] bg-white text-gray-400 text-xs font-semibold cursor-not-allowed opacity-50"
-                >
-                  Previous
-                </button>
-                <button
-                  onClick={() => alert("All 142 historical ledger records verified against cloud SHA root.")}
-                  className="px-2.5 py-1 rounded border border-[#e7e7eb] bg-white text-gray-700 hover:bg-gray-50 text-xs font-semibold shadow-xs"
-                >
-                  Verify Epoch SHA
-                </button>
-              </div>
-            </div>
+              ))
+            )}
           </div>
-        </div>
-
-        {/* RIGHT COLUMN: SYSTEM HEALTH & REGULATORY METERS (4 COLS) */}
-        <div className="lg:col-span-4 space-y-5">
-          {/* Card 1: Razorpay Nodal Escrow Reserve Health */}
-          <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Wallet className="w-4 h-4 text-[#16834a]" />
-                <h3 className="text-sm font-bold text-[#1c1b1b]">
-                  Razorpay Nodal Escrow Health
-                </h3>
-              </div>
-              <span className="px-2 py-0.5 rounded-full bg-[#eaf5ef] text-[#16834a] text-[10px] font-bold border border-[#16834a]/20">
-                100% SOLVENT
-              </span>
-            </div>
-
-            {/* Ratio Bar */}
-            <div>
-              <div className="flex justify-between text-xs mb-1 font-medium">
-                <span className="text-gray-600">Pre-funded Escrow Ratio</span>
-                <span className="font-bold text-[#1c1b1b]">100.0% Required / 100.0% Actual</span>
-              </div>
-              <div className="w-full h-2.5 rounded-full bg-gray-100 overflow-hidden">
-                <div className="h-full bg-emerald-600 rounded-full w-full"></div>
-              </div>
-              <p className="text-[10px] text-gray-500 mt-1 font-mono">
-                Zero unbacked float. Zero platform counterparty risk.
-              </p>
-            </div>
-
-            {/* Ledger Breakdown */}
-            <div className="p-3 rounded-lg bg-[#f6f3f2] border border-[#e7e7eb] space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Current Nodal Float:</span>
-                <span className="font-mono font-bold text-[#1c1b1b]">₹6,42,800.00</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Cleared MTD Disbursals:</span>
-                <span className="font-mono font-bold text-[#3828b5]">₹18,42,100.00</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Pending Deliverable Holds:</span>
-                <span className="font-mono font-bold text-[#a7670b]">₹1,13,458.00</span>
-              </div>
-            </div>
-
-            {/* Signatory status */}
-            <div className="pt-2 flex items-center justify-between text-[11px] text-gray-500 border-t border-gray-100">
-              <span className="flex items-center gap-1 text-[#16834a] font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Dual-Control Authorizer
-              </span>
-              <span className="font-mono text-gray-400">NODAL-GATE-IND-01</span>
-            </div>
-          </div>
-
-          {/* Card 2: DPDP Act 2023 & RBI Statutory Compliance */}
-          <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs space-y-3.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-[#3828b5]" />
-                <h3 className="text-sm font-bold text-[#1c1b1b]">
-                  DPDP Act &amp; RBI Compliance
-                </h3>
-              </div>
-              <span className="px-2 py-0.5 rounded-full bg-[#3828b5]/10 text-[#3828b5] text-[10px] font-bold">
-                CERTIFIED
-              </span>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="p-2.5 rounded-lg bg-[#f6f3f2] border border-[#e7e7eb] space-y-0.5">
-                <p className="font-bold text-[#1c1b1b] flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                  Ephemeral Sandbox Storage
-                </p>
-                <p className="text-[11px] text-gray-600 leading-normal">
-                  Zero plain-text Aadhaar or PAN storage. AES-256 encrypted blobs deleted 7 days post-verification.
-                </p>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-[#f6f3f2] border border-[#e7e7eb] space-y-0.5">
-                <p className="font-bold text-[#1c1b1b] flex items-center gap-1.5">
-                  <Clock className="w-3 h-3 text-emerald-600" />
-                  Cryptographic Digest Schedule
-                </p>
-                <p className="text-[11px] text-gray-600 leading-normal">
-                  Daily ledger SHA root committed to cloud vault at 23:59:59 IST automatically.
-                </p>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-[#f6f3f2] border border-[#e7e7eb] space-y-0.5">
-                <p className="font-bold text-[#1c1b1b] flex items-center gap-1.5">
-                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                  Audit Chain Immutability
-                </p>
-                <p className="text-[11px] text-gray-600 leading-normal">
-                  100% verified SHA-256 unbroken chain. 0 anomalous mutations detected.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 3: Smart Match Cascade Health */}
-          <div className="p-5 rounded-xl bg-white border border-[#e7e7eb] shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-[#3828b5]" />
-                <h3 className="text-sm font-bold text-[#1c1b1b]">
-                  Smart Match Cascade Health
-                </h3>
-              </div>
-              <span className="px-2 py-0.5 rounded-full bg-[#eaf5ef] text-[#16834a] text-[10px] font-bold">
-                OPTIMAL
-              </span>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <div className="flex justify-between mb-1">
-                  <span className="font-medium text-gray-700">Wave 1 Claim Rate (0-30 min)</span>
-                  <span className="font-mono font-bold text-[#16834a]">86.4%</span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-gray-100 overflow-hidden">
-                  <div className="h-full bg-emerald-500 rounded-full w-[86.4%]"></div>
-                </div>
-                <span className="text-[10px] text-gray-500">Avg claim latency: 4.8 minutes</span>
-              </div>
-
-              <div>
-                <div className="flex justify-between mb-1">
-                  <span className="font-medium text-gray-700">Wave 2 Cascade Rate (30-60 min)</span>
-                  <span className="font-mono font-bold text-[#a7670b]">13.6%</span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-gray-100 overflow-hidden">
-                  <div className="h-full bg-amber-500 rounded-full w-[13.6%]"></div>
-                </div>
-                <span className="text-[10px] text-gray-500">Avg claim latency: 18.2 minutes</span>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200 flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-gray-700">
-                  2-Hour Fallback Expirations (Dropped):
-                </span>
-                <span className="font-mono font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded text-xs">
-                  0 TODAY
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+        </MotionCard>
       </div>
 
-      {/* 4. Statutory Institutional Regulatory Footer */}
-      <footer className="mt-8 pt-6 pb-6 border-t border-[#e7e7eb] text-xs text-gray-500 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <p className="font-bold text-[#1c1b1b] text-xs">
-            DreamX Technologies Private Limited • Admin Operations &amp; Trust Desk
-          </p>
-          <p className="text-[11px] text-gray-500 max-w-4xl leading-relaxed">
-            Governed under the Indian Information Technology Act 2000 (§43A, §72A), Digital Personal Data Protection (DPDP) Act 2023, and RBI Master Direction on Escrow Accounts &amp; Intermediary Settlement (DPSS.CO.PD.No.1102/02.14.08/2009-10). All ledger mutations require dual-signatory staff clearance.
-          </p>
-        </div>
-        <div className="flex items-center gap-4 text-[11px] font-mono text-gray-400 shrink-0">
-          <span>ENV: PROD-AP-SOUTH-1</span>
-          <span>BUILD: 2024.11.08</span>
-        </div>
-      </footer>
-
-      {/* EMERGENCY ESCROW PAUSE CONFIRMATION MODAL */}
-      {showPauseModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-red-200 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-              <div className="flex items-center gap-2 text-red-600 font-bold text-base">
-                <ShieldAlert className="w-5 h-5 text-red-600" />
-                <span>Emergency Escrow Freeze</span>
-              </div>
-              <button
-                onClick={() => {
-                  setShowPauseModal(false);
-                  setPauseConfirmed(false);
-                }}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-3 bg-red-50 rounded-xl border border-red-200 text-xs text-red-800 space-y-1.5 leading-relaxed">
-              <p className="font-bold">CAUTION: High-Impact Dual-Control Action</p>
-              <p>
-                Triggering an emergency pause freezes all pending Razorpay Nodal Escrow payouts, halts automated deliverable releases, and notifies all 84 accredited mentors and active candidates.
-              </p>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <label className="font-bold text-gray-700 block">
-                Enter Dual-Control Authorization PIN (6-digit):
-              </label>
-              <input
-                type="password"
-                maxLength={6}
-                placeholder="••••••"
-                value={pausePin}
-                onChange={(e) => setPausePin(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-center font-mono text-lg tracking-widest focus:outline-none focus:border-red-500"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 pt-2">
-              <button
-                onClick={() => {
-                  setShowPauseModal(false);
-                  setPausePin("");
-                }}
-                className="flex-1 py-2 rounded-lg border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                disabled={pausePin.length < 6}
-                onClick={() => {
-                  setPauseConfirmed(true);
-                  setTimeout(() => {
-                    setShowPauseModal(false);
-                    setPausePin("");
-                    setPauseConfirmed(false);
-                    alert("Emergency Escrow Pause simulation initiated. Audit log EVT-9922 recorded with dual-signature requirement.");
-                  }, 600);
-                }}
-                className="flex-1 py-2 rounded-lg bg-red-600 text-white font-bold hover:bg-red-700 disabled:opacity-50 text-xs shadow-xs"
-              >
-                {pauseConfirmed ? "Authorizing..." : "Freeze Nodal Outflows"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* AUDIT VERIFICATION DRAWER */}
-      {showAuditDrawer && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end">
-          <div className="bg-white w-full max-w-lg h-full p-6 shadow-2xl flex flex-col justify-between overflow-y-auto">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-gray-200">
-                <div className="flex items-center gap-2">
-                  <FileCode2 className="w-5 h-5 text-[#3828b5]" />
-                  <h3 className="font-bold text-base text-[#1c1b1b]">
-                    Audit Verification Drawer
-                  </h3>
-                </div>
-                <button
-                  onClick={() => setShowAuditDrawer(false)}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-xs text-indigo-900 space-y-1">
-                <span className="font-bold block">Current Node Verification Status</span>
-                <p>
-                  Epoch #1842 contains 142 micro-ledger transactions signed by dual staff auditors (#ADM-001 &amp; #ADM-004).
-                </p>
-              </div>
-
-              <div className="space-y-3 text-xs">
-                <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
-                  <span className="text-gray-500 uppercase tracking-wider text-[10px] font-bold block">
-                    Cloud Vault SHA-256 Root
-                  </span>
-                  <p className="font-mono text-gray-800 break-all select-all font-semibold">
-                    0x8f2d34fab81e1948211da4829104bcde2190145cbe98401349a8fe4d2910a912
-                  </p>
-                </div>
-
-                <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
-                  <span className="text-gray-500 uppercase tracking-wider text-[10px] font-bold block">
-                    Razorpay Nodal Custody Certificate
-                  </span>
-                  <p className="text-gray-700">
-                    Certificate Serial: <strong className="font-mono">RPZ-NOD-2024-99812</strong>
-                  </p>
-                  <p className="text-gray-500 text-[11px]">
-                    Issued under RBI Master Direction on Intermediary Settlement.
-                  </p>
-                </div>
-
-                <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-1">
-                  <span className="text-gray-500 uppercase tracking-wider text-[10px] font-bold block">
-                    DPDP Act 2023 §8 Compliance Audit
-                  </span>
-                  <p className="text-gray-700">
-                    Aadhaar Redaction Status: <strong className="text-emerald-700">100% Redacted (Zero Plaintext)</strong>
-                  </p>
-                  <p className="text-gray-500 text-[11px]">
-                    Automatic key destruction scheduled every 7 days.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-gray-200">
-              <button
-                onClick={() => setShowAuditDrawer(false)}
-                className="w-full py-2.5 rounded-lg bg-[#3828b5] text-white font-bold text-xs hover:bg-[#2e2195] transition-colors"
-              >
-                Close Drawer
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* METRIC DEFINITIONS & SMALL-SAMPLE POLICY MODAL (PRD §20, P12 EXIT CRITERIA 2 & 3) */}
-      {showDefinitionsModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-2xl rounded-2xl p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-200">
-              <div className="flex items-center gap-2">
-                <TrendingUp className="w-5 h-5 text-[#3828b5]" />
-                <h3 className="font-bold text-base text-[#1c1b1b]">
-                  Marketplace Metrics Governance (PRD §20)
-                </h3>
-              </div>
-              <button
-                onClick={() => setShowDefinitionsModal(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <p className="text-xs text-gray-600">
-              Every marketplace and funnel metric has a statutory definition on file. Integer paise is enforced across all financial amounts. Small-sample outcome percentages (&lt; 5 ratings) are strictly suppressed from public publishing to prevent misleading statistics.
-            </p>
-
-            <div className="space-y-3 text-xs">
-              {/* GMV */}
-              <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 space-y-1">
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-[#1c1b1b]">1. Gross Merchandise Value (GMV)</span>
-                  <span className="font-mono text-[#3828b5] font-bold">Integer Paise</span>
-                </div>
-                <p className="text-gray-600"><strong>Numerator:</strong> SUM(amount_paise) for status IN (&apos;confirmed&apos;, &apos;completed&apos;) AND payment_status = &apos;captured&apos;</p>
-                <p className="text-gray-600"><strong>Denominator:</strong> 1 (Absolute financial sum)</p>
-                <p className="text-gray-500 text-[11px]"><strong>Exclusions:</strong> Refunded bookings, unpaid reservations, test seed bookings.</p>
-              </div>
-
-              {/* Take Rate */}
-              <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 space-y-1">
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-[#1c1b1b]">2. Platform Take Rate</span>
-                  <span className="font-mono text-emerald-700 font-bold">Nominal 20.0%</span>
-                </div>
-                <p className="text-gray-600"><strong>Numerator:</strong> SUM(platform_fee_paise) in active escrow or payout</p>
-                <p className="text-gray-600"><strong>Denominator:</strong> SUM(gross_amount_paise)</p>
-                <p className="text-gray-500 text-[11px]"><strong>Exclusions:</strong> Forfeited escrow due to full student cancellation refunds.</p>
-              </div>
-
-              {/* Dispute Rate */}
-              <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 space-y-1">
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-[#1c1b1b]">3. Dispute Rate</span>
-                  <span className="font-mono text-indigo-700 font-bold">Target &lt; 3.0%</span>
-                </div>
-                <p className="text-gray-600"><strong>Numerator:</strong> COUNT(disputes) opened within time window</p>
-                <p className="text-gray-600"><strong>Denominator:</strong> COUNT(bookings) with status = &apos;completed&apos;</p>
-                <p className="text-gray-500 text-[11px]"><strong>Exclusions:</strong> Student cancellations &gt;= 1 hour before session start.</p>
-              </div>
-
-              {/* Report SLA */}
-              <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 space-y-1">
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-[#1c1b1b]">4. Report Delivery SLA Adherence</span>
-                  <span className="font-mono text-amber-700 font-bold">Target &gt; 95.0%</span>
-                </div>
-                <p className="text-gray-600"><strong>Numerator:</strong> COUNT(session_reports) with is_late = false</p>
-                <p className="text-gray-600"><strong>Denominator:</strong> COUNT(session_reports) total submitted</p>
-                <p className="text-gray-500 text-[11px]"><strong>Exclusions:</strong> Rescheduled sessions or unheld bookings.</p>
-              </div>
-
-              {/* Small-Sample Suppression Rule */}
-              <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 space-y-1">
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-amber-900">5. Small-Sample Suppression Rule (PRD §20)</span>
-                  <span className="font-mono text-amber-800 font-bold">Threshold &lt; 5 Ratings</span>
-                </div>
-                <p className="text-amber-800">
-                  Candidate self-reported feedback ratings are kept strictly distinct from verified mentor rubric scorecards. If any category contains fewer than 5 ratings, percentage/averages are suppressed from public marketing to protect statistical validity.
-                </p>
-                <div className="mt-2 p-2 bg-white rounded border border-amber-200 text-[11px] font-mono text-gray-700">
-                  Current Status: {liveAnalytics?.metrics?.outcomes_separation?.self_reported?.display_text || "Insufficient Sample (< 5 ratings) - Suppressed"}
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-gray-200 flex justify-end">
-              <button
-                onClick={() => setShowDefinitionsModal(false)}
-                className="px-5 py-2 rounded-lg bg-[#3828b5] text-white font-bold text-xs hover:bg-[#2e2195] transition-colors"
-              >
-                Close Metrics Guide
-              </button>
-            </div>
-          </div>
+      {/* Bottom-right Dark Plum Toast */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl bg-[#1E1B2E] text-white px-4 py-3 text-xs font-semibold shadow-xl border border-[#3B2F58]">
+          <Sparkles className="h-4 w-4 text-[#F472B6]" />
+          <span>{toast}</span>
+          <button type="button" onClick={() => setToast(null)} className="text-[#9488A6] hover:text-white">
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
     </div>

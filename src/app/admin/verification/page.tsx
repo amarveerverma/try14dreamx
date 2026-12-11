@@ -18,6 +18,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { MotionCard, MotionTabs, ShimmerCardSkeleton } from "@/components/ui/motion";
+import confetti from "canvas-confetti";
 
 interface ApplicationRow {
   id: string;
@@ -232,6 +233,14 @@ export default function AdminVerificationPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Action failed.");
+      if (action === "approve") {
+        void confetti({
+          particleCount: 70,
+          spread: 68,
+          origin: { y: 0.65 },
+          colors: ["#EC4899", "#A855F7", "#F472B6", "#10B981"],
+        });
+      }
       setBannerMsg(`Action "${action}" committed successfully.`);
       setReviewerNotes("");
       setInternalNotes("");
@@ -309,18 +318,18 @@ export default function AdminVerificationPage() {
   };
 
   return (
-    <div className="p-6 lg:p-8 space-y-6 text-[#0F172A]">
+    <div className="p-6 lg:p-8 space-y-6 text-[#1E1B2E]">
       {/* Header */}
       <MotionCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6366F1]">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#EC4899]">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Trust &amp; Safety Operations</span>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight mt-1 text-[#0F172A]">
+          <h1 className="text-2xl font-extrabold tracking-tight mt-1 text-[#1E1B2E]">
             Mentor Verification &amp; Qualification Desk
           </h1>
-          <p className="text-xs text-[#475569] mt-1">
+          <p className="text-xs text-[#5B536E] mt-1">
             Audit corporate credentials, inspect signed Storage proofs, review 70–84% AI assessments, and resolve mentor appeals.
           </p>
         </div>
@@ -328,7 +337,7 @@ export default function AdminVerificationPage() {
         <div className="flex flex-wrap items-center gap-2 self-start">
           <Link
             href="/admin/trust-ai"
-            className="tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 text-xs font-bold text-[#4F46E5] hover:bg-indigo-100"
+            className="tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#FBCFE8] bg-[#FFF1F7] text-xs font-bold text-[#DB2777] hover:bg-[#FCE7F3]"
           >
             AI Mentor Analyst →
           </Link>
@@ -336,7 +345,7 @@ export default function AdminVerificationPage() {
             type="button"
             onClick={loadQueue}
             disabled={loading}
-            className="tactile tactile-target inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#E2E8F0] bg-[#F9F9FB] hover:bg-white text-xs font-bold cursor-pointer"
+            className="tactile tactile-target inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#F5DCE8] bg-[#FFF7FA] hover:bg-white text-xs font-bold cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh Queue
@@ -396,7 +405,7 @@ export default function AdminVerificationPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Dossier List */}
           <div className="lg:col-span-5 space-y-3">
-            <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-[#e7e7eb]">
+            <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-[#F5DCE8]">
               {[
                 { key: "all", label: "All" },
                 { key: "pending_queue", label: "Pending / Review" },
@@ -409,8 +418,8 @@ export default function AdminVerificationPage() {
                   onClick={() => setStatusFilter(f.key)}
                   className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
                     statusFilter === f.key
-                      ? "bg-[#5145cd] text-white"
-                      : "text-[#66666f] hover:text-[#171717]"
+                      ? "bg-[#EC4899] text-white"
+                      : "text-[#5B536E] hover:text-[#1E1B2E]"
                   }`}
                 >
                   {f.label}
@@ -419,7 +428,7 @@ export default function AdminVerificationPage() {
             </div>
 
             {filteredApplications.length === 0 ? (
-              <div className="bg-white border border-[#e7e7eb] rounded-2xl p-8 text-center text-xs text-[#66666f]">
+              <div className="bg-white border border-[#F5DCE8] rounded-2xl p-8 text-center text-xs text-[#5B536E]">
                 No mentor applications match this filter.
               </div>
             ) : (
@@ -433,16 +442,16 @@ export default function AdminVerificationPage() {
                     onClick={() => setSelectedMentorId(app.user_id)}
                     className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer ${
                       selected
-                        ? "bg-white border-[#5145cd] shadow-xs"
-                        : "bg-white border-[#e7e7eb] hover:border-[#5145cd]/40"
+                        ? "bg-white border-[#EC4899] shadow-xs"
+                        : "bg-white border-[#F5DCE8] hover:border-[#EC4899]/40"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-bold text-sm text-[#171717]">
+                        <div className="font-bold text-sm text-[#1E1B2E]">
                           {app.full_name}
                         </div>
-                        <div className="text-xs text-[#66666f]">
+                        <div className="text-xs text-[#5B536E]">
                           {app.job_title} • {app.current_employer} ({app.years_of_experience} YoE)
                         </div>
                       </div>
@@ -459,7 +468,7 @@ export default function AdminVerificationPage() {
                       </span>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
-                      <span className="px-2 py-0.5 rounded bg-[#fafafc] border border-[#e7e7eb] font-mono">
+                      <span className="px-2 py-0.5 rounded bg-[#FFF7FA] border border-[#F5DCE8] font-mono">
                         {app.employment_type === "employed" ? "Work Email" : "Documentary"}
                       </span>
                       {mp?.account_status && mp.account_status !== "active" && (
@@ -477,15 +486,15 @@ export default function AdminVerificationPage() {
           {/* Detail Inspector */}
           <div className="lg:col-span-7">
             {!selectedApp ? (
-              <div className="bg-white border border-[#e7e7eb] rounded-2xl p-10 text-center text-xs text-[#66666f]">
+              <div className="bg-white border border-[#F5DCE8] rounded-2xl p-10 text-center text-xs text-[#5B536E]">
                 Select a mentor dossier from the left queue to inspect credentials and documents.
               </div>
             ) : (
-              <div className="bg-white border border-[#e7e7eb] rounded-2xl p-6 space-y-5 shadow-2xs">
-                <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#e7e7eb]">
+              <div className="bg-white border border-[#F5DCE8] rounded-2xl p-6 space-y-5 shadow-2xs">
+                <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#F5DCE8]">
                   <div>
                     <h2 className="text-lg font-extrabold">{selectedApp.full_name}</h2>
-                    <p className="text-xs text-[#66666f]">
+                    <p className="text-xs text-[#5B536E]">
                       {selectedApp.email} • {selectedApp.job_title} @{" "}
                       {selectedApp.current_employer} ({selectedApp.years_of_experience} YoE)
                     </p>
@@ -503,7 +512,7 @@ export default function AdminVerificationPage() {
                         href={selectedApp.linkedin_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-bold text-[#5145cd] hover:underline mt-1"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#EC4899] hover:underline mt-1"
                       >
                         LinkedIn Profile <ExternalLink className="w-3 h-3" />
                       </a>
@@ -513,7 +522,7 @@ export default function AdminVerificationPage() {
                     <div className="font-bold">
                       Standing: {mpMap.get(selectedApp.user_id)?.account_status || "active"}
                     </div>
-                    <div className="text-[#66666f]">
+                    <div className="text-[#5B536E]">
                       Services: {selectedApp.requested_services?.join(", ") || "None"}
                     </div>
                   </div>
@@ -522,11 +531,11 @@ export default function AdminVerificationPage() {
                 {/* Documents */}
                 <div className="space-y-2">
                   <div className="text-xs font-bold flex items-center gap-1.5">
-                    <FileText className="w-4 h-4 text-[#5145cd]" />
+                    <FileText className="w-4 h-4 text-[#EC4899]" />
                     Uploaded Verification Documents ({selectedMentorDocs.length})
                   </div>
                   {selectedMentorDocs.length === 0 ? (
-                    <p className="text-xs text-[#66666f] bg-[#fafafc] p-3 rounded-xl border border-[#e7e7eb]">
+                    <p className="text-xs text-[#5B536E] bg-[#FFF7FA] p-3 rounded-xl border border-[#F5DCE8]">
                       No verification documents uploaded yet.
                     </p>
                   ) : (
@@ -534,18 +543,18 @@ export default function AdminVerificationPage() {
                       {selectedMentorDocs.map((doc) => (
                         <div
                           key={doc.id}
-                          className="flex items-center justify-between p-3 rounded-xl bg-[#fafafc] border border-[#e7e7eb] text-xs"
+                          className="flex items-center justify-between p-3 rounded-xl bg-[#FFF7FA] border border-[#F5DCE8] text-xs"
                         >
                           <div>
                             <div className="font-bold">{doc.original_file_name}</div>
-                            <div className="text-[11px] text-[#66666f]">
+                            <div className="text-[11px] text-[#5B536E]">
                               {doc.document_category} • {Math.round(doc.file_size_bytes / 1024)} KB • Status: {doc.status}
                             </div>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleOpenSignedDoc(doc)}
-                            className="px-3 py-1.5 rounded-lg bg-white border border-[#e7e7eb] font-bold text-[#5145cd] hover:bg-[#5145cd]/5 cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-white border border-[#F5DCE8] font-bold text-[#EC4899] hover:bg-[#EC4899]/5 cursor-pointer"
                           >
                             Inspect File
                           </button>
@@ -561,7 +570,7 @@ export default function AdminVerificationPage() {
                         href={signedDocPreview.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="font-bold text-[#5145cd] underline inline-flex items-center gap-1"
+                        className="font-bold text-[#EC4899] underline inline-flex items-center gap-1"
                       >
                         Open Securely <ExternalLink className="w-3 h-3" />
                       </a>
@@ -580,7 +589,7 @@ export default function AdminVerificationPage() {
                       value={reviewerNotes}
                       onChange={(e) => setReviewerNotes(e.target.value)}
                       placeholder="Visible to mentor on Verification status card..."
-                      className="w-full p-2.5 rounded-xl bg-[#fafafc] border border-[#e7e7eb] text-xs"
+                      className="w-full p-2.5 rounded-xl bg-[#FFF7FA] border border-[#F5DCE8] text-xs"
                     />
                   </div>
                   <div>
@@ -592,7 +601,7 @@ export default function AdminVerificationPage() {
                       value={internalNotes}
                       onChange={(e) => setInternalNotes(e.target.value)}
                       placeholder="Audit trail note visible only to admins..."
-                      className="w-full p-2.5 rounded-xl bg-[#fafafc] border border-[#e7e7eb] text-xs"
+                      className="w-full p-2.5 rounded-xl bg-[#FFF7FA] border border-[#F5DCE8] text-xs"
                     />
                   </div>
                 </div>
@@ -637,23 +646,23 @@ export default function AdminVerificationPage() {
                     type="button"
                     disabled={Boolean(mutatingKey)}
                     onClick={() => runVerificationAction(selectedApp.user_id, "reinstate")}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#e7e7eb] text-[#171717] text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#F5DCE8] text-[#1E1B2E] text-xs font-bold cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Reinstate
                   </button>
                 </div>
 
                 {/* Audit Timeline */}
-                <div className="pt-4 border-t border-[#e7e7eb] space-y-2">
+                <div className="pt-4 border-t border-[#F5DCE8] space-y-2">
                   <div className="text-xs font-bold flex items-center gap-1.5">
-                    <History className="w-3.5 h-3.5 text-[#5145cd]" />
+                    <History className="w-3.5 h-3.5 text-[#EC4899]" />
                     Verification Audit History
                   </div>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
                     {selectedMentorEvents.map((ev) => (
                       <div
                         key={ev.id}
-                        className="p-2.5 rounded-xl bg-[#fafafc] border border-[#e7e7eb] text-[11px] flex items-center justify-between gap-2"
+                        className="p-2.5 rounded-xl bg-[#FFF7FA] border border-[#F5DCE8] text-[11px] flex items-center justify-between gap-2"
                       >
                         <div>
                           <span className="font-bold">{ev.event_type}</span>
@@ -662,9 +671,9 @@ export default function AdminVerificationPage() {
                               INTERNAL
                             </span>
                           )}
-                          {ev.notes && <span className="text-[#66666f]"> — {ev.notes}</span>}
+                          {ev.notes && <span className="text-[#5B536E]"> — {ev.notes}</span>}
                         </div>
-                        <span className="text-[#66666f] whitespace-nowrap font-mono text-[10px]">
+                        <span className="text-[#5B536E] whitespace-nowrap font-mono text-[10px]">
                           {new Date(ev.created_at).toLocaleDateString("en-IN")}
                         </span>
                       </div>
@@ -678,29 +687,29 @@ export default function AdminVerificationPage() {
       ) : tab === "qualification" ? (
         <div className="space-y-4">
           {assessments.length === 0 ? (
-            <div className="bg-white border border-[#e7e7eb] rounded-2xl p-10 text-center text-xs text-[#66666f]">
+            <div className="bg-white border border-[#F5DCE8] rounded-2xl p-10 text-center text-xs text-[#5B536E]">
               No AI qualification assessments submitted yet.
             </div>
           ) : (
             assessments.map((a) => (
               <div
                 key={a.id}
-                className="bg-white border border-[#e7e7eb] rounded-2xl p-5 space-y-3 shadow-2xs"
+                className="bg-white border border-[#F5DCE8] rounded-2xl p-5 space-y-3 shadow-2xs"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-[#5145cd]/10 text-[#5145cd] font-mono text-xs font-bold">
+                      <span className="px-2 py-0.5 rounded bg-[#EC4899]/10 text-[#EC4899] font-mono text-xs font-bold">
                         {a.service_code}
                       </span>
                       <span className="font-bold text-sm">
                         {appNameMap.get(a.mentor_id) || a.mentor_id.slice(0, 8)}
                       </span>
-                      <span className="text-xs text-[#66666f]">
+                      <span className="text-xs text-[#5B536E]">
                         Attempt #{a.attempt_number}
                       </span>
                     </div>
-                    <div className="text-xs text-[#66666f] mt-1">
+                    <div className="text-xs text-[#5B536E] mt-1">
                       Total: <strong>{a.total_score ?? 0}%</strong> • Challenger:{" "}
                       {a.challenger_score ?? 0}/5 • Coaching:{" "}
                       {a.coaching_score ?? 0}/5 • Alignment:{" "}
@@ -730,7 +739,7 @@ export default function AdminVerificationPage() {
                     <button
                       type="button"
                       onClick={() => runQualificationDecision(a, "allow_retake")}
-                      className="px-3 py-1.5 rounded-lg bg-[#5145cd] text-white text-xs font-bold cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#EC4899] text-white text-xs font-bold cursor-pointer"
                     >
                       Allow Retake
                     </button>
@@ -750,18 +759,18 @@ export default function AdminVerificationPage() {
       ) : (
         <div className="space-y-4">
           {appeals.length === 0 ? (
-            <div className="bg-white border border-[#e7e7eb] rounded-2xl p-10 text-center text-xs text-[#66666f]">
+            <div className="bg-white border border-[#F5DCE8] rounded-2xl p-10 text-center text-xs text-[#5B536E]">
               No assessment appeals open.
             </div>
           ) : (
             appeals.map((ap) => (
               <div
                 key={ap.id}
-                className="bg-white border border-[#e7e7eb] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="bg-white border border-[#F5DCE8] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <Scale className="w-4 h-4 text-[#5145cd]" />
+                    <Scale className="w-4 h-4 text-[#EC4899]" />
                     <span className="font-bold text-sm">
                       {appNameMap.get(ap.mentor_id) || ap.mentor_id.slice(0, 8)} •{" "}
                       {ap.service_code}
@@ -770,9 +779,9 @@ export default function AdminVerificationPage() {
                       {ap.status}
                     </span>
                   </div>
-                  <p className="text-xs text-[#171717]">{ap.reason}</p>
+                  <p className="text-xs text-[#1E1B2E]">{ap.reason}</p>
                   {ap.supporting_notes && (
-                    <p className="text-[11px] text-[#66666f]">{ap.supporting_notes}</p>
+                    <p className="text-[11px] text-[#5B536E]">{ap.supporting_notes}</p>
                   )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
