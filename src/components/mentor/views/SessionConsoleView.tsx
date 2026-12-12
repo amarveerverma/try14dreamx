@@ -21,6 +21,7 @@ import {
   UserCheck,
   Sparkles,
 } from "lucide-react";
+import { MotionCard } from "@/components/ui/motion";
 
 export interface ReportSavePayload {
   summary: string;
@@ -136,15 +137,15 @@ export function SessionConsoleView({
 
   if (bookings.length === 0) {
     return (
-      <div className="rounded-xl bg-white border border-[#e7e7eb] p-10 text-center space-y-2">
-        <Video className="h-8 w-8 text-zinc-400 mx-auto" />
-        <h3 className="text-sm font-bold text-[#171717]">
+      <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-10 text-center space-y-2">
+        <Video className="h-8 w-8 text-[#73737C] mx-auto" />
+        <h3 className="text-sm font-bold text-[#18181B]">
           No Sessions Assigned Yet
         </h3>
-        <p className="text-xs text-[#66666f] max-w-md mx-auto">
+        <p className="text-xs text-[#73737C] max-w-md mx-auto">
           Confirmed Direct or Smart Match bookings will appear here with candidate readiness briefs, secure resume access, attendance tracking, and deliverable drafting.
         </p>
-      </div>
+      </MotionCard>
     );
   }
 
@@ -153,12 +154,12 @@ export function SessionConsoleView({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Left Session Selector */}
-      <div className="lg:col-span-4 rounded-xl bg-white border border-[#e7e7eb] p-4 space-y-3 h-fit">
+      <MotionCard className="lg:col-span-4 rounded-2xl bg-white border border-[#E7E7EB] p-4 space-y-3 h-fit">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[#73737C]">
             Session Workspace ({bookings.length})
           </h3>
-          <span className="text-[11px] font-medium text-[#171717]">
+          <span className="text-[11px] font-medium text-[#18181B]">
             {mentorName}
           </span>
         </div>
@@ -171,39 +172,39 @@ export function SessionConsoleView({
                 key={b.id}
                 type="button"
                 onClick={() => onSelectBooking(b.id)}
-                className={`w-full text-left rounded-lg border p-3 transition-colors ${
+                className={`tactile w-full text-left rounded-xl border p-3 transition-colors cursor-pointer ${
                   active
-                    ? "border-[#5145cd] bg-indigo-50/50"
-                    : "border-[#e7e7eb] bg-[#fafafc] hover:border-zinc-300"
+                    ? "border-[#5145CD] bg-[#EEF2FF]/60 ring-1 ring-[#5145CD]/20"
+                    : "border-[#E7E7EB] bg-[#F7F7F8] hover:border-[#C7D2FE]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-bold text-[#5145cd]">
+                  <span className="font-mono text-[11px] font-bold text-[#3828B5]">
                     {b.bookingRef}
                   </span>
                   <StatusBadge label={b.status} tone={getToneForStatus(b.status)} />
                 </div>
-                <div className="mt-1 text-xs font-bold text-[#171717] truncate">
+                <div className="mt-1 text-xs font-bold text-[#18181B] truncate">
                   {b.studentName}
                 </div>
-                <div className="mt-0.5 text-[11px] text-[#66666f] truncate">
+                <div className="mt-0.5 text-[11px] font-mono text-[#73737C] truncate">
                   {b.serviceId} • {b.scheduledDate} {b.scheduledTime}
                 </div>
               </button>
             );
           })}
         </div>
-      </div>
+      </MotionCard>
 
       {/* Right Active Console */}
       {currentBooking && svc && (
         <div className="lg:col-span-8 space-y-5">
           {/* Header & Live Actions */}
-          <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-4">
+          <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded bg-[#fafafc] border border-[#e7e7eb] px-2 py-0.5 font-mono text-xs font-bold text-[#171717]">
+                  <span className="rounded-md bg-[#F7F7F8] border border-[#E7E7EB] px-2 py-0.5 font-mono text-xs font-bold text-[#18181B]">
                     {currentBooking.bookingRef}
                   </span>
                   <StatusBadge
@@ -215,10 +216,10 @@ export function SessionConsoleView({
                     tone="primary"
                   />
                 </div>
-                <h2 className="mt-2 text-lg font-bold text-[#171717]">
+                <h2 className="mt-2 text-lg font-bold text-[#18181B]">
                   {svc.name} with {currentBooking.studentName}
                 </h2>
-                <p className="text-xs text-[#66666f]">
+                <p className="text-xs text-[#73737C]">
                   {currentBooking.scheduledDate} • {currentBooking.scheduledTime} IST (
                   {currentBooking.durationMinutes} min) • Target:{" "}
                   {currentBooking.targetRole || currentBooking.targetDomain}
@@ -232,7 +233,7 @@ export function SessionConsoleView({
                       type="button"
                       disabled={joinBusy}
                       onClick={handleJoinSession}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-60"
+                      className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#5145CD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3828B5] disabled:opacity-60 cursor-pointer"
                     >
                       {joinBusy ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -253,7 +254,7 @@ export function SessionConsoleView({
                       type="button"
                       disabled={completeBusy}
                       onClick={handleCompleteSession}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60"
+                      className="tactile inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-[#16834A] hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
                     >
                       {completeBusy ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -267,42 +268,42 @@ export function SessionConsoleView({
             </div>
 
             {/* Attendance Strip */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg bg-[#fafafc] border border-[#e7e7eb] p-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-[#F7F7F8] border border-[#E7E7EB] p-3 text-xs">
               <div className="flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-[#5145cd]" />
+                <UserCheck className="h-4 w-4 text-[#5145CD]" />
                 <div>
-                  <div className="text-[11px] text-[#66666f]">Mentor Check-In</div>
-                  <div className="font-semibold text-[#171717]">
+                  <div className="text-[11px] text-[#73737C]">Mentor Check-In</div>
+                  <div className="font-semibold text-[#18181B]">
                     {currentBooking.attendance.mentorJoinedAt || "Not Joined Yet"}
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-emerald-600" />
+                <UserCheck className="h-4 w-4 text-[#16834A]" />
                 <div>
-                  <div className="text-[11px] text-[#66666f]">Student Check-In</div>
-                  <div className="font-semibold text-[#171717]">
+                  <div className="text-[11px] text-[#73737C]">Student Check-In</div>
+                  <div className="font-semibold text-[#18181B]">
                     {currentBooking.attendance.studentJoinedAt || "Pending"}
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-amber-600" />
+                <Clock className="h-4 w-4 text-[#A7670B]" />
                 <div>
-                  <div className="text-[11px] text-[#66666f]">Report SLA</div>
-                  <div className="font-semibold text-[#171717]">
+                  <div className="text-[11px] text-[#73737C]">Report SLA</div>
+                  <div className="font-semibold text-[#18181B]">
                     {currentBooking.reportStatus}
                   </div>
                 </div>
               </div>
             </div>
-          </div>
+          </MotionCard>
 
           {/* Pre-Session Context & Authorized Student Documents */}
-          <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-4">
+          <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#171717] flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#5145cd]" />
+              <h3 className="text-sm font-bold text-[#18181B] flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#6B38D4]" />
                 <span>Candidate Brief & Authorized Files</span>
               </h3>
             </div>
@@ -319,17 +320,17 @@ export function SessionConsoleView({
             />
 
             {currentBooking.prepBrief ? (
-              <div className="rounded-lg border border-indigo-200 bg-indigo-50/45 p-3.5 space-y-2 text-xs text-[#171717]">
+              <div className="rounded-xl border border-[#C7D2FE] bg-[#EEF2FF]/50 p-3.5 space-y-2 text-xs text-[#18181B]">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-[#5145cd]">
+                  <span className="font-bold text-[#3828B5]">
                     Zero-Waste Pre-Session Brief ({currentBooking.prepBrief.status})
                   </span>
-                  <span className="font-semibold text-[#171717]">
+                  <span className="font-semibold text-[#18181B]">
                     Target: {currentBooking.prepBrief.targetRole}
                   </span>
                 </div>
                 {currentBooking.prepBrief.topQuestions.length > 0 && (
-                  <ul className="list-disc pl-4 space-y-0.5 text-zinc-700">
+                  <ul className="list-disc pl-4 space-y-0.5 text-[#18181B]">
                     {currentBooking.prepBrief.topQuestions.map((q, idx) => (
                       <li key={idx}>
                         <strong>Q{idx + 1}:</strong> {q}
@@ -339,15 +340,15 @@ export function SessionConsoleView({
                 )}
                 {Object.entries(currentBooking.prepBrief.serviceSpecificAnswers || {}).map(
                   ([k, v]) => (
-                    <p key={k} className="text-zinc-700">
+                    <p key={k} className="text-[#18181B]">
                       <strong className="capitalize">{k.replace(/([A-Z])/g, " $1")}:</strong> {v}
                     </p>
                   )
                 )}
               </div>
             ) : (
-              <div className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3.5 text-xs text-[#171717]">
-                <div className="font-semibold text-[#66666f] mb-1">
+              <div className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3.5 text-xs text-[#18181B]">
+                <div className="font-semibold text-[#73737C] mb-1">
                   Student Pre-Session Goal &amp; Notes
                 </div>
                 <p className="leading-relaxed">
@@ -358,16 +359,16 @@ export function SessionConsoleView({
             )}
             {/* Booking Chat Drawer (#8A) */}
             <BookingChatDrawer bookingId={currentBooking.id} viewerRole="mentor" />
-          </div>
+          </MotionCard>
 
           {/* Live Scratchpad / Quick Report Draft */}
-          <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-3">
+          <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-[#171717]">
+                <h3 className="text-sm font-bold text-[#18181B]">
                   Session Observation Notes & Draft
                 </h3>
-                <p className="text-xs text-[#66666f]">
+                <p className="text-xs text-[#73737C]">
                   Autosave or store live working notes here before finalizing the structured 48h deliverable report.
                 </p>
               </div>
@@ -375,7 +376,7 @@ export function SessionConsoleView({
                 <button
                   type="button"
                   onClick={() => onNavigateToReport(currentReport?.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-[#5145cd] hover:bg-indigo-100"
+                  className="tactile inline-flex items-center gap-1.5 rounded-xl border border-[#C7D2FE] bg-[#EEF2FF] px-3 py-1.5 text-xs font-semibold text-[#3828B5] hover:bg-[#E0E7FF] cursor-pointer"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>Open Structured Report Editor</span>
@@ -388,7 +389,7 @@ export function SessionConsoleView({
               value={draftSummary}
               onChange={(e) => setDraftSummary(e.target.value)}
               placeholder={`Capture key observations for ${currentBooking.studentName} (${svc.name})...`}
-              className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3 text-xs text-[#171717] focus:border-[#5145cd] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3 text-xs text-[#18181B] focus:border-[#5145CD] focus:bg-white focus:outline-none"
             />
 
             <div className="flex items-center justify-end gap-2">
@@ -396,7 +397,7 @@ export function SessionConsoleView({
                 type="button"
                 disabled={saveBusy}
                 onClick={handleSaveDraft}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#171717] px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-60"
+                className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-60 cursor-pointer"
               >
                 {saveBusy ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -406,7 +407,7 @@ export function SessionConsoleView({
                 <span>Save Draft Notes to Server</span>
               </button>
             </div>
-          </div>
+          </MotionCard>
         </div>
       )}
     </div>

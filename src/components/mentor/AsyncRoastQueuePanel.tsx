@@ -50,10 +50,10 @@ export function AsyncRoastQueuePanel({
   if (loading || reviews.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-5 space-y-4 text-xs">
+    <div className="rounded-2xl border border-[#C7D2FE] bg-[#EEF2FF]/50 p-5 space-y-4 text-xs">
       <div className="flex items-center justify-between gap-2">
         <div className="font-bold text-[#171717] flex items-center gap-2 text-sm">
-          <Sparkles className="h-4 w-4 text-[#5145cd]" />
+          <Sparkles className="h-4 w-4 text-[#5145CD]" />
           <span>Async Roast &amp; Fix Queue ({reviews.length}) — Slot-Free 48h Teardowns</span>
         </div>
       </div>

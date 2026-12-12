@@ -27,6 +27,7 @@ import {
   XCircle,
   Loader2,
 } from "lucide-react";
+import { MotionCard } from "@/components/ui/motion";
 
 interface AdvancementViewProps {
   profile: MentorProfileData;
@@ -322,11 +323,11 @@ export function AdvancementView({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6">
+      <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-semibold text-[#5145cd]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FF] border border-[#C7D2FE] px-2.5 py-0.5 text-[11px] font-semibold text-[#3828B5]">
                 <Award className="h-3 w-3" />
                 Level-2 Advancement Program
               </span>
@@ -335,10 +336,10 @@ export function AdvancementView({
                 tone={getToneForStatus(advancementStatus)}
               />
             </div>
-            <h2 className="mt-2 text-lg font-bold text-[#171717]">
+            <h2 className="mt-2 text-lg font-bold text-[#18181B]">
               Custom Pricing & Bespoke Service Autonomy — {profile.displayName}
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-[#66666f] max-w-3xl">
+            <p className="mt-1 text-xs sm:text-sm text-[#73737C] max-w-3xl">
               After meeting all 7 operational quality gates (including 25 completed sessions and &ge;4.5 rating across &ge;10 reviews), apply for custom list rates (₹
               {CUSTOM_PRICING_BOUNDS.minPricePaise / 100}–₹
               {CUSTOM_PRICING_BOUNDS.maxPricePaise / 100}) and bespoke 1:1 offerings. DreamX keeps 20% commission and mentors take home 80% net.
@@ -347,13 +348,13 @@ export function AdvancementView({
 
           <div className="shrink-0">
             {stats.isMilestoneUnlocked ? (
-              <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800">
+              <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-bold text-[#16834A]">
                 <Unlock className="h-4 w-4" />
                 <span>Eligible to Apply</span>
               </div>
             ) : (
-              <div className="inline-flex items-center gap-2 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-4 py-2 text-xs font-semibold text-[#66666f]">
-                <Lock className="h-4 w-4 text-[#5145cd]" />
+              <div className="inline-flex items-center gap-2 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-4 py-2 text-xs font-semibold text-[#73737C]">
+                <Lock className="h-4 w-4 text-[#5145CD]" />
                 <span>Level 1 Fixed Pricing ({stats.progressPct}%)</span>
               </div>
             )}
@@ -361,31 +362,31 @@ export function AdvancementView({
         </div>
 
         {/* 7-Criterion Checklist */}
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-4 border-t border-[#e7e7eb]">
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-4 border-t border-[#E7E7EB]">
           {criteriaRows.map((c) => (
             <div
               key={c.label}
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
+              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${
                 c.met
-                  ? "border-emerald-200 bg-emerald-50/50 text-emerald-900"
-                  : "border-[#e7e7eb] bg-[#fafafc] text-[#66666f]"
+                  ? "border-emerald-200 bg-emerald-50/50 text-[#16834A]"
+                  : "border-[#E7E7EB] bg-[#F7F7F8] text-[#73737C]"
               }`}
             >
               {c.met ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="h-4 w-4 text-[#16834A] shrink-0" />
               ) : (
-                <XCircle className="h-4 w-4 text-zinc-400 shrink-0" />
+                <XCircle className="h-4 w-4 text-[#73737C] shrink-0" />
               )}
               <span className="font-medium">{c.label}</span>
             </div>
           ))}
         </div>
-      </div>
+      </MotionCard>
 
       {/* Active Level-2 Approvals */}
       {(activeCustomPricing.length > 0 || activeCustomServices.length > 0) && (
-        <div className="rounded-xl bg-white border border-emerald-200 p-5 space-y-3">
-          <h3 className="text-sm font-bold text-[#171717]">
+        <MotionCard className="rounded-2xl bg-white border border-emerald-200 p-5 space-y-3">
+          <h3 className="text-sm font-bold text-[#18181B]">
             Active Approved Level-2 Rates & Custom Services
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -394,13 +395,13 @@ export function AdvancementView({
               return (
                 <div
                   key={cp.service_code}
-                  className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3 text-xs"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 text-xs"
                 >
-                  <div className="font-bold text-[#171717]">
+                  <div className="font-bold text-[#18181B]">
                     {cp.service_code} Custom List Price:{" "}
-                    {formatINR(split.listPricePaise)}
+                    <span className="font-mono tabular-nums">{formatINR(split.listPricePaise)}</span>
                   </div>
-                  <div className="text-emerald-800 font-semibold mt-0.5">
+                  <div className="text-[#16834A] font-mono tabular-nums font-semibold mt-0.5">
                     Mentor Net (80%): {formatINR(split.mentorNetPaise)}
                   </div>
                 </div>
@@ -411,10 +412,10 @@ export function AdvancementView({
               return (
                 <div
                   key={cs.id}
-                  className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-3 text-xs"
+                  className="rounded-xl border border-[#C7D2FE] bg-[#EEF2FF]/45 p-3 text-xs"
                 >
-                  <div className="font-bold text-[#171717]">{cs.title}</div>
-                  <div className="text-[#66666f]">
+                  <div className="font-bold text-[#18181B]">{cs.title}</div>
+                  <div className="text-[#73737C] font-mono tabular-nums">
                     {cs.duration_minutes}m • List {formatINR(split.listPricePaise)} •
                     Net (80%) {formatINR(split.mentorNetPaise)}
                   </div>
@@ -422,19 +423,19 @@ export function AdvancementView({
               );
             })}
           </div>
-        </div>
+        </MotionCard>
       )}
 
       {/* Alerts */}
       {errorMsg && (
-        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900">
-          <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-[#BA1A1A]">
+          <AlertCircle className="h-4 w-4 text-[#BA1A1A] shrink-0 mt-0.5" />
           <span>{errorMsg}</span>
         </div>
       )}
       {successMsg && (
-        <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+        <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-[#16834A]">
+          <CheckCircle2 className="h-4 w-4 text-[#16834A] shrink-0 mt-0.5" />
           <span>{successMsg}</span>
         </div>
       )}
@@ -442,14 +443,14 @@ export function AdvancementView({
       {/* Application Submission Form */}
       <form
         onSubmit={handleSubmitApplication}
-        className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-5"
+        className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-base font-bold text-[#171717]">
+            <h3 className="text-base font-bold text-[#18181B]">
               Submit Level-2 Pricing & Custom Service Request
             </h3>
-            <p className="text-xs text-[#66666f]">
+            <p className="text-xs text-[#73737C]">
               Admins may approve some items and reject others independently (`partially_approved`).
             </p>
           </div>
@@ -460,7 +461,7 @@ export function AdvancementView({
 
         {/* Section A: Custom Pricing per Approved Service */}
         <div className="space-y-2.5">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#73737C]">
             A. Optional Custom Pricing Overrides (INR, 80% Mentor Net)
           </h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -475,18 +476,18 @@ export function AdvancementView({
               return (
                 <div
                   key={svc.code}
-                  className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3.5 space-y-2"
+                  className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3.5 space-y-2"
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#171717]">
+                    <span className="font-bold text-[#18181B]">
                       {svc.code} • {svc.mvpDisplayTitle}
                     </span>
-                    <span className="text-[#66666f]">
+                    <span className="font-mono tabular-nums text-[#73737C]">
                       Base: {formatINR(svc.listPricePaise)}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-[#66666f]">₹</span>
+                    <span className="text-xs font-semibold text-[#73737C]">₹</span>
                     <input
                       type="number"
                       min={CUSTOM_PRICING_BOUNDS.minPricePaise / 100}
@@ -499,11 +500,11 @@ export function AdvancementView({
                           [svc.code]: e.target.value,
                         }))
                       }
-                      className="flex-1 rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-1.5 text-xs text-[#171717]"
+                      className="flex-1 rounded-xl border border-[#E7E7EB] bg-white px-2.5 py-1.5 text-xs font-mono text-[#18181B]"
                     />
                   </div>
                   {split && (
-                    <div className="text-[11px] font-medium text-emerald-700">
+                    <div className="text-[11px] font-mono tabular-nums font-medium text-[#16834A]">
                       Mentor Net (80%): {formatINR(split.mentorNetPaise)} • Fee (20%):{" "}
                       {formatINR(split.platformFeePaise)}
                     </div>
@@ -517,13 +518,13 @@ export function AdvancementView({
         {/* Section B: Custom Service Proposals */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#73737C]">
               B. Optional New Custom Service Proposals
             </h4>
             <button
               type="button"
               onClick={addProposalDraft}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5145cd] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5145CD] hover:underline cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Add Custom Service Proposal</span>
@@ -531,7 +532,7 @@ export function AdvancementView({
           </div>
 
           {proposalDrafts.length === 0 ? (
-            <p className="text-xs text-[#66666f]">
+            <p className="text-xs text-[#73737C]">
               No bespoke services added. Click &ldquo;Add Custom Service Proposal&rdquo; above if proposing a specialized offering.
             </p>
           ) : (
@@ -543,10 +544,10 @@ export function AdvancementView({
                 return (
                   <div
                     key={idx}
-                    className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-4 space-y-3"
+                    className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-4 space-y-3"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#171717]">
+                      <span className="text-xs font-bold text-[#18181B]">
                         Proposal #{idx + 1}
                       </span>
                       <button
@@ -556,7 +557,7 @@ export function AdvancementView({
                             prev.filter((_, i) => i !== idx)
                           )
                         }
-                        className="text-zinc-400 hover:text-rose-600"
+                        className="text-[#73737C] hover:text-[#BA1A1A] cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -573,7 +574,7 @@ export function AdvancementView({
                             )
                           )
                         }
-                        className="sm:col-span-2 rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs"
+                        className="sm:col-span-2 rounded-xl border border-[#E7E7EB] bg-white px-3 py-2 text-xs"
                       />
                       <select
                         value={draft.category}
@@ -584,7 +585,7 @@ export function AdvancementView({
                             )
                           )
                         }
-                        className="rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs"
+                        className="rounded-xl border border-[#E7E7EB] bg-white px-3 py-2 text-xs"
                       >
                         <option value="Architecture Review">Architecture Review</option>
                         <option value="Interview Prep">Interview Prep</option>
@@ -595,7 +596,7 @@ export function AdvancementView({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
                       <div>
-                        <label className="block text-[11px] text-[#66666f] mb-1">
+                        <label className="block text-[11px] text-[#73737C] mb-1">
                           Duration (min)
                         </label>
                         <input
@@ -615,11 +616,11 @@ export function AdvancementView({
                               )
                             )
                           }
-                          className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-1.5 text-xs"
+                          className="w-full rounded-xl border border-[#E7E7EB] bg-white px-3 py-1.5 text-xs font-mono"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-[#66666f] mb-1">
+                        <label className="block text-[11px] text-[#73737C] mb-1">
                           Proposed Price (₹)
                         </label>
                         <input
@@ -639,10 +640,10 @@ export function AdvancementView({
                               )
                             )
                           }
-                          className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-1.5 text-xs"
+                          className="w-full rounded-xl border border-[#E7E7EB] bg-white px-3 py-1.5 text-xs font-mono"
                         />
                       </div>
-                      <div className="text-xs font-semibold text-emerald-700 pt-4">
+                      <div className="text-xs font-mono tabular-nums font-semibold text-[#16834A] pt-4">
                         Mentor Net (80%): {formatINR(split.mentorNetPaise)}
                       </div>
                     </div>
@@ -660,7 +661,7 @@ export function AdvancementView({
                           )
                         )
                       }
-                      className="w-full rounded-lg border border-[#e7e7eb] bg-white p-2.5 text-xs"
+                      className="w-full rounded-xl border border-[#E7E7EB] bg-white p-2.5 text-xs"
                     />
                   </div>
                 );
@@ -671,7 +672,7 @@ export function AdvancementView({
 
         {/* Justification Notes */}
         <div>
-          <label className="block text-xs font-semibold text-[#171717] mb-1">
+          <label className="block text-xs font-semibold text-[#18181B] mb-1">
             Justification Notes for Review Committee
           </label>
           <textarea
@@ -679,7 +680,7 @@ export function AdvancementView({
             value={justificationNotes}
             onChange={(e) => setJustificationNotes(e.target.value)}
             placeholder="Summarize candidate outcomes, specialist experience, or rubric depth supporting your request..."
-            className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3 text-xs text-[#171717]"
+            className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3 text-xs text-[#18181B]"
           />
         </div>
 
@@ -687,7 +688,7 @@ export function AdvancementView({
           <button
             type="submit"
             disabled={submitting || !stats.isMilestoneUnlocked}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-50 disabled:cursor-not-allowed"
+            className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#5145CD] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#3828B5] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {submitting ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -701,8 +702,8 @@ export function AdvancementView({
 
       {/* Past Applications & Normalized Itemized Outcomes */}
       {applications.length > 0 && (
-        <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-4">
-          <h3 className="text-sm font-bold text-[#171717]">
+        <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-4">
+          <h3 className="text-sm font-bold text-[#18181B]">
             Submitted Applications & Itemized Review Decisions ({applications.length})
           </h3>
           <div className="space-y-4">
@@ -716,15 +717,15 @@ export function AdvancementView({
               return (
                 <div
                   key={app.id}
-                  className="rounded-xl border border-[#e7e7eb] bg-[#fafafc] p-4 space-y-3"
+                  className="rounded-2xl border border-[#E7E7EB] bg-[#F7F7F8] p-4 space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs">
-                      <Clock className="h-3.5 w-3.5 text-zinc-400" />
-                      <span className="font-mono font-bold text-[#171717]">
+                      <Clock className="h-3.5 w-3.5 text-[#73737C]" />
+                      <span className="font-mono font-bold text-[#18181B]">
                         {app.id.slice(0, 8)}
                       </span>
-                      <span className="text-[#66666f]">
+                      <span className="text-[#73737C]">
                         • {new Date(app.created_at).toLocaleDateString("en-IN")}
                       </span>
                     </div>
@@ -735,32 +736,34 @@ export function AdvancementView({
                   </div>
 
                   {app.admin_notes && (
-                    <div className="rounded-lg bg-white border border-[#e7e7eb] p-2.5 text-xs text-[#171717]">
+                    <div className="rounded-xl bg-white border border-[#E7E7EB] p-2.5 text-xs text-[#18181B]">
                       <strong>Committee Notes:</strong> {app.admin_notes}
                     </div>
                   )}
 
                   {appPricing.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase text-[#66666f]">
+                      <div className="text-[11px] font-bold uppercase text-[#73737C]">
                         Custom Pricing Items
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {appPricing.map((item) => (
                           <div
                             key={item.id}
-                            className="rounded-lg bg-white border border-[#e7e7eb] p-2.5 text-xs flex items-center justify-between gap-2"
+                            className="rounded-xl bg-white border border-[#E7E7EB] p-2.5 text-xs flex items-center justify-between gap-2"
                           >
                             <div>
-                              <span className="font-bold">{item.service_code}</span>:
-                              Requested {formatINR(item.requested_price_paise)}
-                              {item.approved_price_paise
-                                ? ` • Approved ${formatINR(
-                                    item.approved_price_paise
-                                  )}`
-                                : ""}
+                              <span className="font-bold">{item.service_code}</span>:{" "}
+                              <span className="font-mono tabular-nums">
+                                Requested {formatINR(item.requested_price_paise)}
+                                {item.approved_price_paise
+                                  ? ` • Approved ${formatINR(
+                                      item.approved_price_paise
+                                    )}`
+                                  : ""}
+                              </span>
                               {item.reviewer_notes && (
-                                <div className="text-[11px] text-[#66666f]">
+                                <div className="text-[11px] text-[#73737C]">
                                   {item.reviewer_notes}
                                 </div>
                               )}
@@ -777,20 +780,20 @@ export function AdvancementView({
 
                   {appProposals.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase text-[#66666f]">
+                      <div className="text-[11px] font-bold uppercase text-[#73737C]">
                         Custom Service Proposals
                       </div>
                       <div className="space-y-2">
                         {appProposals.map((prop) => (
                           <div
                             key={prop.id}
-                            className="rounded-lg bg-white border border-[#e7e7eb] p-2.5 text-xs flex items-start justify-between gap-2"
+                            className="rounded-xl bg-white border border-[#E7E7EB] p-2.5 text-xs flex items-start justify-between gap-2"
                           >
                             <div>
-                              <div className="font-bold text-[#171717]">
+                              <div className="font-bold text-[#18181B]">
                                 {prop.title} ({prop.duration_minutes}m)
                               </div>
-                              <div className="text-[#66666f]">
+                              <div className="text-[#73737C] font-mono tabular-nums">
                                 Proposed {formatINR(prop.proposed_price_paise)}
                                 {prop.approved_price_paise
                                   ? ` • Approved ${formatINR(
@@ -799,7 +802,7 @@ export function AdvancementView({
                                   : ""}
                               </div>
                               {prop.reviewer_notes && (
-                                <div className="text-[11px] text-zinc-700 mt-1">
+                                <div className="text-[11px] text-[#73737C] mt-1">
                                   Note: {prop.reviewer_notes}
                                 </div>
                               )}
@@ -817,7 +820,7 @@ export function AdvancementView({
               );
             })}
           </div>
-        </div>
+        </MotionCard>
       )}
     </div>
   );

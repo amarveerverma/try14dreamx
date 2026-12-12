@@ -1769,27 +1769,46 @@ function MentorConsoleContent() {
     (t) => t.status !== "resolved" && t.status !== "closed"
   ).length;
 
+  const approvedServicesCount = serviceApprovals.filter(
+    (s) => s.status === "Approved"
+  ).length;
+
   const navItems: Array<{
     id: MentorTab;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
-    badge?: number;
+    badge?: string | number;
+    badgeTone?: "emerald" | "indigo" | "amber" | "rose" | "neutral";
   }> = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
-    { id: "verification", label: "Verification", icon: ShieldCheck },
-    { id: "services", label: "My Services", icon: Grid },
+    {
+      id: "verification",
+      label: "Verification",
+      icon: ShieldCheck,
+      badge: isApplicantMode ? "Pending" : "Verified",
+      badgeTone: isApplicantMode ? "amber" : "emerald",
+    },
+    {
+      id: "services",
+      label: "My Services",
+      icon: Grid,
+      badge: approvedServicesCount > 0 ? `${approvedServicesCount} Active` : undefined,
+      badgeTone: "neutral",
+    },
     { id: "availability", label: "Availability", icon: Calendar },
     {
       id: "dispatch",
       label: "Smart Match",
       icon: Zap,
       badge: pendingOffersCount || undefined,
+      badgeTone: "amber",
     },
     {
       id: "bookings",
       label: "Bookings",
       icon: CalendarCheck,
       badge: upcomingBookingsCount || undefined,
+      badgeTone: "neutral",
     },
     { id: "sessions", label: "Live Console", icon: Video },
     {
@@ -1797,18 +1816,12 @@ function MentorConsoleContent() {
       label: "Reports (48h)",
       icon: FileCheck2,
       badge: pendingReportsCount || undefined,
+      badgeTone: "rose",
     },
     { id: "earnings", label: "Earnings & Escrow", icon: Wallet },
     { id: "referrals", label: "Referrals & Badges", icon: Gift },
     { id: "performance", label: "Performance", icon: BarChart3 },
     { id: "advancement", label: "Advancement", icon: Award },
-    {
-      id: "support",
-      label: "Support Desk",
-      icon: HelpCircle,
-      badge: openTicketsCount || undefined,
-    },
-    { id: "settings", label: "Settings", icon: Settings },
   ];
 
   // Filter lists by optional top search query cleanly
@@ -1836,36 +1849,41 @@ function MentorConsoleContent() {
       ? `/mentors/${user.id}`
       : "/mentors";
 
+  const tierLabel =
+    rawMentorProfile && typeof rawMentorProfile.tier === "string" && rawMentorProfile.tier
+      ? rawMentorProfile.tier
+      : "Tier 1";
+
   return (
-    <div className="min-h-screen w-full bg-[#FCFCFD] text-[#0F172A] flex">
-      {/* Left Navigation Sidebar (Crisp White SaaS Panel) */}
+    <div className="min-h-screen w-full bg-[#FCF9F8] text-[#1C1B1B] flex">
+      {/* Left Navigation Sidebar (DreamX Calm Horizon Locked Shell) */}
       <aside
         className={`${
-          sidebarCollapsed ? "w-20" : "w-64"
-        } shrink-0 border-r border-[#E2E8F0] bg-white flex flex-col justify-between transition-all duration-200 hidden md:flex`}
+          sidebarCollapsed ? "w-20" : "w-60"
+        } shrink-0 border-r border-[#E7E7EB] bg-white flex flex-col justify-between transition-all duration-200 hidden md:flex sticky top-0 h-screen`}
       >
-        <div>
+        <div className="flex flex-col min-h-0 flex-1">
           {/* Brand Header */}
-          <div className="h-16 px-4 border-b border-[#E2E8F0] flex items-center justify-between">
+          <div className="h-16 px-4 border-b border-[#E7E7EB] flex items-center justify-between shrink-0">
             <Link href="/mentor" className="flex items-center gap-2.5 min-w-0">
-              <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-xs shadow-[#6366F1]/25">
+              <div className="h-8 w-8 rounded-lg bg-[#5145CD] flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-xs shadow-[#5145CD]/25">
                 DX
               </div>
               {!sidebarCollapsed && (
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#171717] tracking-tight truncate">
-                    DreamX Mentor
-                  </div>
-                  <div className="text-[10px] font-medium text-[#66666f] uppercase tracking-wider">
-                    Operating System
-                  </div>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-sm font-bold text-[#171717] tracking-tight truncate">
+                    DreamX
+                  </span>
+                  <span className="rounded-md bg-[#EEF2FF] border border-[#C7D2FE] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#3828B5]">
+                    MENTOR
+                  </span>
                 </div>
               )}
             </Link>
             <button
               type="button"
               onClick={() => setSidebarCollapsed((c) => !c)}
-              className="rounded-lg p-1.5 text-[#66666f] hover:bg-[#fafafc] hover:text-[#171717]"
+              className="rounded-lg p-1.5 text-[#71717A] hover:bg-[#F7F7F8] hover:text-[#171717] cursor-pointer"
               aria-label="Toggle sidebar"
             >
               {sidebarCollapsed ? (
@@ -1877,46 +1895,112 @@ function MentorConsoleContent() {
           </div>
 
           {/* Nav Menu */}
-          <nav className="p-3 space-y-1" aria-label="Mentor Navigation">
+          <nav className="p-2.5 space-y-0.5 overflow-y-auto flex-1" aria-label="Mentor Navigation">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
+              const pillCls =
+                item.badgeTone === "emerald"
+                  ? "bg-emerald-50 text-[#16834A] border border-emerald-200"
+                  : item.badgeTone === "amber"
+                  ? "bg-amber-50 text-[#A7670B] border border-amber-200"
+                  : item.badgeTone === "rose"
+                  ? "bg-rose-50 text-[#BA1A1A] border border-rose-200"
+                  : item.badgeTone === "indigo"
+                  ? "bg-[#EEF2FF] text-[#3828B5] border border-[#C7D2FE]"
+                  : "bg-[#F7F7F8] text-[#52525B] border border-[#E7E7EB]";
+
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`tactile w-full flex items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                  className={`tactile w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
                     isActive
-                      ? "bg-[#EEF2FF] text-[#6366F1] font-semibold"
-                      : "text-[#475569] hover:bg-[#F9F9FB] hover:text-[#0F172A]"
+                      ? "bg-[#EEF2FF] text-[#3828B5] font-semibold"
+                      : "text-[#474554] hover:bg-[#F7F7F8] hover:text-[#171717]"
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
-                        isActive ? "text-[#6366F1]" : "text-zinc-400"
+                        isActive ? "text-[#5145CD]" : "text-[#71717A]"
                       }`}
                     />
                     {!sidebarCollapsed && (
                       <span className="truncate">{item.label}</span>
                     )}
                   </span>
-                  {!sidebarCollapsed && item.badge ? (
-                    <span className="rounded-full bg-[#6366F1] px-2 py-0.5 text-[10px] font-bold text-white">
+                  {!sidebarCollapsed && item.badge !== undefined && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold leading-none tabular-nums shrink-0 ${pillCls}`}
+                    >
                       {item.badge}
                     </span>
-                  ) : null}
+                  )}
                 </button>
               );
             })}
           </nav>
         </div>
 
-        {/* Bottom Identity Footer */}
-        <div className="p-3 border-t border-[#e7e7eb] space-y-2">
-          <div className="flex items-center gap-2.5 px-2 py-1.5">
-            <div className="h-8 w-8 rounded-full bg-[#eef0ff] text-[#5145cd] border border-indigo-200 flex items-center justify-center text-xs font-bold shrink-0">
+        {/* Pinned Sidebar Footer (Dispatch Ready + Mentor Identity + Support Desk & Settings) */}
+        <div className="p-2.5 border-t border-[#E7E7EB] space-y-2 shrink-0 bg-white">
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("availability")}
+              className={`w-full text-left rounded-xl border p-2.5 transition-colors cursor-pointer ${
+                !isApplicantMode && isAcceptingSmartMatch
+                  ? "border-emerald-200 bg-emerald-50/55 hover:bg-emerald-50"
+                  : "border-[#E7E7EB] bg-[#F7F7F8] hover:bg-zinc-100"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      !isApplicantMode && isAcceptingSmartMatch
+                        ? "bg-[#16834A] animate-pulse"
+                        : "bg-amber-500"
+                    }`}
+                  />
+                  <span
+                    className={`text-[11px] font-bold ${
+                      !isApplicantMode && isAcceptingSmartMatch
+                        ? "text-[#16834A]"
+                        : "text-[#171717]"
+                    }`}
+                  >
+                    {isApplicantMode
+                      ? "Applicant Mode"
+                      : isAcceptingSmartMatch
+                      ? "Dispatch Ready"
+                      : "Dispatch Paused"}
+                  </span>
+                </div>
+                <span
+                  className={`inline-flex h-4 w-7 items-center rounded-full px-0.5 transition-colors ${
+                    !isApplicantMode && isAcceptingSmartMatch
+                      ? "bg-[#16834A] justify-end"
+                      : "bg-zinc-300 justify-start"
+                  }`}
+                >
+                  <span className="h-3 w-3 rounded-full bg-white shadow-2xs" />
+                </span>
+              </div>
+              <p className="mt-0.5 text-[10px] text-[#52525B] truncate">
+                {isApplicantMode
+                  ? "Verify pedigree to unlock Waves"
+                  : isAcceptingSmartMatch
+                  ? "Accepting Waves 1 & 2"
+                  : "Click to resume Smart Match"}
+              </p>
+            </button>
+          )}
+
+          <div className="flex items-center gap-2.5 px-1.5 py-1">
+            <div className="h-8 w-8 rounded-full bg-[#EEF2FF] text-[#3828B5] border border-[#C7D2FE] flex items-center justify-center text-xs font-bold shrink-0">
               {initials}
             </div>
             {!sidebarCollapsed && (
@@ -1924,33 +2008,66 @@ function MentorConsoleContent() {
                 <div className="text-xs font-semibold text-[#171717] truncate">
                   {profile.displayName}
                 </div>
-                <div className="text-[11px] text-[#66666f] truncate">
-                  {profile.verifiedCompany || profile.currentRoleLabel}
+                <div className="text-[10px] text-[#71717A] truncate">
+                  {(profile.verifiedCompany || profile.currentRoleLabel) + ` · ${tierLabel}`}
                 </div>
               </div>
             )}
+            <button
+              type="button"
+              onClick={() => void logout()}
+              title="Sign Out"
+              className="rounded-lg p-1.5 text-[#71717A] hover:text-[#BA1A1A] hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+              aria-label="Sign out"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className="w-full flex items-center justify-center gap-2 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3 py-2 text-xs font-medium text-[#66666f] hover:text-rose-600 hover:border-rose-200 transition-colors"
-          >
-            <LogOut className="h-3.5 w-3.5 shrink-0" />
-            {!sidebarCollapsed && <span>Sign Out</span>}
-          </button>
+
+          {!sidebarCollapsed && (
+            <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-[#E7E7EB]">
+              <button
+                type="button"
+                onClick={() => setActiveTab("support")}
+                className={`tactile flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  activeTab === "support"
+                    ? "bg-[#EEF2FF] text-[#3828B5]"
+                    : "text-[#52525B] hover:bg-[#F7F7F8] hover:text-[#171717]"
+                }`}
+              >
+                <HelpCircle className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Support Desk</span>
+                {openTicketsCount > 0 && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#5145CD]" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("settings")}
+                className={`tactile flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  activeTab === "settings"
+                    ? "bg-[#EEF2FF] text-[#3828B5]"
+                    : "text-[#52525B] hover:bg-[#F7F7F8] hover:text-[#171717]"
+                }`}
+              >
+                <Settings className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Settings</span>
+              </button>
+            </div>
+          )}
         </div>
       </aside>
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top White Utility Bar */}
-        <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#e7e7eb] px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* Sticky 64px Top Utility Bar (Single Clean Row) */}
+        <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#E7E7EB] px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0 flex-1 max-w-xl">
             {/* Mobile Tab Switcher */}
             <select
               value={activeTab}
               onChange={(e) => setActiveTab(e.target.value as MentorTab)}
-              className="md:hidden rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-2.5 py-1.5 text-xs font-semibold text-[#171717]"
+              className="md:hidden rounded-lg border border-[#E7E7EB] bg-[#F7F7F8] px-2.5 py-1.5 text-xs font-semibold text-[#171717]"
               aria-label="Mobile navigation"
             >
               {navItems.map((n) => (
@@ -1958,43 +2075,37 @@ function MentorConsoleContent() {
                   {n.label}
                 </option>
               ))}
+              <option value="support">Support Desk</option>
+              <option value="settings">Settings</option>
             </select>
 
-            <div className="relative hidden sm:block w-64 lg:w-80">
-              <Search className="h-3.5 w-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <div className="relative hidden sm:block flex-1">
+              <Search className="h-3.5 w-3.5 text-[#71717A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search bookings, students, refs..."
-                className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] pl-8 pr-3 py-1.5 text-xs text-[#171717] placeholder:text-zinc-400 focus:border-[#5145cd] focus:bg-white focus:outline-none"
+                placeholder="Jump or search bookings, candidates, offers (⌘K)"
+                className="w-full h-9 rounded-lg border border-[#E7E7EB] bg-[#F7F7F8] pl-9 pr-12 text-xs text-[#171717] placeholder:text-[#71717A] focus:border-[#5145CD] focus:bg-white focus:outline-none transition-colors"
               />
+              <span className="hidden lg:inline-flex items-center rounded border border-[#E7E7EB] bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#71717A] absolute right-2 top-1/2 -translate-y-1/2">
+                ⌘K
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <StatusBadge
-              label={
-                isApplicantMode
-                  ? "Pedigree Verification Pending"
-                  : "Verified Mentor"
-              }
-              tone={isApplicantMode ? "warning" : "success"}
-            />
-
-            <Link
-              href="/mentor/profile"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-[#5145cd] hover:bg-indigo-100 transition-colors"
-            >
-              <span>Edit Profile</span>
-            </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-1.5 text-[11px] font-medium text-[#52525B] whitespace-nowrap tabular-nums">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#16834A]" />
+              <span>Asia/Kolkata (IST)</span>
+            </span>
 
             <Link
               href={viewProfileHref}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-zinc-100 transition-colors"
+              className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-[#E7E7EB] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#171717] hover:bg-[#F7F7F8] transition-colors whitespace-nowrap"
             >
-              <span>View Profile</span>
-              <ExternalLink className="h-3 w-3 text-[#66666f]" />
+              <span>Public Profile</span>
+              <ExternalLink className="h-3 w-3 text-[#71717A]" />
             </Link>
 
             <button
@@ -2002,7 +2113,7 @@ function MentorConsoleContent() {
               onClick={() => void loadWorkspaceData(true)}
               disabled={isRefreshing}
               title="Refresh workspace data"
-              className="rounded-lg border border-[#e7e7eb] bg-white p-2 text-[#66666f] hover:text-[#171717] hover:bg-[#fafafc]"
+              className="rounded-lg border border-[#E7E7EB] bg-white p-2 text-[#52525B] hover:text-[#171717] hover:bg-[#F7F7F8] cursor-pointer"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
@@ -2014,33 +2125,33 @@ function MentorConsoleContent() {
               <button
                 type="button"
                 onClick={() => setShowNotifications((v) => !v)}
-                className="relative rounded-lg border border-[#e7e7eb] bg-white p-2 text-[#66666f] hover:text-[#171717] hover:bg-[#fafafc]"
+                className="relative rounded-lg border border-[#E7E7EB] bg-white p-2 text-[#52525B] hover:text-[#171717] hover:bg-[#F7F7F8] cursor-pointer"
                 aria-label="Notifications"
               >
                 <Bell className="h-3.5 w-3.5" />
                 {unreadNotifsCount > 0 && (
-                  <span className="absolute -top-1 -right-1 h-4 min-w-[16px] rounded-full bg-[#5145cd] px-1 text-[10px] font-bold text-white flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 h-4 min-w-[16px] rounded-full bg-[#BA1A1A] px-1 text-[10px] font-bold text-white flex items-center justify-center">
                     {unreadNotifsCount}
                   </span>
                 )}
               </button>
 
               {showNotifications && (
-                <div className="absolute right-0 mt-2 w-80 rounded-xl bg-white border border-[#e7e7eb] shadow-lg p-3 z-50 space-y-2">
-                  <div className="flex items-center justify-between pb-2 border-b border-[#e7e7eb]">
+                <div className="absolute right-0 mt-2 w-80 rounded-xl bg-white border border-[#E7E7EB] shadow-lg p-3 z-50 space-y-2">
+                  <div className="flex items-center justify-between pb-2 border-b border-[#E7E7EB]">
                     <span className="text-xs font-bold text-[#171717]">
                       Notifications ({notifications.length})
                     </span>
                     <button
                       type="button"
                       onClick={() => setShowNotifications(false)}
-                      className="text-[#66666f] hover:text-[#171717]"
+                      className="text-[#71717A] hover:text-[#171717]"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
                   {notifications.length === 0 ? (
-                    <p className="py-4 text-center text-xs text-[#66666f]">
+                    <p className="py-4 text-center text-xs text-[#71717A]">
                       No notifications yet.
                     </p>
                   ) : (
@@ -2056,14 +2167,14 @@ function MentorConsoleContent() {
                           }}
                           className={`w-full text-left rounded-lg p-2.5 text-xs transition-colors ${
                             n.unread
-                              ? "bg-[#eef0ff]/70 border border-indigo-200"
-                              : "bg-[#fafafc] hover:bg-zinc-100"
+                              ? "bg-[#EEF2FF] border border-[#C7D2FE]"
+                              : "bg-[#F7F7F8] hover:bg-zinc-100"
                           }`}
                         >
                           <div className="font-semibold text-[#171717]">
                             {n.title}
                           </div>
-                          <div className="text-[11px] text-[#66666f] mt-0.5 line-clamp-2">
+                          <div className="text-[11px] text-[#52525B] mt-0.5 line-clamp-2">
                             {n.description}
                           </div>
                         </button>
@@ -2077,10 +2188,23 @@ function MentorConsoleContent() {
             <button
               type="button"
               onClick={() => setHelpModalOpen(true)}
-              className="hidden sm:inline-flex rounded-lg border border-[#e7e7eb] bg-white p-2 text-[#66666f] hover:text-[#171717]"
+              className="hidden sm:inline-flex rounded-lg border border-[#E7E7EB] bg-white p-2 text-[#52525B] hover:text-[#171717] hover:bg-[#F7F7F8] cursor-pointer"
               title="Operating Policy Quick Guide"
             >
               <HelpCircle className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("settings")}
+              className="inline-flex items-center gap-2 rounded-full border border-[#E7E7EB] bg-[#F7F7F8] pl-1 pr-3 py-1 text-xs font-semibold text-[#171717] hover:bg-white transition-colors cursor-pointer"
+            >
+              <span className="h-6 w-6 rounded-full bg-[#EEF2FF] text-[#3828B5] flex items-center justify-center text-[10px] font-bold">
+                {initials}
+              </span>
+              <span className="hidden md:inline truncate max-w-[110px]">
+                {profile.displayName}
+              </span>
             </button>
           </div>
         </header>

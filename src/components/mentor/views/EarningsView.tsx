@@ -151,20 +151,20 @@ export function EarningsView({
   return (
     <div className="space-y-6">
       {/* Header + 80/20 Protection Notice */}
-      <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6">
+      <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <StatusBadge
                 label={`${MENTOR_PAYOUT_PERCENT}% Mentor Net • ${PLATFORM_COMMISSION_PERCENT}% Commission`}
                 tone="success"
               />
               <StatusBadge label="Discount Non-Dilution Protected" tone="primary" />
             </div>
-            <h2 className="mt-2 text-lg font-bold text-[#171717]">
+            <h2 className="mt-2 text-lg font-bold text-[#18181B]">
               Earnings & Nodal Escrow Settlements
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-[#66666f]">
+            <p className="mt-1 text-xs sm:text-sm text-[#73737C]">
               Every payout is anchored to your approved list price. Student Pro/Elite or bundle discounts are absorbed strictly by DreamX.
             </p>
           </div>
@@ -172,7 +172,7 @@ export function EarningsView({
             type="button"
             onClick={handleExportCsv}
             disabled={ledger.length === 0}
-            className="tactile tactile-target inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F9F9FB] px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#EEF2FF] disabled:opacity-50 cursor-pointer"
+            className="tactile tactile-target inline-flex items-center gap-1.5 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-4 py-2 text-xs font-semibold text-[#18181B] hover:bg-[#EEF2FF] hover:border-[#C7D2FE] hover:text-[#3828B5] disabled:opacity-50 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Export Statement CSV</span>
@@ -181,12 +181,12 @@ export function EarningsView({
 
         {/* Summary KPI Cards */}
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <MotionCard className="p-4">
-            <div className="flex items-center justify-between text-xs text-[#475569]">
+          <MotionCard className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-4">
+            <div className="flex items-center justify-between text-xs text-[#73737C]">
               <span>Cumulative Net Earned (80%)</span>
-              <Wallet className="h-4 w-4 text-[#6366F1]" />
+              <Wallet className="h-4 w-4 text-[#5145CD]" />
             </div>
-            <div className="mt-1.5 text-xl font-bold font-mono text-[#0F172A] tabular-nums">
+            <div className="mt-1.5 text-xl font-bold font-mono text-[#18181B] tabular-nums">
               <AnimatedNumber
                 value={Math.round(totals.totalNetPaise / 100)}
                 prefix="₹"
@@ -195,12 +195,12 @@ export function EarningsView({
             </div>
           </MotionCard>
 
-          <MotionCard className="border-emerald-200 bg-emerald-50/50 p-4">
-            <div className="flex items-center justify-between text-xs text-emerald-800">
+          <MotionCard className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+            <div className="flex items-center justify-between text-xs text-[#16834A]">
               <span>Eligible / Paid Out</span>
-              <ShieldCheck className="h-4 w-4 text-[#10B981]" />
+              <ShieldCheck className="h-4 w-4 text-[#16834A]" />
             </div>
-            <div className="mt-1.5 text-xl font-bold font-mono text-emerald-900 tabular-nums">
+            <div className="mt-1.5 text-xl font-bold font-mono text-[#16834A] tabular-nums">
               <AnimatedNumber
                 value={Math.round((totals.eligiblePaise + totals.paidPaise) / 100)}
                 prefix="₹"
@@ -209,12 +209,12 @@ export function EarningsView({
             </div>
           </MotionCard>
 
-          <MotionCard className="border-amber-200 bg-amber-50/50 p-4">
-            <div className="flex items-center justify-between text-xs text-amber-800">
+          <MotionCard className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+            <div className="flex items-center justify-between text-xs text-[#A7670B]">
               <span>Held in Escrow (48h Report)</span>
-              <Clock className="h-4 w-4 text-[#F59E0B]" />
+              <Clock className="h-4 w-4 text-[#A7670B]" />
             </div>
-            <div className="mt-1.5 text-xl font-bold font-mono text-amber-900 tabular-nums">
+            <div className="mt-1.5 text-xl font-bold font-mono text-[#A7670B] tabular-nums">
               <AnimatedNumber
                 value={Math.round(totals.escrowPaise / 100)}
                 prefix="₹"
@@ -223,12 +223,12 @@ export function EarningsView({
             </div>
           </MotionCard>
 
-          <MotionCard className="p-4">
-            <div className="flex items-center justify-between text-xs text-[#475569]">
+          <MotionCard className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-4">
+            <div className="flex items-center justify-between text-xs text-[#73737C]">
               <span>DreamX Discount Absorbed</span>
-              <Info className="h-4 w-4 text-[#475569]" />
+              <Info className="h-4 w-4 text-[#73737C]" />
             </div>
-            <div className="mt-1.5 text-xl font-bold font-mono text-[#0F172A] tabular-nums">
+            <div className="mt-1.5 text-xl font-bold font-mono text-[#18181B] tabular-nums">
               <AnimatedNumber
                 value={Math.round(totals.platformAbsorbedSubsidyPaise / 100)}
                 prefix="₹"
@@ -237,10 +237,10 @@ export function EarningsView({
             </div>
           </MotionCard>
         </div>
-      </div>
+      </MotionCard>
 
       {/* Filter Tabs + Ledger Table */}
-      <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-4">
+      <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
@@ -255,10 +255,10 @@ export function EarningsView({
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors ${
+              className={`tactile rounded-xl px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
                 filter === tab.id
-                  ? "bg-[#5145cd] text-white border-[#5145cd]"
-                  : "bg-[#fafafc] text-[#66666f] border-[#e7e7eb] hover:text-[#171717]"
+                  ? "bg-[#5145CD] text-white border-[#5145CD]"
+                  : "bg-[#F7F7F8] text-[#73737C] border-[#E7E7EB] hover:text-[#18181B] hover:border-[#C7D2FE]"
               }`}
             >
               {tab.label}
@@ -267,14 +267,14 @@ export function EarningsView({
         </div>
 
         {filtered.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-[#e7e7eb] bg-[#fafafc] p-8 text-center text-xs text-[#66666f]">
+          <div className="rounded-xl border border-dashed border-[#E7E7EB] bg-[#F7F7F8] p-8 text-center text-xs text-[#73737C]">
             No settlement records in this category yet.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#e7e7eb] text-[11px] font-semibold uppercase tracking-wider text-[#66666f]">
+                <tr className="border-b border-[#E7E7EB] text-[11px] font-semibold uppercase tracking-wider text-[#73737C]">
                   <th className="py-2.5 pr-4">Booking / Service</th>
                   <th className="py-2.5 pr-4">Student & Paid</th>
                   <th className="py-2.5 pr-4">Approved List Price</th>
@@ -283,37 +283,37 @@ export function EarningsView({
                   <th className="py-2.5">Settlement Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e7e7eb] text-xs">
+              <tbody className="divide-y divide-[#E7E7EB] text-xs">
                 {filtered.map(({ row, split, subsidyPaise }) => {
                   const svc = getServiceById(row.serviceId);
                   return (
-                    <tr key={row.id} className="hover:bg-[#fafafc]">
+                    <tr key={row.id} className="hover:bg-[#F7F7F8]">
                       <td className="py-3 pr-4">
-                        <div className="font-mono font-bold text-[#171717]">
+                        <div className="font-mono font-bold text-[#18181B]">
                           {row.bookingRef}
                         </div>
-                        <div className="text-[11px] text-[#66666f]">
+                        <div className="text-[11px] text-[#73737C]">
                           {row.serviceId} • {svc.name}
                         </div>
                       </td>
                       <td className="py-3 pr-4">
-                        <div className="font-medium text-[#171717]">
+                        <div className="font-medium text-[#18181B]">
                           {row.studentName}
                         </div>
-                        <div className="text-[11px] text-[#66666f]">
+                        <div className="text-[11px] text-[#73737C]">
                           Paid {formatINR(row.studentPaidPaise)}
                           {subsidyPaise > 0
                             ? ` (DreamX subsidized ${formatINR(subsidyPaise)})`
                             : ""}
                         </div>
                       </td>
-                      <td className="py-3 pr-4 font-semibold text-[#171717] tabular-nums">
+                      <td className="py-3 pr-4 font-mono font-semibold text-[#18181B] tabular-nums">
                         {formatINR(split.listPricePaise)}
                       </td>
-                      <td className="py-3 pr-4 text-zinc-600 tabular-nums">
+                      <td className="py-3 pr-4 font-mono text-[#73737C] tabular-nums">
                         -{formatINR(split.platformFeePaise)}
                       </td>
-                      <td className="py-3 pr-4 font-bold text-emerald-700 tabular-nums">
+                      <td className="py-3 pr-4 font-mono font-bold text-[#16834A] tabular-nums">
                         {formatINR(split.mentorNetPaise + row.adjustmentPaise)}
                       </td>
                       <td className="py-3">
@@ -329,51 +329,51 @@ export function EarningsView({
             </table>
           </div>
         )}
-      </div>
+      </MotionCard>
 
       {/* Referral Acquisition Commissions (+5% Direct / +2.5% Cross) */}
-      <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-3">
+      <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-[#171717]">
+            <h3 className="text-sm font-bold text-[#18181B]">
               Referral Acquisition Commissions (+5% Direct / +2.5% Cross-Mentor)
             </h3>
-            <p className="text-xs text-[#66666f]">
+            <p className="text-xs text-[#73737C]">
               Paid directly to your verified bank account alongside completed settlement batches.
             </p>
           </div>
-          <span className="font-mono text-sm font-bold text-emerald-700">
+          <span className="font-mono tabular-nums text-sm font-bold text-[#16834A]">
             Total Unlocked: {formatINR(totals.referralUnlockedPaise)}
           </span>
         </div>
 
         {referralCommissions.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-[#e7e7eb] bg-[#fafafc] p-6 text-center text-xs text-[#66666f]">
+          <div className="rounded-xl border border-dashed border-[#E7E7EB] bg-[#F7F7F8] p-6 text-center text-xs text-[#73737C]">
             No referral commissions earned yet. Share your Spotify milestone poster in the Referrals &amp; Badges tab.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#e7e7eb] text-[11px] font-semibold uppercase tracking-wider text-[#66666f]">
+                <tr className="border-b border-[#E7E7EB] text-[11px] font-semibold uppercase tracking-wider text-[#73737C]">
                   <th className="py-2 pr-4">Commission Type</th>
                   <th className="py-2 pr-4">Date</th>
                   <th className="py-2 pr-4">Bonus (INR)</th>
                   <th className="py-2">Bank Payout Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e7e7eb]">
+              <tbody className="divide-y divide-[#E7E7EB]">
                 {referralCommissions.map((rc) => (
                   <tr key={rc.id}>
-                    <td className="py-2.5 pr-4 font-semibold text-[#171717]">
+                    <td className="py-2.5 pr-4 font-semibold text-[#18181B]">
                       {rc.commissionKind === "mentor_direct_5pct"
                         ? "Mentor Direct Link (+5% Bonus)"
                         : "Platform Cross-Booking (+2.5%)"}
                     </td>
-                    <td className="py-2.5 pr-4 font-mono text-zinc-500">
+                    <td className="py-2.5 pr-4 font-mono text-[#73737C]">
                       {new Date(rc.createdAt).toLocaleDateString("en-IN")}
                     </td>
-                    <td className="py-2.5 pr-4 font-mono font-bold text-emerald-700">
+                    <td className="py-2.5 pr-4 font-mono font-bold text-[#16834A] tabular-nums">
                       +{formatINR(rc.amountPaise)}
                     </td>
                     <td className="py-2.5">
@@ -402,7 +402,7 @@ export function EarningsView({
             </table>
           </div>
         )}
-      </div>
+      </MotionCard>
     </div>
   );
 }

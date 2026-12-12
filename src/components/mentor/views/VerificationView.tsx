@@ -28,6 +28,7 @@ import {
   Loader2,
   Briefcase,
 } from "lucide-react";
+import { MotionCard } from "@/components/ui/motion";
 
 interface VerificationViewProps {
   profile: MentorProfileData;
@@ -196,15 +197,15 @@ export function VerificationView({
     <div className="space-y-6">
       {/* Standing Banner if restricted / suspended / under_review */}
       {accountStatus !== "active" && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-5 space-y-3">
+        <MotionCard className="rounded-2xl border border-rose-200 bg-rose-50/80 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-rose-900 font-bold text-sm">
-              <AlertTriangle className="h-4 w-4 text-rose-600" />
+            <div className="flex items-center gap-2 text-[#BA1A1A] font-bold text-sm">
+              <AlertTriangle className="h-4 w-4 text-[#BA1A1A]" />
               <span>Account Standing: {accountStatus.toUpperCase()}</span>
             </div>
             <StatusBadge label={accountStatus} tone="danger" />
           </div>
-          <p className="text-xs text-rose-800">
+          <p className="text-xs text-rose-900">
             {statusReason ||
               "Your mentor account currently has an administrative restriction affecting live discovery or payouts. Submit a formal standing appeal below."}
           </p>
@@ -215,16 +216,16 @@ export function VerificationView({
                 value={appealText}
                 onChange={(e) => setAppealText(e.target.value)}
                 placeholder="Explain context and corrective actions taken (minimum 20 characters)..."
-                className="w-full rounded-lg border border-rose-200 bg-white p-3 text-xs text-[#171717]"
+                className="w-full rounded-xl border border-rose-200 bg-white p-3 text-xs text-[#18181B]"
               />
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] text-rose-700">
+                <span className="text-[11px] text-[#BA1A1A]">
                   {appealFeedback || "Appeals are logged immutably for Trust Desk review."}
                 </span>
                 <button
                   type="submit"
                   disabled={appealBusy || appealText.trim().length < 20}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+                  className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#BA1A1A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-50 cursor-pointer"
                 >
                   {appealBusy ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -236,11 +237,11 @@ export function VerificationView({
               </div>
             </form>
           )}
-        </div>
+        </MotionCard>
       )}
 
       {/* Header Dossier Card */}
-      <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6">
+      <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -257,10 +258,10 @@ export function VerificationView({
                 tone={approvedServicesCount > 0 ? "primary" : "neutral"}
               />
             </div>
-            <h2 className="mt-2.5 text-lg font-bold text-[#171717]">
+            <h2 className="mt-2.5 text-lg font-bold text-[#18181B]">
               Trust Verification & Pedigree Audit
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-[#66666f]">
+            <p className="mt-1 text-xs sm:text-sm text-[#73737C]">
               {profile.experienceVerificationLabel ||
                 "Maintain verified corporate identity, documentary proof, SLA compliance, and payout configuration."}
             </p>
@@ -270,7 +271,7 @@ export function VerificationView({
             <button
               type="button"
               onClick={() => onNavigate("services")}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] shrink-0"
+              className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#5145CD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3828B5] shrink-0 cursor-pointer"
             >
               <ShieldCheck className="h-4 w-4" />
               <span>Manage Service Qualifications</span>
@@ -279,12 +280,12 @@ export function VerificationView({
         </div>
 
         {/* Corporate Track Info */}
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg bg-[#fafafc] border border-[#e7e7eb] p-3.5 text-xs">
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-[#F7F7F8] border border-[#E7E7EB] p-3.5 text-xs">
           <div className="flex items-center gap-2">
-            <Briefcase className="h-4 w-4 text-[#5145cd] shrink-0" />
+            <Briefcase className="h-4 w-4 text-[#5145CD] shrink-0" />
             <div>
-              <div className="text-[#66666f]">Employer / Pedigree</div>
-              <div className="font-semibold text-[#171717]">
+              <div className="text-[#73737C]">Employer / Pedigree</div>
+              <div className="font-semibold text-[#18181B]">
                 {profile.verifiedCompany ||
                   profile.pastEmployer ||
                   profile.currentRoleLabel ||
@@ -293,64 +294,64 @@ export function VerificationView({
             </div>
           </div>
           <div>
-            <div className="text-[#66666f]">Track Type</div>
-            <div className="font-semibold text-[#171717]">
+            <div className="text-[#73737C]">Track Type</div>
+            <div className="font-semibold text-[#18181B]">
               {profile.employmentType === "alumni"
                 ? "Alumni Documentary Proof"
                 : "Active Work Email OTP"}
             </div>
           </div>
           <div>
-            <div className="text-[#66666f]">Verified Work Email</div>
-            <div className="font-mono font-semibold text-[#171717]">
+            <div className="text-[#73737C]">Verified Work Email</div>
+            <div className="font-mono font-semibold text-[#18181B]">
               {profile.workEmail || "Pending / Documentary Track"}
             </div>
           </div>
         </div>
-      </div>
+      </MotionCard>
 
       {/* 4 Trust Pillars */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {trustPillars.map((pillar) => (
-          <div
+          <MotionCard
             key={pillar.id}
-            className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-3"
+            className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-3"
           >
             <div className="flex items-start justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#171717]">{pillar.title}</h3>
+              <h3 className="text-sm font-bold text-[#18181B]">{pillar.title}</h3>
               <StatusBadge
                 label={pillar.status}
                 tone={getToneForStatus(pillar.status)}
               />
             </div>
-            <ul className="space-y-1 text-xs text-[#66666f]">
+            <ul className="space-y-1 text-xs text-[#73737C]">
               {pillar.requiredEvidence.map((req, idx) => (
                 <li key={idx} className="flex items-start gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-zinc-400 shrink-0 mt-0.5" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#73737C] shrink-0 mt-0.5" />
                   <span>{req}</span>
                 </li>
               ))}
             </ul>
             {pillar.submittedEvidence.length > 0 && (
-              <div className="rounded-lg bg-[#fafafc] border border-[#e7e7eb] p-2.5 text-[11px] text-[#171717]">
+              <div className="rounded-xl bg-[#F7F7F8] border border-[#E7E7EB] p-2.5 text-[11px] text-[#18181B]">
                 <span className="font-semibold">Recorded:</span>{" "}
                 {pillar.submittedEvidence.join(" • ")}
               </div>
             )}
             {pillar.reviewerFeedback && (
-              <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-[11px] text-amber-900">
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-[11px] text-amber-900">
                 <span className="font-semibold">Reviewer Feedback:</span>{" "}
                 {pillar.reviewerFeedback}
               </div>
             )}
-          </div>
+          </MotionCard>
         ))}
       </div>
 
       {/* Proof Completeness Guidance */}
       {allRequiredSubmitted && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs text-emerald-900">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-[#16834A]">
             <div className="font-bold">
               All Required Verification Proof Submitted ({documents.length} file
               {documents.length === 1 ? "" : "s"})
@@ -362,7 +363,7 @@ export function VerificationView({
           <button
             type="button"
             onClick={() => setShowAllCompleteUploader((prev) => !prev)}
-            className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 shrink-0"
+            className="tactile rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#16834A] hover:bg-emerald-50 shrink-0 cursor-pointer"
           >
             {showAllCompleteUploader
               ? "Hide Optional Uploader"
@@ -372,11 +373,11 @@ export function VerificationView({
       )}
 
       {hasWorkDoc && needsIdentityDoc && (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs text-indigo-950">
+        <div className="rounded-2xl border border-[#C7D2FE] bg-[#EEF2FF]/70 p-4 text-xs text-[#3828B5]">
           <div className="font-bold">
             Employment Proof Received — 1 Step Left: Masked Government ID
           </div>
-          <p className="mt-0.5 text-indigo-900">
+          <p className="mt-0.5 text-[#3828B5]/90">
             Your employment proof is saved and under review. To clear Pillar 1 (Identity Verification), upload a masked Government ID (e.g., PAN last 4 digits) below.
           </p>
         </div>
@@ -393,23 +394,23 @@ export function VerificationView({
         {(!allRequiredSubmitted || showAllCompleteUploader) && (
           <form
             onSubmit={handleUploadSubmit}
-            className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-4"
+            className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-4"
           >
             <div className="flex items-center gap-2">
-              <UploadCloud className="h-4 w-4 text-[#5145cd]" />
-              <h3 className="text-sm font-bold text-[#171717]">
+              <UploadCloud className="h-4 w-4 text-[#5145CD]" />
+              <h3 className="text-sm font-bold text-[#18181B]">
                 {hasWorkDoc && needsIdentityDoc
                   ? "Upload Required Masked Govt ID"
                   : "Upload Additional Verification Evidence"}
               </h3>
             </div>
-            <p className="text-xs text-[#66666f]">
+            <p className="text-xs text-[#73737C]">
               Files upload directly to private bucket storage with SHA-256 verification. Redact full Aadhaar/PAN numbers before upload.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-[#66666f] mb-1">
+                <label className="block text-xs font-medium text-[#73737C] mb-1">
                   Category
                 </label>
                 <select
@@ -419,7 +420,7 @@ export function VerificationView({
                       e.target.value as VerificationDocumentCategory
                     )
                   }
-                  className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs text-[#171717]"
+                  className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-2 text-xs text-[#18181B]"
                 >
                   <option value="work_proof">Employment / Alumni Proof</option>
                   <option value="government_id">Masked Govt ID</option>
@@ -428,13 +429,13 @@ export function VerificationView({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#66666f] mb-1">
+                <label className="block text-xs font-medium text-[#73737C] mb-1">
                   Document Type
                 </label>
                 <select
                   value={documentType}
                   onChange={(e) => setDocumentType(e.target.value)}
-                  className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs text-[#171717]"
+                  className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-2 text-xs text-[#18181B]"
                 >
                   {VERIFICATION_DOC_TYPE_OPTIONS.filter(
                     (opt) => opt.category === documentCategory
@@ -448,7 +449,7 @@ export function VerificationView({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#66666f] mb-1">
+              <label className="block text-xs font-medium text-[#73737C] mb-1">
                 Masked Identifier / Reference Note (optional)
               </label>
               <input
@@ -456,28 +457,28 @@ export function VerificationView({
                 placeholder="e.g., EMP-****-4419 or PAN ****9021K"
                 value={maskedIdentifier}
                 onChange={(e) => setMaskedIdentifier(e.target.value)}
-                className="w-full rounded-lg border border-[#e7e7eb] bg-white px-3 py-2 text-xs text-[#171717]"
+                className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-2 text-xs text-[#18181B]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#66666f] mb-1">
+              <label className="block text-xs font-medium text-[#73737C] mb-1">
                 Select Redacted File (PDF, PNG, JPG &bull; Max 10 MB)
               </label>
               <input
                 type="file"
                 accept=".pdf,image/png,image/jpeg"
                 onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                className="w-full rounded-lg border border-dashed border-zinc-300 bg-[#fafafc] px-3 py-2.5 text-xs text-[#171717]"
+                className="w-full rounded-xl border border-dashed border-[#C7D2FE] bg-[#F7F7F8] px-3 py-2.5 text-xs text-[#18181B]"
               />
             </div>
 
             {uploadMessage && (
               <div
-                className={`rounded-lg border px-3 py-2 text-xs ${
+                className={`rounded-xl border px-3 py-2 text-xs ${
                   uploadMessage.tone === "success"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                    : "border-rose-200 bg-rose-50 text-rose-800"
+                    ? "border-emerald-200 bg-emerald-50 text-[#16834A]"
+                    : "border-rose-200 bg-rose-50 text-[#BA1A1A]"
                 }`}
               >
                 {uploadMessage.text}
@@ -487,7 +488,7 @@ export function VerificationView({
             <button
               type="submit"
               disabled={uploadBusy || !onUploadDocument}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-60"
+              className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#5145CD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3828B5] disabled:opacity-60 cursor-pointer"
             >
               {uploadBusy ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -501,18 +502,18 @@ export function VerificationView({
 
         {/* Uploaded Documents & Audit Trail */}
         <div className="space-y-4">
-          <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-3">
+          <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-[#5145cd]" />
-                <h3 className="text-sm font-bold text-[#171717]">
+                <FileText className="h-4 w-4 text-[#5145CD]" />
+                <h3 className="text-sm font-bold text-[#18181B]">
                   Submitted Verification Documents ({documents.length})
                 </h3>
               </div>
             </div>
 
             {documents.length === 0 ? (
-              <p className="text-xs text-[#66666f]">
+              <p className="text-xs text-[#73737C]">
                 No documentary files uploaded yet.
               </p>
             ) : (
@@ -520,10 +521,10 @@ export function VerificationView({
                 {documents.map((doc) => (
                   <div
                     key={doc.id}
-                    className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3 space-y-1"
+                    className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3 space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#171717] truncate">
+                      <span className="text-xs font-semibold text-[#18181B] truncate">
                         {doc.originalFileName}
                       </span>
                       <StatusBadge
@@ -531,10 +532,10 @@ export function VerificationView({
                         tone={getToneForStatus(doc.status)}
                       />
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#66666f]">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#73737C]">
                       <span>{doc.documentCategory}</span>
                       <span>•</span>
-                      <span>{Math.round(doc.fileSizeBytes / 1024)} KB</span>
+                      <span className="font-mono">{Math.round(doc.fileSizeBytes / 1024)} KB</span>
                       {doc.sha256Hash && (
                         <>
                           <span>•</span>
@@ -545,7 +546,7 @@ export function VerificationView({
                       )}
                     </div>
                     {doc.reviewerNotes && (
-                      <p className="text-[11px] text-amber-800 bg-amber-50 px-2 py-1 rounded">
+                      <p className="text-[11px] text-[#A7670B] bg-amber-50 px-2 py-1 rounded-lg">
                         {doc.reviewerNotes}
                       </p>
                     )}
@@ -553,17 +554,17 @@ export function VerificationView({
                 ))}
               </div>
             )}
-          </div>
+          </MotionCard>
 
-          <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 space-y-3">
+          <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <History className="h-4 w-4 text-[#5145cd]" />
-              <h3 className="text-sm font-bold text-[#171717]">
+              <History className="h-4 w-4 text-[#5145CD]" />
+              <h3 className="text-sm font-bold text-[#18181B]">
                 Verification Audit Timeline
               </h3>
             </div>
             {verificationEvents.length === 0 && standingActions.length === 0 ? (
-              <p className="text-xs text-[#66666f]">
+              <p className="text-xs text-[#73737C]">
                 Audit events will appear as onboarding, documents, and Trust Desk reviews progress.
               </p>
             ) : (
@@ -571,20 +572,20 @@ export function VerificationView({
                 {verificationEvents.map((ev) => (
                   <div
                     key={ev.id}
-                    className="flex items-start gap-2.5 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3 py-2 text-xs"
+                    className="flex items-start gap-2.5 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-2 text-xs"
                   >
-                    <Clock className="h-3.5 w-3.5 text-zinc-400 shrink-0 mt-0.5" />
+                    <Clock className="h-3.5 w-3.5 text-[#73737C] shrink-0 mt-0.5" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[#171717]">
+                        <span className="font-semibold text-[#18181B]">
                           {ev.eventType.replace(/_/g, " ")}
                         </span>
-                        <span className="text-[10px] text-[#66666f]">
+                        <span className="text-[10px] font-mono text-[#73737C]">
                           {new Date(ev.createdAt).toLocaleDateString("en-IN")}
                         </span>
                       </div>
                       {ev.notes && (
-                        <p className="text-[11px] text-[#66666f] mt-0.5">
+                        <p className="text-[11px] text-[#73737C] mt-0.5">
                           {ev.notes}
                         </p>
                       )}
@@ -593,7 +594,7 @@ export function VerificationView({
                 ))}
               </div>
             )}
-          </div>
+          </MotionCard>
         </div>
       </div>
     </div>

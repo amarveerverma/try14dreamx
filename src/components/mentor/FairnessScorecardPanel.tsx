@@ -59,27 +59,27 @@ export function FairnessScorecardPanel({
   ];
 
   return (
-    <div className="rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-4">
+    <div className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Scale className="h-4 w-4 text-[#5145cd]" />
+            <Scale className="h-4 w-4 text-[#5145CD]" />
             <h3 className="text-sm font-bold text-[#171717]">
               8-Criteria Mentor Quality &amp; Fairness Scorecard
             </h3>
           </div>
-          <p className="mt-1 text-xs text-[#66666f]">
+          <p className="mt-1 text-xs text-[#52525B]">
             Honest &quot;Not Ready Yet&quot; verdicts never penalize your satisfaction or fairness score.
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2 shrink-0">
-          <ShieldCheck className="h-4 w-4 text-[#5145cd]" />
+        <div className="inline-flex items-center gap-2 rounded-xl border border-[#C7D2FE] bg-[#EEF2FF] px-4 py-2 shrink-0">
+          <ShieldCheck className="h-4 w-4 text-[#5145CD]" />
           <div className="text-right">
-            <div className="text-[10px] font-bold uppercase text-[#5145cd]">
+            <div className="text-[10px] font-bold uppercase text-[#3828B5]">
               Fairness Index
             </div>
-            <div className="text-lg font-extrabold font-mono text-[#171717] tabular-nums">
+            <div className="text-lg font-bold font-mono text-[#171717] tabular-nums">
               {overall_fairness_score} / 100
             </div>
           </div>
@@ -90,14 +90,14 @@ export function FairnessScorecardPanel({
         {rows.map((r) => (
           <div
             key={r.label}
-            className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3 space-y-1"
+            className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3.5 space-y-1"
           >
-            <div className="text-[11px] font-semibold text-[#66666f]">{r.label}</div>
+            <div className="text-[11px] font-semibold text-[#52525B]">{r.label}</div>
             <div className="text-lg font-bold font-mono text-[#171717] tabular-nums">
               {r.value}
             </div>
-            <div className="text-[10px] text-[#66666f] flex items-center gap-1">
-              <TrendingUp className="h-3 w-3 text-[#5145cd] shrink-0" />
+            <div className="text-[10px] text-[#71717A] flex items-center gap-1">
+              <TrendingUp className="h-3 w-3 text-[#5145CD] shrink-0" />
               <span className="truncate">{r.hint}</span>
             </div>
           </div>

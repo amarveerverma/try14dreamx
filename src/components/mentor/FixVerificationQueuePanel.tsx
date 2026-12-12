@@ -72,10 +72,10 @@ export function FixVerificationQueuePanel({
   if (items.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-5 space-y-4 text-xs">
+    <div className="rounded-2xl border border-[#DDD6FE] bg-[#F5F3FF]/65 p-5 space-y-4 text-xs">
       <div className="flex items-center justify-between gap-2">
         <div className="font-bold text-[#171717] flex items-center gap-2 text-sm">
-          <ShieldCheck className="h-4 w-4 text-[#5145cd]" />
+          <ShieldCheck className="h-4 w-4 text-[#6B38D4]" />
           <span>7-Day Fix Verification Queue ({items.length}) — ₹119.20 Net (80%) Each</span>
         </div>
       </div>

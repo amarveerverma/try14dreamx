@@ -6,6 +6,7 @@ import { BadgeProgressGrid, type BadgeItem } from "@/components/referrals/BadgeP
 import { SpotifyPosterStudio } from "@/components/referrals/SpotifyPosterStudio";
 import { StatusBadge } from "../StatusBadge";
 import { formatINR } from "../types";
+import { MotionCard } from "@/components/ui/motion";
 
 interface ReferralRewardRow {
   id: string;
@@ -93,17 +94,17 @@ export function ReferralsBadgesView({ onToast, onNavigate }: ReferralsBadgesView
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="rounded-2xl border border-[#e7e7eb] bg-white p-5 sm:p-6 space-y-4">
+      <MotionCard className="rounded-2xl border border-[#E7E7EB] bg-white p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge label="+5% Direct Bonus (85% Total)" tone="success" />
               <StatusBadge label="+2.5% Cross-Mentor Finder Fee" tone="primary" />
             </div>
-            <h2 className="mt-2 text-lg sm:text-xl font-bold text-[#171717]">
+            <h2 className="mt-2 text-lg sm:text-xl font-bold text-[#18181B]">
               Mentor Referrals, XP Badges &amp; Shareable Spotify Posters
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-[#66666f] max-w-3xl">
+            <p className="mt-1 text-xs sm:text-sm text-[#73737C] max-w-3xl">
               Share your verified milestone posters on LinkedIn, Instagram, or WhatsApp. You keep{" "}
               <strong>85%</strong> (80% base + 5% acquisition commission) when referred users book
               you directly, or <strong>2.5%</strong> when they book another mentor on DreamX. All unlocked
@@ -111,7 +112,7 @@ export function ReferralsBadgesView({ onToast, onNavigate }: ReferralsBadgesView
               <button
                 type="button"
                 onClick={() => onNavigate?.("earnings")}
-                className="underline font-semibold text-[#5145cd] cursor-pointer"
+                className="underline font-semibold text-[#5145CD] hover:text-[#3828B5] cursor-pointer"
               >
                 Earnings &amp; Escrow
               </button>
@@ -122,48 +123,48 @@ export function ReferralsBadgesView({ onToast, onNavigate }: ReferralsBadgesView
 
         {/* KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
-            <span className="text-[11px] font-semibold text-zinc-500 flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-[#5145cd]" /> Link Clicks / Signups
+          <div className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-4">
+            <span className="text-[11px] font-semibold text-[#73737C] flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-[#5145CD]" /> Link Clicks / Signups
             </span>
-            <p className="mt-1.5 font-mono text-xl font-bold text-zinc-900">
-              {data.stats.clicksCount} <span className="text-xs font-medium text-zinc-500">/ {data.stats.signupsCount} joined</span>
+            <p className="mt-1.5 font-mono tabular-nums text-xl font-bold text-[#18181B]">
+              {data.stats.clicksCount} <span className="text-xs font-medium text-[#73737C]">/ {data.stats.signupsCount} joined</span>
             </p>
           </div>
 
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
-            <span className="text-[11px] font-semibold text-zinc-500 flex items-center gap-1.5">
-              <TrendingUp className="w-3.5 h-3.5 text-emerald-600" /> Qualified Referrals
+          <div className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-4">
+            <span className="text-[11px] font-semibold text-[#73737C] flex items-center gap-1.5">
+              <TrendingUp className="w-3.5 h-3.5 text-[#16834A]" /> Qualified Referrals
             </span>
-            <p className="mt-1.5 font-mono text-xl font-bold text-zinc-900">
-              {data.stats.qualifiedCount} <span className="text-xs font-medium text-zinc-500">({data.stats.pendingCount} pending)</span>
+            <p className="mt-1.5 font-mono tabular-nums text-xl font-bold text-[#18181B]">
+              {data.stats.qualifiedCount} <span className="text-xs font-medium text-[#73737C]">({data.stats.pendingCount} pending)</span>
             </p>
           </div>
 
-          <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
-            <span className="text-[11px] font-semibold text-amber-800 flex items-center gap-1.5">
-              <Gift className="w-3.5 h-3.5 text-amber-600" /> Pending Completion
+          <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+            <span className="text-[11px] font-semibold text-[#A7670B] flex items-center gap-1.5">
+              <Gift className="w-3.5 h-3.5 text-[#A7670B]" /> Pending Completion
             </span>
-            <p className="mt-1.5 font-mono text-xl font-bold text-amber-900">
+            <p className="mt-1.5 font-mono tabular-nums text-xl font-bold text-[#A7670B]">
               {formatINR(data.stats.pendingAmountPaise)}
             </p>
           </div>
 
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
-            <span className="text-[11px] font-semibold text-emerald-800 flex items-center gap-1.5">
-              <Wallet className="w-3.5 h-3.5 text-emerald-600" /> Unlocked Commission
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+            <span className="text-[11px] font-semibold text-[#16834A] flex items-center gap-1.5">
+              <Wallet className="w-3.5 h-3.5 text-[#16834A]" /> Unlocked Commission
             </span>
-            <p className="mt-1.5 font-mono text-xl font-bold text-emerald-900">
+            <p className="mt-1.5 font-mono tabular-nums text-xl font-bold text-[#16834A]">
               {formatINR(data.stats.unlockedAmountPaise)}
             </p>
           </div>
         </div>
-      </div>
+      </MotionCard>
 
       {/* Verified Mentor Gate OR Spotify Poster Studio */}
       {!data.eligibleForReferralLink || !data.referralCode || !data.shareUrl || !data.posterBaseUrl ? (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 flex items-start gap-3 text-xs text-amber-950">
-          <Lock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+          <Lock className="w-5 h-5 text-[#A7670B] shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="font-bold">Referral Link &amp; Poster Studio Locked Until Verified</p>
             <p>
@@ -187,43 +188,43 @@ export function ReferralsBadgesView({ onToast, onNavigate }: ReferralsBadgesView
       <BadgeProgressGrid totalXp={data.totalXp} badges={data.badges} roleLabel="Mentor" />
 
       {/* Commission History Table */}
-      <div className="rounded-2xl border border-[#e7e7eb] bg-white p-5 space-y-3">
+      <MotionCard className="rounded-2xl border border-[#E7E7EB] bg-white p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-zinc-900">
+          <h3 className="text-sm font-bold text-[#18181B]">
             Referral Commission History
           </h3>
-          <span className="text-[11px] text-zinc-500">
+          <span className="text-[11px] text-[#73737C]">
             Unlocks automatically when the referred session completes
           </span>
         </div>
 
         {data.rewards.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/70 p-6 text-center text-xs text-zinc-500">
+          <div className="rounded-xl border border-dashed border-[#E7E7EB] bg-[#F7F7F8] p-6 text-center text-xs text-[#73737C]">
             Share your Spotify-style milestone poster above to earn your first +5% / +2.5% referral commission!
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-zinc-200 text-[11px] font-semibold uppercase text-zinc-500">
+                <tr className="border-b border-[#E7E7EB] text-[11px] font-semibold uppercase text-[#73737C]">
                   <th className="py-2 pr-4">Commission Tier</th>
                   <th className="py-2 pr-4">Date</th>
                   <th className="py-2 pr-4">Commission Bonus</th>
                   <th className="py-2">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-200">
+              <tbody className="divide-y divide-[#E7E7EB]">
                 {data.rewards.map((r) => (
                   <tr key={r.id}>
-                    <td className="py-2.5 pr-4 font-semibold text-zinc-900">
+                    <td className="py-2.5 pr-4 font-semibold text-[#18181B]">
                       {r.commission_kind === "mentor_direct_5pct"
                         ? "Direct Acquisition (+5% Bonus)"
                         : "Cross-Mentor Finder (+2.5%)"}
                     </td>
-                    <td className="py-2.5 pr-4 font-mono text-zinc-500">
+                    <td className="py-2.5 pr-4 font-mono text-[#73737C]">
                       {new Date(r.created_at).toLocaleDateString("en-IN")}
                     </td>
-                    <td className="py-2.5 pr-4 font-mono font-bold text-emerald-700">
+                    <td className="py-2.5 pr-4 font-mono font-bold text-[#16834A] tabular-nums">
                       +{formatINR(r.amount_paise)}
                     </td>
                     <td className="py-2.5">
@@ -252,7 +253,7 @@ export function ReferralsBadgesView({ onToast, onNavigate }: ReferralsBadgesView
             </table>
           </div>
         )}
-      </div>
+      </MotionCard>
     </div>
   );
 }

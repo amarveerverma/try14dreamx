@@ -69,13 +69,13 @@ export function BookingsView({
   return (
     <div className="space-y-6">
       {/* 1. Top Header */}
-      <MotionCard className="p-5 sm:p-6">
+      <MotionCard className="rounded-2xl border border-[#E7E7EB] bg-white p-5 sm:p-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#18181B] tracking-tight">
               Mentor Committed Bookings
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-[#475569] max-w-3xl leading-relaxed">
+            <p className="mt-1 text-xs sm:text-sm text-[#73737C] max-w-3xl leading-relaxed">
               Committed 1:1 sessions with student escrow protection. Server-authorized rooms unlock 10 minutes prior to scheduled start times.
             </p>
           </div>
@@ -95,13 +95,13 @@ export function BookingsView({
         </div>
 
         <div className="mt-4 relative max-w-md">
-          <Search className="h-4 w-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-[#73737C] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search ref, student, service..."
-            className="w-full rounded-xl border border-[#E2E8F0] bg-white pl-9 pr-3 py-1.5 text-xs text-[#0F172A] focus:border-[#6366F1] focus:outline-none"
+            className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] pl-9 pr-3 py-1.5 text-xs text-[#18181B] focus:border-[#5145CD] focus:bg-white focus:outline-none"
           />
         </div>
       </MotionCard>
@@ -111,7 +111,7 @@ export function BookingsView({
         {/* Left List (5 cols) */}
         <div className="lg:col-span-5 space-y-3">
           {filteredBookings.length === 0 ? (
-            <div className="p-8 text-center text-xs text-zinc-500 bg-white rounded-2xl border border-zinc-200">
+            <div className="p-8 text-center text-xs text-[#73737C] bg-white rounded-2xl border border-[#E7E7EB]">
               No bookings match this filter.
             </div>
           ) : (
@@ -123,19 +123,19 @@ export function BookingsView({
                 <div
                   key={b.id}
                   onClick={() => setSelectedBookingId(b.id)}
-                  className={`tactile p-4 rounded-xl border transition-all cursor-pointer space-y-2 ${
+                  className={`tactile p-4 rounded-2xl border transition-all cursor-pointer space-y-2 ${
                     isSelected
-                      ? "bg-white border-[#6366F1] shadow-md ring-2 ring-[#6366F1]/20"
-                      : "bg-white/94 border-[#E2E8F0] hover:bg-white hover:border-[#6366F1]/40"
+                      ? "bg-white border-[#5145CD] shadow-sm ring-2 ring-[#5145CD]/15"
+                      : "bg-white border-[#E7E7EB] hover:border-[#C7D2FE]"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+                      <span className="font-mono text-xs font-bold text-[#3828B5] bg-[#EEF2FF] px-2 py-0.5 rounded-md border border-[#C7D2FE]">
                         {b.bookingRef}
                       </span>
                       {(b.rescheduleCount ?? 0) > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-[#5145cd]">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-2 py-0.5 text-[10px] font-semibold text-[#3828B5]">
                           <RefreshCw className="h-2.5 w-2.5" />
                           Rescheduled
                         </span>
@@ -157,9 +157,9 @@ export function BookingsView({
                   </div>
 
                   <div>
-                    <h3 className="text-xs font-bold text-zinc-900">{service.name}</h3>
-                    <p className="text-xs text-zinc-600 font-medium">{b.studentName}</p>
-                    <p className="text-[11px] font-mono text-zinc-400 mt-1">
+                    <h3 className="text-xs font-bold text-[#18181B]">{service.name}</h3>
+                    <p className="text-xs text-[#73737C] font-medium">{b.studentName}</p>
+                    <p className="text-[11px] font-mono tabular-nums text-[#73737C] mt-1">
                       {b.scheduledDate} · {b.scheduledTime}
                     </p>
                   </div>
@@ -171,21 +171,21 @@ export function BookingsView({
 
         {/* Right Detail Drawer (7 cols) */}
         {selectedBooking ? (
-          <MotionCard className="lg:col-span-7 p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-100">
+          <MotionCard className="lg:col-span-7 rounded-2xl border border-[#E7E7EB] bg-white p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E7E7EB]">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-indigo-700">{selectedBooking.bookingRef}</span>
-                  <span className="text-xs text-zinc-400">•</span>
-                  <span className="text-xs font-semibold text-zinc-600">{selectedBooking.bookingMode} Booking</span>
+                  <span className="font-mono text-xs font-bold text-[#3828B5]">{selectedBooking.bookingRef}</span>
+                  <span className="text-xs text-[#73737C]">•</span>
+                  <span className="text-xs font-semibold text-[#73737C]">{selectedBooking.bookingMode} Booking</span>
                   {(selectedBooking.rescheduleCount ?? 0) > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-[#5145cd]">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-2 py-0.5 text-[11px] font-semibold text-[#3828B5]">
                       <RefreshCw className="h-3 w-3" />
                       Rescheduled by Student
                     </span>
                   )}
                 </div>
-                <h2 className="text-lg font-bold text-zinc-900 mt-0.5">
+                <h2 className="text-lg font-bold text-[#18181B] mt-0.5">
                   {getServiceById(selectedBooking.serviceId).name}
                 </h2>
               </div>
@@ -195,7 +195,7 @@ export function BookingsView({
                   <button
                     type="button"
                     onClick={() => onNavigate("sessions", selectedBooking.id)}
-                    className="tactile tactile-target px-4 py-2 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-bold transition-all shadow-md shadow-[#6366F1]/25 flex items-center gap-1.5 cursor-pointer"
+                    className="tactile tactile-target px-4 py-2 rounded-xl bg-[#5145CD] hover:bg-[#3828B5] text-white text-xs font-bold transition-all shadow-xs shadow-[#5145CD]/25 flex items-center gap-1.5 cursor-pointer"
                   >
                     <Video className="w-3.5 h-3.5" />
                     <span>Enter Console</span>
@@ -210,7 +210,7 @@ export function BookingsView({
                       setCancelError(null);
                       setCancelModalOpen(true);
                     }}
-                    className="tactile tactile-target px-3 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold transition-all cursor-pointer"
+                    className="tactile tactile-target px-3 py-2 rounded-xl bg-white border border-rose-200 text-[#BA1A1A] hover:bg-rose-50 text-xs font-bold transition-all cursor-pointer"
                   >
                     Cancel Booking
                   </button>
@@ -240,20 +240,20 @@ export function BookingsView({
 
             {/* Session Time & Student Profile Details */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80 space-y-1">
-                <span className="text-zinc-500 font-semibold block">Scheduled IST Window:</span>
-                <p className="font-bold text-zinc-900 text-sm">
+              <div className="p-3.5 rounded-xl bg-[#F7F7F8] border border-[#E7E7EB] space-y-1">
+                <span className="text-[#73737C] font-semibold block">Scheduled IST Window:</span>
+                <p className="font-bold font-mono tabular-nums text-[#18181B] text-sm">
                   {selectedBooking.scheduledDate} · {selectedBooking.scheduledTime}
                 </p>
-                <p className="text-[11px] text-zinc-500 font-mono">
+                <p className="text-[11px] text-[#73737C] font-mono">
                   {selectedBooking.durationMinutes} Minutes (Rubric Debrief Included)
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/80 space-y-1">
-                <span className="text-zinc-500 font-semibold block">Candidate Context:</span>
-                <p className="font-bold text-zinc-900">{selectedBooking.studentName}</p>
-                <p className="text-[11px] text-zinc-600">
+              <div className="p-3.5 rounded-xl bg-[#F7F7F8] border border-[#E7E7EB] space-y-1">
+                <span className="text-[#73737C] font-semibold block">Candidate Context:</span>
+                <p className="font-bold text-[#18181B]">{selectedBooking.studentName}</p>
+                <p className="text-[11px] text-[#73737C]">
                   {selectedBooking.targetRole} · {selectedBooking.targetDomain} ({selectedBooking.studentSegment})
                 </p>
               </div>
@@ -261,15 +261,15 @@ export function BookingsView({
 
             {/* Student Goal */}
             <div className="space-y-1 text-xs">
-              <span className="font-bold text-zinc-900">Student Objective:</span>
-              <p className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-700 leading-relaxed">
+              <span className="font-bold text-[#18181B]">Student Objective:</span>
+              <p className="p-3 rounded-xl bg-[#F7F7F8] border border-[#E7E7EB] text-[#18181B] leading-relaxed">
                 {selectedBooking.sessionGoal?.trim() || "No specific objective notes provided by candidate."}
               </p>
             </div>
 
             {/* Candidate Profile Links & Authorized Resume */}
             <div className="space-y-2 text-xs">
-              <span className="font-bold text-zinc-900">
+              <span className="font-bold text-[#18181B]">
                 Candidate Links &amp; Authorized Session Artifacts:
               </span>
               <CandidateArtifactsBar
@@ -289,12 +289,12 @@ export function BookingsView({
             </div>
 
             {/* Timeline */}
-            <div className="space-y-2 text-xs pt-2 border-t border-zinc-100">
-              <span className="font-bold text-zinc-900">Booking Audit Trail:</span>
+            <div className="space-y-2 text-xs pt-2 border-t border-[#E7E7EB]">
+              <span className="font-bold text-[#18181B]">Booking Audit Trail:</span>
               <div className="space-y-1">
                 {selectedBooking.timeline.map((ev, idx) => (
-                  <div key={idx} className="flex items-start gap-2 text-zinc-600 text-[11px]">
-                    <span className="font-mono text-zinc-400 shrink-0">{ev.timestamp}:</span>
+                  <div key={idx} className="flex items-start gap-2 text-[#73737C] text-[11px]">
+                    <span className="font-mono text-[#73737C] shrink-0">{ev.timestamp}:</span>
                     <span>{ev.event}</span>
                   </div>
                 ))}
@@ -302,14 +302,14 @@ export function BookingsView({
             </div>
           </MotionCard>
         ) : (
-          <div className="lg:col-span-7 rounded-2xl border border-white/80 bg-white/94 backdrop-blur-md p-10 shadow-xs text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-[#5145cd] mx-auto">
+          <div className="lg:col-span-7 rounded-2xl border border-[#E7E7EB] bg-white p-10 shadow-2xs text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-[#EEF2FF] border border-[#C7D2FE] flex items-center justify-center text-[#5145CD] mx-auto">
               <CalendarCheck className="w-6 h-6" />
             </div>
-            <h3 className="text-base font-bold text-zinc-900">
+            <h3 className="text-base font-bold text-[#18181B]">
               {bookings.length === 0 ? "Ready for Dispatch & Direct Bookings" : "Select a Booking to View Details"}
             </h3>
-            <p className="text-xs text-zinc-600 max-w-md mx-auto leading-relaxed">
+            <p className="text-xs text-[#73737C] max-w-md mx-auto leading-relaxed">
               {bookings.length === 0
                 ? "Your mentor profile is calibrated and active. When candidates complete checkout or a matching Smart Match request arrives, it will appear here."
                 : "Choose any session from the left queue to inspect meeting room details, rubric context, and deliverables."}
@@ -329,7 +329,7 @@ export function BookingsView({
             <button
               type="button"
               onClick={() => setCancelModalOpen(false)}
-              className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+              className="tactile rounded-xl border border-[#E7E7EB] bg-white px-4 py-2 text-xs font-semibold text-[#18181B] hover:bg-[#F7F7F8] cursor-pointer"
             >
               Keep Booking
             </button>
@@ -345,7 +345,7 @@ export function BookingsView({
                   setCancelModalOpen(false);
                 }
               }}
-              className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+              className="tactile rounded-xl bg-[#BA1A1A] px-4 py-2 text-xs font-semibold text-white hover:bg-rose-800 cursor-pointer"
             >
               Confirm Cancellation
             </button>
@@ -355,7 +355,7 @@ export function BookingsView({
         <div className="space-y-4 text-xs">
           <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1">
             <span className="font-bold flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-amber-700" />
+              <AlertTriangle className="w-4 h-4 text-[#A7670B]" />
               Student-Protection Notice (PRD §12.2):
             </span>
             <p className="leading-relaxed">
@@ -364,7 +364,7 @@ export function BookingsView({
           </div>
 
           <div>
-            <label className="block font-semibold text-zinc-800 mb-1">
+            <label className="block font-semibold text-[#18181B] mb-1">
               Operational Reason (Recorded in Mentor Audit Ledger):
             </label>
             <textarea
@@ -375,9 +375,9 @@ export function BookingsView({
                 if (cancelError) setCancelError(null);
               }}
               placeholder="e.g. Unplanned critical production on-call escalation overlapping scheduled window..."
-              className="w-full rounded-xl border border-zinc-300 p-3 text-xs text-zinc-900 focus:outline-none focus:border-[#5145cd]"
+              className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3 text-xs text-[#18181B] focus:bg-white focus:outline-none focus:border-[#5145CD]"
             />
-            {cancelError && <p className="mt-1 text-xs font-medium text-rose-600">{cancelError}</p>}
+            {cancelError && <p className="mt-1 text-xs font-medium text-[#BA1A1A]">{cancelError}</p>}
           </div>
         </div>
       </MentorModal>

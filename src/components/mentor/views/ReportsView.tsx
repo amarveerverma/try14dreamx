@@ -24,6 +24,7 @@ import {
   Check,
   Award,
 } from "lucide-react";
+import { MotionCard } from "@/components/ui/motion";
 
 interface ReportsViewProps {
   reports: SessionReport[];
@@ -286,22 +287,22 @@ export function ReportsView({
 
   if (reports.length === 0) {
     return (
-      <div className="rounded-xl bg-white border border-[#e7e7eb] p-10 text-center space-y-3">
-        <FileCheck2 className="h-8 w-8 text-zinc-400 mx-auto" />
-        <h3 className="text-sm font-bold text-[#171717]">
+      <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-10 text-center space-y-3">
+        <FileCheck2 className="h-8 w-8 text-[#73737C] mx-auto" />
+        <h3 className="text-sm font-bold text-[#18181B]">
           No Session Reports Yet
         </h3>
-        <p className="text-xs text-[#66666f] max-w-md mx-auto">
+        <p className="text-xs text-[#73737C] max-w-md mx-auto">
           Once sessions are booked, structured deliverable workbenches with 48-hour SLA tracking appear here.
         </p>
         <button
           type="button"
           onClick={() => onNavigate("bookings")}
-          className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-4 py-2 text-xs font-semibold text-[#171717] hover:bg-zinc-100"
+          className="tactile rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-4 py-2 text-xs font-semibold text-[#18181B] hover:bg-[#EEF2FF] hover:border-[#C7D2FE] hover:text-[#3828B5] cursor-pointer"
         >
           View Bookings Queue
         </button>
-      </div>
+      </MotionCard>
     );
   }
 
@@ -316,12 +317,12 @@ export function ReportsView({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Left Queue */}
-      <div className="lg:col-span-4 rounded-xl bg-white border border-[#e7e7eb] p-4 space-y-3 h-fit">
+      <MotionCard className="lg:col-span-4 rounded-2xl bg-white border border-[#E7E7EB] p-4 space-y-3 h-fit">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[#73737C]">
             Deliverables Queue ({reports.length})
           </h3>
-          <span className="text-[11px] font-medium text-[#171717]">
+          <span className="text-[11px] font-medium text-[#18181B]">
             {mentorName}
           </span>
         </div>
@@ -337,10 +338,10 @@ export function ReportsView({
               key={f.id}
               type="button"
               onClick={() => setStatusFilter(f.id)}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold border ${
+              className={`tactile rounded-lg px-2.5 py-1 text-[11px] font-semibold border cursor-pointer ${
                 statusFilter === f.id
-                  ? "bg-[#5145cd] text-white border-[#5145cd]"
-                  : "bg-[#fafafc] text-[#66666f] border-[#e7e7eb]"
+                  ? "bg-[#5145CD] text-white border-[#5145CD]"
+                  : "bg-[#F7F7F8] text-[#73737C] border-[#E7E7EB] hover:text-[#18181B]"
               }`}
             >
               {f.label}
@@ -354,52 +355,52 @@ export function ReportsView({
               key={r.id}
               type="button"
               onClick={() => setSelectedId(r.id)}
-              className={`w-full text-left rounded-lg border p-3 transition-colors ${
+              className={`tactile w-full text-left rounded-xl border p-3 transition-colors cursor-pointer ${
                 r.id === activeReport?.id
-                  ? "border-[#5145cd] bg-indigo-50/50"
-                  : "border-[#e7e7eb] bg-[#fafafc] hover:border-zinc-300"
+                  ? "border-[#5145CD] bg-[#EEF2FF]/60 ring-1 ring-[#5145CD]/20"
+                  : "border-[#E7E7EB] bg-[#F7F7F8] hover:border-[#C7D2FE]"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-bold text-[#5145cd]">
+                <span className="font-mono text-[11px] font-bold text-[#3828B5]">
                   {r.bookingRef}
                 </span>
                 <StatusBadge label={r.status} tone={getToneForStatus(r.status)} />
               </div>
-              <div className="mt-1 text-xs font-bold text-[#171717]">
+              <div className="mt-1 text-xs font-bold text-[#18181B]">
                 {r.studentName}
               </div>
-              <div className="mt-0.5 flex items-center justify-between text-[11px] text-[#66666f]">
+              <div className="mt-0.5 flex items-center justify-between text-[11px] font-mono text-[#73737C]">
                 <span>{r.serviceId}</span>
                 <span>{r.slaRemainingLabel}</span>
               </div>
             </button>
           ))}
         </div>
-      </div>
+      </MotionCard>
 
       {/* Right Structured Editor */}
       {activeReport && activeService && (
-        <div className="lg:col-span-8 rounded-xl bg-white border border-[#e7e7eb] p-5 sm:p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[#e7e7eb]">
+        <MotionCard className="lg:col-span-8 rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[#E7E7EB]">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-[#fafafc] border border-[#e7e7eb] px-2 py-0.5 font-mono text-xs font-bold text-[#171717]">
+                <span className="rounded-md bg-[#F7F7F8] border border-[#E7E7EB] px-2 py-0.5 font-mono text-xs font-bold text-[#18181B]">
                   {activeReport.bookingRef}
                 </span>
                 <StatusBadge
                   label={activeReport.status}
                   tone={getToneForStatus(activeReport.status)}
                 />
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#A7670B] bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">
                   <Clock className="h-3 w-3" />
                   {activeReport.slaRemainingLabel}
                 </span>
               </div>
-              <h2 className="mt-2 text-base sm:text-lg font-bold text-[#171717]">
+              <h2 className="mt-2 text-base sm:text-lg font-bold text-[#18181B]">
                 {activeService.deliverableName} — {activeReport.studentName}
               </h2>
-              <p className="text-xs text-[#66666f]">
+              <p className="text-xs text-[#73737C]">
                 Service {activeReport.serviceId} • {activeService.name} • Session{" "}
                 {activeReport.sessionDate}
               </p>
@@ -409,7 +410,7 @@ export function ReportsView({
               <button
                 type="button"
                 onClick={() => onOpenBookingInConsole(activeReport.bookingId)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-zinc-100"
+                className="tactile inline-flex items-center gap-1 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-1.5 text-xs font-semibold text-[#18181B] hover:bg-white hover:border-[#C7D2FE] cursor-pointer"
               >
                 <span>Session Console</span>
                 <ExternalLink className="h-3 w-3" />
@@ -417,7 +418,7 @@ export function ReportsView({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-zinc-100"
+                className="tactile inline-flex items-center gap-1 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-1.5 text-xs font-semibold text-[#18181B] hover:bg-white hover:border-[#C7D2FE] cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
                 <span>Print</span>
@@ -426,7 +427,7 @@ export function ReportsView({
           </div>
 
           {activeReport.revisionRequestReason && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
               <span className="font-bold">Revision Requested:</span>{" "}
               {activeReport.revisionRequestReason}
             </div>
@@ -434,20 +435,20 @@ export function ReportsView({
 
           {/* Rubric Scores (1-5) */}
           <div className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#73737C]">
               1. Service Rubric Evaluation (1–5 Scale)
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {activeService.rubricCriteria.map((crit) => (
                 <div
                   key={crit.id}
-                  className="rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3 flex items-center justify-between gap-3"
+                  className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3 flex items-center justify-between gap-3"
                 >
                   <div>
-                    <div className="text-xs font-semibold text-[#171717]">
+                    <div className="text-xs font-semibold text-[#18181B]">
                       {crit.label}
                     </div>
-                    <div className="text-[11px] text-[#66666f]">
+                    <div className="text-[11px] text-[#73737C]">
                       {crit.guidance}
                     </div>
                   </div>
@@ -459,7 +460,7 @@ export function ReportsView({
                         [crit.label]: Number(e.target.value),
                       }))
                     }
-                    className="rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-1.5 text-xs font-bold text-[#171717]"
+                    className="rounded-xl border border-[#E7E7EB] bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-[#18181B]"
                   >
                     {[1, 2, 3, 4, 5].map((n) => (
                       <option key={n} value={n}>
@@ -474,12 +475,12 @@ export function ReportsView({
 
           {/* Service-Specific Template Sections */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#73737C]">
               2. {activeService.name} Deliverable Template
             </h3>
             {templateFields.map((tf) => (
               <div key={tf.key}>
-                <label className="block text-xs font-semibold text-[#171717] mb-1">
+                <label className="block text-xs font-semibold text-[#18181B] mb-1">
                   {tf.label}
                 </label>
                 <textarea
@@ -492,37 +493,37 @@ export function ReportsView({
                     }))
                   }
                   placeholder={tf.placeholder}
-                  className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-2.5 text-xs text-[#171717] focus:border-[#5145cd] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-2.5 text-xs text-[#18181B] focus:border-[#5145CD] focus:bg-white focus:outline-none"
                 />
               </div>
             ))}
           </div>
 
           {/* Executive Summary & Hire / Readiness Verdict */}
-          <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/35 p-4">
+          <div className="space-y-3 rounded-2xl border border-[#C7D2FE] bg-[#EEF2FF]/45 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#5145cd] flex items-center gap-1.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#3828B5] flex items-center gap-1.5">
                 <Award className="h-4 w-4" />
                 <span>3A. Hire / Readiness Verdict (Blind-Released)</span>
               </h3>
-              <span className="text-[11px] text-[#66666f]">
+              <span className="text-[11px] text-[#73737C]">
                 Negative verdicts never penalize your mentor rating or fairness index
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {[
-                { id: "strong_hire", label: "Strong Hire / Ready Now", tone: "border-emerald-400 bg-emerald-50 text-emerald-900" },
-                { id: "lean_hire", label: "Lean Hire / Close", tone: "border-amber-400 bg-amber-50 text-amber-900" },
-                { id: "not_ready", label: "Not Ready Yet", tone: "border-rose-300 bg-rose-50 text-rose-900" },
+                { id: "strong_hire", label: "Strong Hire / Ready Now", tone: "border-emerald-400 bg-emerald-50 text-[#16834A]" },
+                { id: "lean_hire", label: "Lean Hire / Close", tone: "border-amber-400 bg-amber-50 text-[#A7670B]" },
+                { id: "not_ready", label: "Not Ready Yet", tone: "border-rose-300 bg-rose-50 text-[#BA1A1A]" },
               ].map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setVerdict(opt.id as "strong_hire" | "lean_hire" | "not_ready")}
-                  className={`rounded-lg border px-3 py-2 text-xs font-bold cursor-pointer transition-all ${
+                  className={`tactile rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer transition-all ${
                     verdict === opt.id
-                      ? `${opt.tone} ring-2 ring-[#5145cd]/30`
-                      : "border-[#e7e7eb] bg-white text-[#66666f] hover:border-zinc-300"
+                      ? `${opt.tone} ring-2 ring-[#5145CD]/25`
+                      : "border-[#E7E7EB] bg-white text-[#73737C] hover:border-[#C7D2FE]"
                   }`}
                 >
                   {opt.label}
@@ -534,13 +535,13 @@ export function ReportsView({
               value={verdictRationale}
               onChange={(e) => setVerdictRationale(e.target.value)}
               placeholder="Explain why the session evidence supports this verdict..."
-              className="w-full rounded-lg border border-[#e7e7eb] bg-white p-2.5 text-xs text-[#171717]"
+              className="w-full rounded-xl border border-[#E7E7EB] bg-white p-2.5 text-xs text-[#18181B]"
             />
           </div>
 
           {/* Executive Summary */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#66666f] mb-1">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#73737C] mb-1">
               3B. Executive Summary *
             </label>
             <textarea
@@ -548,14 +549,14 @@ export function ReportsView({
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
               placeholder="Clear synthesis of session findings, readiness stance, and highest-priority takeaways..."
-              className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-3 text-xs text-[#171717] focus:border-[#5145cd] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3 text-xs text-[#18181B] focus:border-[#5145CD] focus:bg-white focus:outline-none"
             />
           </div>
 
           {/* Top-3 Evidence-Backed Weaknesses */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#73737C]">
                 3C. Top-3 Evidence-Backed Weaknesses (Max 3)
               </label>
               {weaknesses.length < 3 && (
@@ -567,7 +568,7 @@ export function ReportsView({
                       { weakness: "", evidence_example: "", practical_step: "" },
                     ])
                   }
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#5145cd] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#5145CD] hover:underline cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Add Evidence Point</span>
@@ -578,17 +579,17 @@ export function ReportsView({
               {weaknesses.map((w, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl border border-[#e7e7eb] bg-[#fafafc] p-3 space-y-2 text-xs"
+                  className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3 space-y-2 text-xs"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#171717]">Weakness #{idx + 1}</span>
+                    <span className="font-bold text-[#18181B]">Weakness #{idx + 1}</span>
                     {weaknesses.length > 1 && (
                       <button
                         type="button"
                         onClick={() =>
                           setWeaknesses((prev) => prev.filter((_, i) => i !== idx))
                         }
-                        className="text-zinc-400 hover:text-rose-600 cursor-pointer"
+                        className="text-[#73737C] hover:text-[#BA1A1A] cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -605,7 +606,7 @@ export function ReportsView({
                       )
                     }
                     placeholder="Core gap (e.g., Missing scale/latency metrics on backend project)"
-                    className="w-full rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full rounded-xl border border-[#E7E7EB] bg-white px-2.5 py-1.5 text-xs"
                   />
                   <input
                     type="text"
@@ -618,7 +619,7 @@ export function ReportsView({
                       )
                     }
                     placeholder="Session evidence example (e.g., Bullet 2 said 'Built API' with zero RPS or p99 stats)"
-                    className="w-full rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full rounded-xl border border-[#E7E7EB] bg-white px-2.5 py-1.5 text-xs"
                   />
                   <input
                     type="text"
@@ -631,7 +632,7 @@ export function ReportsView({
                       )
                     }
                     placeholder="Practical fix before 7-day verification (e.g., Add load-test throughput & latency delta)"
-                    className="w-full rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full rounded-xl border border-[#E7E7EB] bg-white px-2.5 py-1.5 text-xs"
                   />
                 </div>
               ))}
@@ -641,7 +642,7 @@ export function ReportsView({
           {/* Strengths & Growth Areas */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#171717] mb-1">
+              <label className="block text-xs font-semibold text-[#18181B] mb-1">
                 Key Strengths (one per line)
               </label>
               <textarea
@@ -649,11 +650,11 @@ export function ReportsView({
                 value={strengthsText}
                 onChange={(e) => setStrengthsText(e.target.value)}
                 placeholder="Strong distributed systems intuition&#10;Concise ownership examples"
-                className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-2.5 text-xs text-[#171717]"
+                className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-2.5 text-xs text-[#18181B]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#171717] mb-1">
+              <label className="block text-xs font-semibold text-[#18181B] mb-1">
                 Priority Growth Areas (one per line)
               </label>
               <textarea
@@ -661,7 +662,7 @@ export function ReportsView({
                 value={growthText}
                 onChange={(e) => setGrowthText(e.target.value)}
                 placeholder="Quantify latency/scale deltas&#10;Strengthen failure-mode handling"
-                className="w-full rounded-lg border border-[#e7e7eb] bg-[#fafafc] p-2.5 text-xs text-[#171717]"
+                className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-2.5 text-xs text-[#18181B]"
               />
             </div>
           </div>
@@ -669,7 +670,7 @@ export function ReportsView({
           {/* Action Plan Builder */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#66666f]">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#73737C]">
                 4. Next-Step Action Plan
               </label>
               <button
@@ -685,7 +686,7 @@ export function ReportsView({
                     },
                   ])
                 }
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#5145cd] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#5145CD] hover:underline cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add Action Item</span>
@@ -709,7 +710,7 @@ export function ReportsView({
                         )
                       )
                     }
-                    className="sm:col-span-6 rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-1.5 text-xs"
+                    className="sm:col-span-6 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-2.5 py-1.5 text-xs"
                   />
                   <select
                     value={item.priority}
@@ -725,7 +726,7 @@ export function ReportsView({
                         )
                       )
                     }
-                    className="sm:col-span-2 rounded-lg border border-[#e7e7eb] bg-white px-2 py-1.5 text-xs"
+                    className="sm:col-span-2 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-2 py-1.5 text-xs"
                   >
                     <option value="High">High</option>
                     <option value="Medium">Medium</option>
@@ -741,14 +742,14 @@ export function ReportsView({
                         )
                       )
                     }
-                    className="sm:col-span-3 rounded-lg border border-[#e7e7eb] bg-white px-2.5 py-1.5 text-xs"
+                    className="sm:col-span-3 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-2.5 py-1.5 text-xs"
                   />
                   <button
                     type="button"
                     onClick={() =>
                       setActionItems((prev) => prev.filter((_, i) => i !== idx))
                     }
-                    className="sm:col-span-1 text-zinc-400 hover:text-rose-600 flex justify-center"
+                    className="sm:col-span-1 text-[#73737C] hover:text-[#BA1A1A] flex justify-center cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -759,16 +760,16 @@ export function ReportsView({
 
           {/* Optional Ego-Safe AI Report Quality Co-Pilot */}
           {copilotAudit && (
-            <div className="rounded-xl border border-violet-200 bg-violet-50/55 p-4 space-y-2.5 text-xs">
+            <div className="rounded-2xl border border-[#DDD6FE] bg-[#F5F3FF]/70 p-4 space-y-2.5 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-violet-950 flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-[#8B5CF6]" />
+                <span className="font-bold text-[#6B38D4] flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-[#6B38D4]" />
                   Optional AI Quality Co-Pilot Suggestions (Clarity: {copilotAudit.clarityScore}/100)
                 </span>
-                <span className="text-[11px] text-violet-700">Never blocks submission</span>
+                <span className="text-[11px] text-[#6B38D4]">Never blocks submission</span>
               </div>
               {copilotAudit.collaborativeNudges.length === 0 ? (
-                <p className="text-emerald-800 font-semibold">
+                <p className="text-[#16834A] font-semibold">
                   All 9 clarity criteria look crisp and well-evidenced!
                 </p>
               ) : (
@@ -778,9 +779,9 @@ export function ReportsView({
                     return (
                       <div
                         key={nudge.id}
-                        className="rounded-lg border border-violet-200 bg-white px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        className="rounded-xl border border-[#DDD6FE] bg-white px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                       >
-                        <p className="text-zinc-800">{nudge.suggestion}</p>
+                        <p className="text-[#18181B]">{nudge.suggestion}</p>
                         <button
                           type="button"
                           disabled={isKept}
@@ -790,10 +791,10 @@ export function ReportsView({
                               { nudgeId: nudge.id, keptAt: new Date().toISOString() },
                             ])
                           }
-                          className={`shrink-0 inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold border cursor-pointer ${
+                          className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold border cursor-pointer ${
                             isKept
-                              ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                              : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
+                              ? "border-emerald-300 bg-emerald-50 text-[#16834A]"
+                              : "border-[#E7E7EB] bg-[#F7F7F8] text-[#18181B] hover:bg-white"
                           }`}
                         >
                           <Check className="h-3 w-3" />
@@ -808,9 +809,9 @@ export function ReportsView({
           )}
 
           {/* Footer Submit Actions */}
-          <div className="pt-4 border-t border-[#e7e7eb] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 text-xs text-[#66666f]">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+          <div className="pt-4 border-t border-[#E7E7EB] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 text-xs text-[#73737C]">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#16834A]" />
               <span>
                 Finalizing within 48h releases your 80% escrow share to Eligible for Payout.
               </span>
@@ -848,12 +849,12 @@ export function ReportsView({
                     setCopilotLoading(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-300 bg-violet-50 px-3.5 py-2 text-xs font-semibold text-violet-900 hover:bg-violet-100 disabled:opacity-50 cursor-pointer"
+                className="tactile inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] px-3.5 py-2 text-xs font-semibold text-[#6B38D4] hover:bg-[#EDE9FE] disabled:opacity-50 cursor-pointer"
               >
                 {copilotLoading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Sparkles className="h-3.5 w-3.5 text-[#8B5CF6]" />
+                  <Sparkles className="h-3.5 w-3.5 text-[#6B38D4]" />
                 )}
                 <span>Run AI Quality Co-Pilot</span>
               </button>
@@ -862,7 +863,7 @@ export function ReportsView({
                 type="button"
                 disabled={busyMode !== null || !onSaveOrSubmitReport}
                 onClick={() => handleSave(false)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e7e7eb] bg-[#fafafc] px-4 py-2 text-xs font-semibold text-[#171717] hover:bg-zinc-100 disabled:opacity-50"
+                className="tactile inline-flex items-center gap-1.5 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-4 py-2 text-xs font-semibold text-[#18181B] hover:bg-white hover:border-[#C7D2FE] disabled:opacity-50 cursor-pointer"
               >
                 {busyMode === "draft" ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -880,7 +881,7 @@ export function ReportsView({
                   summary.trim().length < 15
                 }
                 onClick={() => handleSave(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#5145cd] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4035b3] disabled:opacity-50"
+                className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#5145CD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3828B5] disabled:opacity-50 cursor-pointer"
               >
                 {busyMode === "submit" ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -891,7 +892,7 @@ export function ReportsView({
               </button>
             </div>
           </div>
-        </div>
+        </MotionCard>
       )}
     </div>
   );
