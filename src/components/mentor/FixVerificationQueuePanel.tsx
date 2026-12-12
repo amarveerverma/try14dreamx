@@ -48,11 +48,12 @@ export function FixVerificationQueuePanel({
         .eq("id", row.original_report_id)
         .maybeSingle();
       const ext = (rpt || {}) as Record<string, unknown>;
-      const baseList = Array.isArray(ext.weaknesses_json) && ext.weaknesses_json.length > 0
-        ? (ext.weaknesses_json as Array<{ weakness: string }>).map((w) => w.weakness)
-        : Array.isArray(rpt?.growth_areas) && rpt.growth_areas.length > 0
-        ? rpt.growth_areas
-        : ["Overall Artifact Revision Quality"];
+      const baseList =
+        Array.isArray(ext.weaknesses_json) && ext.weaknesses_json.length > 0
+          ? (ext.weaknesses_json as Array<{ weakness: string }>).map((w) => w.weakness)
+          : Array.isArray(rpt?.growth_areas) && rpt.growth_areas.length > 0
+          ? rpt.growth_areas
+          : ["Overall Artifact Revision Quality"];
 
       setWeaknessMap((prev) => ({
         ...prev,
@@ -72,11 +73,16 @@ export function FixVerificationQueuePanel({
   if (items.length === 0) return null;
 
   return (
-    <div className="rounded-2xl border border-[#DDD6FE] bg-[#F5F3FF]/65 p-5 space-y-4 text-xs">
-      <div className="flex items-center justify-between gap-2">
-        <div className="font-bold text-[#171717] flex items-center gap-2 text-sm">
-          <ShieldCheck className="h-4 w-4 text-[#6B38D4]" />
-          <span>7-Day Fix Verification Queue ({items.length}) — ₹119.20 Net (80%) Each</span>
+    <div className="rounded-2xl border border-[#E7E7EB] bg-white p-5 space-y-3.5 text-xs">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-bold text-[#18181B] flex items-center gap-1.5">
+            <ShieldCheck className="h-4 w-4 text-[#6B38D4]" />
+            <span>7-Day Fix Verification Queue (V01)</span>
+          </h3>
+          <p className="text-[11px] font-mono text-[#16834A] font-semibold mt-0.5">
+            ₹119.20 Net (80%) · 24h Original-Mentor Priority
+          </p>
         </div>
       </div>
 
@@ -87,10 +93,10 @@ export function FixVerificationQueuePanel({
           return (
             <div
               key={item.id}
-              className="rounded-xl border border-[#e7e7eb] bg-white p-4 space-y-3"
+              className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3.5 space-y-2.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono font-bold text-[#5145cd]">
+                <span className="font-mono text-[11px] font-bold text-[#3828B5]">
                   FIX-{item.id.slice(0, 6).toUpperCase()} · {item.status.replace(/_/g, " ")}
                 </span>
                 {!isClaimed && (
@@ -110,38 +116,53 @@ export function FixVerificationQueuePanel({
                         setBusyId(null);
                       }
                     }}
-                    className="rounded-lg bg-[#5145cd] px-3.5 py-1.5 font-semibold text-white hover:bg-[#4035b3] cursor-pointer"
+                    className="tactile rounded-xl bg-[#5145CD] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#3828B5] cursor-pointer"
                   >
-                    {busyId === item.id ? "Claiming..." : "Claim Verification Request"}
+                    {busyId === item.id ? "Claiming..." : "Claim Verification"}
                   </button>
                 )}
               </div>
 
-              {item.revision_notes && (
-                <p className="text-zinc-700">
-                  <strong>Student Revision Notes:</strong> {item.revision_notes}
-                </p>
-              )}
+              {/* Original vs Revised Side-by-Side Comparison */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="rounded-lg border border-[#E7E7EB] bg-white p-2.5 space-y-1">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#73737C]">
+                    Original Weakness
+                  </div>
+                  <p className="text-[11px] text-[#18181B]">
+                    {checks[0]?.weakness || "Prior deliverable improvement scope"}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5 space-y-1">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#16834A]">
+                    Revised Submission
+                  </div>
+                  <p className="text-[11px] text-[#18181B]">
+                    {item.revision_notes || "Candidate uploaded revised deliverable"}
+                  </p>
+                </div>
+              </div>
+
               {item.revised_artifact_url && (
                 <a
                   href={item.revised_artifact_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-block font-semibold text-[#5145cd] hover:underline"
+                  className="inline-block font-semibold text-[#5145CD] hover:underline"
                 >
                   Open Revised Artifact Link →
                 </a>
               )}
 
               {isClaimed && (
-                <div className="space-y-2.5 pt-2 border-t border-zinc-200">
+                <div className="space-y-2 pt-2 border-t border-[#E7E7EB]">
                   {checks.map((chk, idx) => (
                     <div
                       key={idx}
-                      className="rounded-lg border border-zinc-200 bg-[#fafafc] p-2.5 space-y-2"
+                      className="rounded-lg border border-[#E7E7EB] bg-white p-2.5 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-zinc-900">
+                        <span className="font-semibold text-[#18181B]">
                           #{idx + 1}: {chk.weakness}
                         </span>
                         <select
@@ -159,7 +180,7 @@ export function FixVerificationQueuePanel({
                               ),
                             }))
                           }
-                          className="rounded border border-zinc-300 bg-white px-2 py-1 text-xs font-bold"
+                          className="rounded-lg border border-[#E7E7EB] bg-[#F7F7F8] px-2 py-1 text-xs font-bold"
                         >
                           <option value="Fixed">Fixed</option>
                           <option value="Needs More Work">Needs More Work</option>
@@ -177,7 +198,7 @@ export function FixVerificationQueuePanel({
                           }))
                         }
                         placeholder="Quick comparison note..."
-                        className="w-full rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs"
+                        className="w-full rounded-lg border border-[#E7E7EB] bg-[#F7F7F8] px-2.5 py-1 text-xs"
                       />
                     </div>
                   ))}
@@ -189,7 +210,7 @@ export function FixVerificationQueuePanel({
                       setRecs((prev) => ({ ...prev, [item.id]: e.target.value }))
                     }
                     placeholder="Final recommendation (10+ chars)..."
-                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs"
+                    className="w-full rounded-xl border border-[#E7E7EB] bg-white px-3 py-1.5 text-xs"
                   />
 
                   <button
@@ -215,7 +236,7 @@ export function FixVerificationQueuePanel({
                         setBusyId(null);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                    className="tactile w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#5145CD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3828B5] disabled:opacity-50 cursor-pointer"
                   >
                     {busyId === item.id ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />

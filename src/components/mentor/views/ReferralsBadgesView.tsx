@@ -94,7 +94,7 @@ export function ReferralsBadgesView({ onToast, onNavigate }: ReferralsBadgesView
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <MotionCard className="rounded-2xl border border-[#E7E7EB] bg-white p-5 sm:p-6 space-y-4">
+      <MotionCard disableSpotlight className="rounded-2xl border border-[#E7E7EB] bg-white p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -188,7 +188,7 @@ export function ReferralsBadgesView({ onToast, onNavigate }: ReferralsBadgesView
       <BadgeProgressGrid totalXp={data.totalXp} badges={data.badges} roleLabel="Mentor" />
 
       {/* Commission History Table */}
-      <MotionCard className="rounded-2xl border border-[#E7E7EB] bg-white p-5 space-y-3">
+      <MotionCard disableSpotlight className="rounded-2xl border border-[#E7E7EB] bg-white p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-[#18181B]">
             Referral Commission History

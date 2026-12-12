@@ -2061,8 +2061,8 @@ function MentorConsoleContent() {
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Sticky 64px Top Utility Bar (Single Clean Row) */}
-        <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#E7E7EB] px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0 flex-1 max-w-xl">
+        <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#E7E7EB] px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             {/* Mobile Tab Switcher */}
             <select
               value={activeTab}
@@ -2079,23 +2079,23 @@ function MentorConsoleContent() {
               <option value="settings">Settings</option>
             </select>
 
-            <div className="relative hidden sm:block flex-1">
+            <div className="relative hidden sm:block flex-1 max-w-lg min-w-[200px]">
               <Search className="h-3.5 w-3.5 text-[#71717A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Jump or search bookings, candidates, offers (⌘K)"
-                className="w-full h-9 rounded-lg border border-[#E7E7EB] bg-[#F7F7F8] pl-9 pr-12 text-xs text-[#171717] placeholder:text-[#71717A] focus:border-[#5145CD] focus:bg-white focus:outline-none transition-colors"
+                placeholder="Jump or search bookings, candidates, offers"
+                className="w-full h-9 rounded-lg border border-[#E7E7EB] bg-[#F7F7F8] pl-9 pr-11 text-xs text-[#171717] placeholder:text-[#71717A] focus:border-[#5145CD] focus:bg-white focus:outline-none transition-colors"
               />
-              <span className="hidden lg:inline-flex items-center rounded border border-[#E7E7EB] bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#71717A] absolute right-2 top-1/2 -translate-y-1/2">
+              <span className="inline-flex items-center rounded border border-[#E7E7EB] bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#71717A] absolute right-2 top-1/2 -translate-y-1/2">
                 ⌘K
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-1.5 text-[11px] font-medium text-[#52525B] whitespace-nowrap tabular-nums">
+            <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-1.5 text-[11px] font-medium font-mono text-[#52525B] whitespace-nowrap tabular-nums">
               <span className="h-1.5 w-1.5 rounded-full bg-[#16834A]" />
               <span>Asia/Kolkata (IST)</span>
             </span>
@@ -2249,6 +2249,10 @@ function MentorConsoleContent() {
                   bookings={filteredBookings}
                   reports={reports}
                   ledger={ledger}
+                  completedSessionsCount={completedSessionsCount}
+                  averageRating={averageRating}
+                  reviewCount={reviewCount}
+                  fairnessSnapshot={fairnessSnapshot}
                   onNavigate={handleNavigate}
                 />
               )}
@@ -2339,26 +2343,28 @@ function MentorConsoleContent() {
               )}
 
               {activeTab === "reports" && (
-                <div className="space-y-6">
-                  <AsyncRoastQueuePanel onSubmitted={() => loadWorkspaceData(true)} />
-                  {user?.id && (
-                    <FixVerificationQueuePanel
-                      mentorId={user.id}
-                      onCompleted={() => loadWorkspaceData(true)}
-                    />
-                  )}
-                  <ReportsView
-                    reports={reports}
-                    mentorName={profile.displayName}
-                    initialReportId={selectedReportId}
-                    onOpenBookingInConsole={(bId) => {
-                      setSelectedBookingId(bId);
-                      setActiveTab("sessions");
-                    }}
-                    onSaveOrSubmitReport={handleSaveOrSubmitReport}
-                    onNavigate={handleNavigate}
-                  />
-                </div>
+                <ReportsView
+                  reports={reports}
+                  mentorName={profile.displayName}
+                  initialReportId={selectedReportId}
+                  rightRailSlot={
+                    <>
+                      {user?.id && (
+                        <FixVerificationQueuePanel
+                          mentorId={user.id}
+                          onCompleted={() => loadWorkspaceData(true)}
+                        />
+                      )}
+                      <AsyncRoastQueuePanel onSubmitted={() => loadWorkspaceData(true)} />
+                    </>
+                  }
+                  onOpenBookingInConsole={(bId) => {
+                    setSelectedBookingId(bId);
+                    setActiveTab("sessions");
+                  }}
+                  onSaveOrSubmitReport={handleSaveOrSubmitReport}
+                  onNavigate={handleNavigate}
+                />
               )}
 
               {activeTab === "earnings" && (

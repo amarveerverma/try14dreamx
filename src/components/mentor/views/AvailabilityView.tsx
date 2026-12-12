@@ -3,7 +3,7 @@
 import * as React from "react";
 import { StatusBadge } from "../StatusBadge";
 import { WeeklySlot, DateException, MentorBooking } from "../types";
-import { MotionCard, MotionTabs } from "@/components/ui/motion";
+import { MotionTabs } from "@/components/ui/motion";
 import { getIstDateOffsetIso } from "@/lib/mentors/smart-match-windows";
 import {
   Calendar,
@@ -19,6 +19,7 @@ import {
   LayoutGrid,
   Loader2,
   Zap,
+  X,
 } from "lucide-react";
 
 interface AvailabilityViewProps {
@@ -53,6 +54,16 @@ const ORDERED_DAYS = [
   "Saturday",
   "Sunday",
 ] as const;
+
+const DAY_ABBR: Record<string, string> = {
+  Monday: "Mon",
+  Tuesday: "Tue",
+  Wednesday: "Wed",
+  Thursday: "Thu",
+  Friday: "Fri",
+  Saturday: "Sat",
+  Sunday: "Sun",
+};
 
 const DAY_NAME_FROM_JS_DAY = [
   "Sunday",
@@ -96,12 +107,10 @@ export function AvailabilityView({
   const [acceptSmart, setAcceptSmart] = React.useState(isAcceptingSmartMatch);
   const [isSavingSlots, setIsSavingSlots] = React.useState(false);
 
-  // New weekly slot inputs
   const [newDay, setNewDay] = React.useState<string>("Monday");
   const [newStart, setNewStart] = React.useState("19:00");
   const [newEnd, setNewEnd] = React.useState("21:00");
 
-  // Date exception inputs
   const [exceptionDate, setExceptionDate] = React.useState("");
   const [exceptionType, setExceptionType] = React.useState<"blocked" | "override">(
     "blocked"
@@ -112,7 +121,6 @@ export function AvailabilityView({
   const [exceptionError, setExceptionError] = React.useState<string | null>(null);
   const [isSavingException, setIsSavingException] = React.useState(false);
   const [goingOnlineBusy, setGoingOnlineBusy] = React.useState(false);
-
   const [todayIstIso, setTodayIstIso] = React.useState<string>("");
 
   React.useEffect(() => {
@@ -169,13 +177,11 @@ export function AvailabilityView({
     }
   };
 
-  // Month Calendar cursor
   const [monthCursor, setMonthCursor] = React.useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
 
-  // Sync live DB props cleanly
   React.useEffect(() => {
     setSlots(weeklySlots);
   }, [weeklySlots]);
@@ -208,6 +214,17 @@ export function AvailabilityView({
         enabled: true,
       },
     ]);
+  };
+
+  const handleToggleDay = (day: string) => {
+    const daySlots = slots.filter((s) => s.dayOfWeek === day);
+    if (daySlots.length === 0) return;
+    const anyEnabled = daySlots.some((s) => s.enabled);
+    setSlots((prev) =>
+      prev.map((s) =>
+        s.dayOfWeek === day ? { ...s, enabled: !anyEnabled } : s
+      )
+    );
   };
 
   const handleToggleSlot = (id: string) => {
@@ -261,13 +278,12 @@ export function AvailabilityView({
     }
   };
 
-  // Calendar Grid Computation
   const calendarDays = React.useMemo(() => {
     const year = monthCursor.getFullYear();
     const month = monthCursor.getMonth();
     const firstDayOfMonth = new Date(year, month, 1);
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const startOffset = (firstDayOfMonth.getDay() + 6) % 7; // Monday = 0
+    const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
     const cells: Array<{ date: Date | null; iso: string }> = [];
 
     for (let i = 0; i < startOffset; i += 1) {
@@ -281,24 +297,24 @@ export function AvailabilityView({
   }, [monthCursor]);
 
   return (
-    <div className="space-y-6">
-      {/* Top Bar */}
-      <MotionCard className="rounded-2xl border border-[#E7E7EB] bg-white p-5 sm:p-6">
+    <div className="space-y-5">
+      {/* 1. Top Control Card (Stitch 04_availability) */}
+      <div className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div>
+          <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge label="Timezone: Asia/Kolkata (IST)" tone="info" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F7F7F8] border border-[#E7E7EB] px-2.5 py-0.5 text-[11px] font-medium text-[#52525B]">
+                <Clock className="h-3 w-3 text-[#5145CD]" />
+                Timezone: Asia/Kolkata (IST)
+              </span>
               <StatusBadge
                 label={`${weeklyHours.toFixed(1)} hrs / week active`}
                 tone={weeklyHours > 0 ? "success" : "warning"}
               />
             </div>
-            <h2 className="mt-2 text-lg font-bold text-[#18181B]">
-              Availability Rules & Session Calendar
+            <h2 className="text-lg sm:text-xl font-bold text-[#18181B]">
+              Availability Rules &amp; Session Calendar
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-[#73737C]">
-              Manage recurring weekly windows, date-specific blocks or overrides, and inspect upcoming confirmed bookings.
-            </p>
           </div>
 
           <MotionTabs
@@ -314,20 +330,29 @@ export function AvailabilityView({
           />
         </div>
 
-        {/* Standing / Global Booking Mode Switches */}
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-[#E7E7EB]">
+        {/* 2 Routing Switches */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <button
             type="button"
             onClick={() => setAcceptDirect((v) => !v)}
             className={`tactile flex items-center justify-between rounded-xl border px-4 py-3 text-left transition-colors cursor-pointer ${
               acceptDirect
-                ? "border-emerald-200 bg-emerald-50/60"
+                ? "border-emerald-200 bg-emerald-50/55"
                 : "border-[#E7E7EB] bg-[#F7F7F8]"
             }`}
           >
-            <div>
-              <div className="text-xs font-bold text-[#18181B]">
-                Accept Direct Bookings
+            <div className="space-y-0.5 pr-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#18181B]">
+                <span>Accept Direct Bookings</span>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                    acceptDirect
+                      ? "bg-emerald-100 text-[#16834A]"
+                      : "bg-zinc-200 text-[#73737C]"
+                  }`}
+                >
+                  {acceptDirect ? "[ON]" : "[OFF]"}
+                </span>
               </div>
               <div className="text-[11px] text-[#73737C]">
                 Allow students to book your calendar windows from your public mentor profile.
@@ -345,13 +370,22 @@ export function AvailabilityView({
             onClick={() => setAcceptSmart((v) => !v)}
             className={`tactile flex items-center justify-between rounded-xl border px-4 py-3 text-left transition-colors cursor-pointer ${
               acceptSmart
-                ? "border-[#C7D2FE] bg-[#EEF2FF]/60"
+                ? "border-[#C7D2FE] bg-[#EEF2FF]/55"
                 : "border-[#E7E7EB] bg-[#F7F7F8]"
             }`}
           >
-            <div>
-              <div className="text-xs font-bold text-[#18181B]">
-                Accept Smart Match Dispatch
+            <div className="space-y-0.5 pr-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#18181B]">
+                <span>Accept Smart Match Dispatch</span>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                    acceptSmart
+                      ? "bg-[#EEF2FF] text-[#3828B5]"
+                      : "bg-zinc-200 text-[#73737C]"
+                  }`}
+                >
+                  {acceptSmart ? "[ON]" : "[OFF]"}
+                </span>
               </div>
               <div className="text-[11px] text-[#73737C]">
                 Receive priority first-to-claim wave alerts when students match your services.
@@ -365,24 +399,23 @@ export function AvailabilityView({
           </button>
         </div>
 
-        {/* Uber-Style Instant Today Availability Bar */}
+        {/* Go Live Today Instant Strip */}
         {onAddException && (
-          <div className="mt-4 rounded-xl border border-[#C7D2FE] bg-[#EEF2FF]/60 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-xl border border-[#C7D2FE] bg-[#EEF2FF]/55 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <Zap className="h-4 w-4 text-[#5145CD] shrink-0 mt-0.5" />
               <div className="text-xs">
-                <div className="font-bold text-[#18181B]">
+                <div className="font-bold text-[#3828B5]">
                   Go Live Today (Instant Booking · {todayIstIso})
                 </div>
+                {todayOverrides.length > 0 && (
+                  <div className="inline-flex items-center rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-[#16834A] mt-1">
+                    Active today: {todayOverrides.map((ov) => ov.customHours || "Custom").join(", ")} IST
+                  </div>
+                )}
                 <p className="text-[11px] text-[#73737C] mt-0.5">
                   Students can book you within 15 minutes right now just like Uber—even if today isn&apos;t in your weekly schedule yet.
                 </p>
-                {todayOverrides.length > 0 && (
-                  <p className="text-[11px] font-semibold text-[#16834A] mt-1">
-                    Active today:{" "}
-                    {todayOverrides.map((ov) => ov.customHours || "Custom").join(", ")} IST
-                  </p>
-                )}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -390,7 +423,7 @@ export function AvailabilityView({
                 type="button"
                 disabled={goingOnlineBusy}
                 onClick={() => handleGoLiveToday("next3h")}
-                className="tactile tactile-target rounded-xl bg-[#5145CD] hover:bg-[#3828B5] text-white px-3 py-2 text-xs font-bold shadow-xs shadow-[#5145CD]/25 disabled:opacity-50 cursor-pointer"
+                className="tactile rounded-xl bg-[#5145CD] hover:bg-[#3828B5] text-white px-3.5 py-2 text-xs font-bold disabled:opacity-50 cursor-pointer"
               >
                 {goingOnlineBusy ? "Opening..." : "Open Next 3 Hours Today"}
               </button>
@@ -398,84 +431,99 @@ export function AvailabilityView({
                 type="button"
                 disabled={goingOnlineBusy}
                 onClick={() => handleGoLiveToday("tonight")}
-                className="tactile tactile-target rounded-xl border border-[#C7D2FE] bg-white hover:bg-[#EEF2FF] text-[#3828B5] px-3 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                className="tactile rounded-xl border border-[#C7D2FE] bg-white hover:bg-[#EEF2FF] text-[#3828B5] px-3.5 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
               >
                 Open Tonight (19:00–22:00 IST)
               </button>
             </div>
           </div>
         )}
-      </MotionCard>
+      </div>
 
-      {/* Mode 1: Recurring Weekly Schedule */}
+      {/* Mode 1: Recurring Weekly Schedule + Integrated Add Window Footer (8 + 4 Split) */}
       {viewMode === "weekly" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-8 rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold text-[#18181B]">
-                  Recurring Weekly Windows
+                  Recurring Weekly Windows (Monday–Sunday IST)
                 </h3>
                 <p className="text-xs text-[#73737C]">
-                  Students only see enabled windows after buffer & notice guards.
+                  Configure your standard weekly mentoring hours in IST.
                 </p>
               </div>
               <button
                 type="button"
                 disabled={isSavingSlots}
                 onClick={handlePersistWeekly}
-                className="tactile tactile-target inline-flex items-center gap-1.5 rounded-xl bg-[#5145CD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3828B5] disabled:opacity-60 transition-colors cursor-pointer"
+                className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#5145CD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3828B5] disabled:opacity-60 cursor-pointer"
               >
                 {isSavingSlots ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Save className="h-3.5 w-3.5" />
                 )}
-                <span>Save Schedule to DB</span>
+                <span>Save Schedule</span>
               </button>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="divide-y divide-[#E7E7EB] border-y border-[#E7E7EB]">
               {ORDERED_DAYS.map((day) => {
                 const daySlots = slots.filter((s) => s.dayOfWeek === day);
+                const anyEnabled = daySlots.some((s) => s.enabled);
                 return (
                   <div
                     key={day}
-                    className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    className="py-3 flex flex-col sm:flex-row sm:items-center gap-2.5"
                   >
-                    <div className="w-28 text-xs font-bold text-[#18181B]">
-                      {day}
-                    </div>
-                    <div className="flex-1 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleDay(day)}
+                      className="flex items-center gap-2.5 w-24 shrink-0 text-left cursor-pointer"
+                    >
+                      <span
+                        className={`h-4 w-4 rounded flex items-center justify-center border text-[10px] ${
+                          anyEnabled
+                            ? "bg-[#5145CD] border-[#5145CD] text-white"
+                            : "bg-white border-[#E7E7EB] text-transparent"
+                        }`}
+                      >
+                        ✓
+                      </span>
+                      <span className="text-xs font-bold text-[#18181B]">
+                        {DAY_ABBR[day] || day}
+                      </span>
+                    </button>
+
+                    <div className="flex-1 flex flex-wrap items-center gap-2">
                       {daySlots.length === 0 ? (
-                        <span className="text-xs text-[#73737C]">
-                          No recurring slots configured
-                        </span>
+                        <span className="text-xs italic text-[#73737C]">Off</span>
                       ) : (
                         daySlots.map((slot) => (
                           <div
                             key={slot.id}
-                            className={`inline-flex items-center gap-2 rounded-xl border px-2.5 py-1 text-xs ${
+                            className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs font-mono ${
                               slot.enabled
-                                ? "bg-white border-emerald-300 text-[#18181B]"
-                                : "bg-zinc-100 border-[#E7E7EB] text-[#73737C]"
+                                ? "bg-[#F7F7F8] border-[#E7E7EB] text-[#18181B]"
+                                : "bg-zinc-100 border-zinc-200 text-[#73737C] line-through"
                             }`}
                           >
                             <button
                               type="button"
                               onClick={() => handleToggleSlot(slot.id)}
-                              className="font-mono font-semibold hover:text-[#5145CD] cursor-pointer"
-                              title="Toggle active/paused"
+                              className="hover:text-[#5145CD] cursor-pointer"
+                              title="Toggle window active/paused"
                             >
-                              {slot.startTime}–{slot.endTime}
+                              {slot.startTime}–{slot.endTime} IST
                             </button>
                             <button
                               type="button"
                               onClick={() => handleRemoveSlot(slot.id)}
                               className="text-[#73737C] hover:text-[#BA1A1A] cursor-pointer"
-                              title="Remove slot"
+                              title="Remove window"
                             >
-                              <Trash2 className="h-3 w-3" />
+                              <X className="h-3 w-3" />
                             </button>
                           </div>
                         ))
@@ -485,79 +533,75 @@ export function AvailabilityView({
                 );
               })}
             </div>
-          </div>
 
-          {/* Add Slot & Quick Block Card */}
-          <div className="space-y-5">
-            <div className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-4">
-              <h3 className="text-sm font-bold text-[#18181B]">
-                Add Weekly Slot Window
-              </h3>
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-medium text-[#73737C] mb-1">
-                    Day of Week
-                  </label>
-                  <select
-                    value={newDay}
-                    onChange={(e) => setNewDay(e.target.value)}
-                    className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-2 text-xs text-[#18181B]"
-                  >
-                    {ORDERED_DAYS.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-xs font-medium text-[#73737C] mb-1">
-                      Start (IST)
-                    </label>
-                    <input
-                      type="time"
-                      value={newStart}
-                      onChange={(e) => setNewStart(e.target.value)}
-                      className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-2.5 py-2 text-xs font-mono text-[#18181B]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#73737C] mb-1">
-                      End (IST)
-                    </label>
-                    <input
-                      type="time"
-                      value={newEnd}
-                      onChange={(e) => setNewEnd(e.target.value)}
-                      className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-2.5 py-2 text-xs font-mono text-[#18181B]"
-                    />
-                  </div>
-                </div>
-
+            {/* Integrated Add Window Footer Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end pt-1">
+              <div className="sm:col-span-4">
+                <label className="block text-[11px] font-medium text-[#73737C] mb-1">
+                  Day
+                </label>
+                <select
+                  value={newDay}
+                  onChange={(e) => setNewDay(e.target.value)}
+                  className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-2 text-xs text-[#18181B]"
+                >
+                  {ORDERED_DAYS.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-medium text-[#73737C] mb-1">
+                  Start IST
+                </label>
+                <input
+                  type="time"
+                  value={newStart}
+                  onChange={(e) => setNewStart(e.target.value)}
+                  className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-2.5 py-2 text-xs font-mono text-[#18181B]"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-medium text-[#73737C] mb-1">
+                  End IST
+                </label>
+                <input
+                  type="time"
+                  value={newEnd}
+                  onChange={(e) => setNewEnd(e.target.value)}
+                  className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-2.5 py-2 text-xs font-mono text-[#18181B]"
+                />
+              </div>
+              <div className="sm:col-span-2">
                 <button
                   type="button"
                   onClick={handleAddWeeklySlot}
-                  className="tactile w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-2 text-xs font-semibold text-[#18181B] hover:bg-[#EEF2FF] hover:border-[#C7D2FE] hover:text-[#3828B5] cursor-pointer"
+                  className="tactile w-full inline-flex items-center justify-center gap-1 rounded-xl border border-[#C7D2FE] bg-white px-2.5 py-2 text-xs font-semibold text-[#3828B5] hover:bg-[#EEF2FF] cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>Add Window (Remember to Save)</span>
+                  <span>Add Window</span>
                 </button>
               </div>
             </div>
+          </div>
 
-            {/* Date Exception Form */}
-            <form
-              onSubmit={handleCreateException}
-              className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-3"
-            >
+          {/* Right 4 Cols: Date Exceptions + Embedded Upcoming Exceptions List */}
+          <div className="lg:col-span-4 rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-4">
+            <div>
               <h3 className="text-sm font-bold text-[#18181B]">
-                Block Date / Override Hours
+                Date Exceptions (Blocked / Override)
               </h3>
+              <p className="text-xs text-[#73737C]">
+                Block holidays or set one-off IST overrides.
+              </p>
+            </div>
+
+            <form onSubmit={handleCreateException} className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-[#73737C] mb-1">
-                  Date
+                <label className="block text-[11px] font-medium text-[#73737C] mb-1">
+                  Date (IST)
                 </label>
                 <input
                   type="date"
@@ -568,8 +612,8 @@ export function AvailabilityView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#73737C] mb-1">
-                  Action Type
+                <label className="block text-[11px] font-medium text-[#73737C] mb-1">
+                  Type
                 </label>
                 <select
                   value={exceptionType}
@@ -603,15 +647,15 @@ export function AvailabilityView({
               )}
 
               <div>
-                <label className="block text-xs font-medium text-[#73737C] mb-1">
-                  Reason (optional)
+                <label className="block text-[11px] font-medium text-[#73737C] mb-1">
+                  Reason
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g., Release freeze / Travel"
+                  placeholder="e.g., Personal Leave, Travel"
                   value={exceptionReason}
                   onChange={(e) => setExceptionReason(e.target.value)}
-                  className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-2 text-xs"
+                  className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-2 text-xs text-[#18181B]"
                 />
               </div>
 
@@ -625,18 +669,51 @@ export function AvailabilityView({
               <button
                 type="submit"
                 disabled={isSavingException || !onAddException}
-                className="tactile w-full rounded-xl bg-[#18181B] px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-60 cursor-pointer"
+                className="tactile w-full rounded-xl bg-[#5145CD] px-3 py-2.5 text-xs font-semibold text-white hover:bg-[#3828B5] disabled:opacity-60 cursor-pointer"
               >
-                {isSavingException ? "Checking Conflicts..." : "Save Date Exception"}
+                {isSavingException ? "Checking Conflicts..." : "Add Exception"}
               </button>
             </form>
+
+            {/* Inline Upcoming Exceptions */}
+            <div className="pt-3 border-t border-[#E7E7EB] space-y-2">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#73737C]">
+                Upcoming Exceptions ({exceptions.length})
+              </div>
+              {exceptions.length === 0 ? (
+                <p className="text-[11px] text-[#73737C]">No active exceptions.</p>
+              ) : (
+                <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                  {exceptions.slice(0, 6).map((ex) => (
+                    <div
+                      key={ex.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0 truncate font-mono text-[11px] text-[#18181B]">
+                        {ex.date}: {ex.customHours || ex.reason || ex.type}
+                      </div>
+                      {onDeleteException && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteException(ex.id)}
+                          className="text-[#73737C] hover:text-[#BA1A1A] shrink-0 cursor-pointer"
+                          title="Delete exception"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
 
       {/* Mode 2: Interactive Month Calendar */}
       {viewMode === "calendar" && (
-        <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-4">
+        <div className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-[#18181B] flex items-center gap-2">
               <Calendar className="h-4 w-4 text-[#5145CD]" />
@@ -740,13 +817,13 @@ export function AvailabilityView({
               );
             })}
           </div>
-        </MotionCard>
+        </div>
       )}
 
       {/* Mode 3: Agenda & Exceptions List */}
       {viewMode === "agenda" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-3">
             <h3 className="text-sm font-bold text-[#18181B]">
               Date Exceptions ({exceptions.length})
             </h3>
@@ -790,9 +867,9 @@ export function AvailabilityView({
                 ))}
               </div>
             )}
-          </MotionCard>
+          </div>
 
-          <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-3">
+          <div className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-3">
             <h3 className="text-sm font-bold text-[#18181B]">
               Upcoming Confirmed Bookings ({bookings.length})
             </h3>
@@ -820,7 +897,7 @@ export function AvailabilityView({
                 ))}
               </div>
             )}
-          </MotionCard>
+          </div>
         </div>
       )}
     </div>

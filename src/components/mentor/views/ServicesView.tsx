@@ -120,7 +120,7 @@ export function ServicesView({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6">
+      <MotionCard disableSpotlight className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -203,6 +203,7 @@ export function ServicesView({
           return (
             <MotionCard
               key={svc.code}
+              disableSpotlight
               className="rounded-2xl bg-white border border-[#E7E7EB] p-5 flex flex-col justify-between hover:border-[#C7D2FE] transition-colors"
             >
               <div>
@@ -432,7 +433,7 @@ export function ServicesView({
 
       {/* Level-2 Approved Custom Services */}
       {customServices.length > 0 && (
-        <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6">
+        <MotionCard disableSpotlight className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3 mb-4">
             <div>
               <h3 className="text-base font-bold text-[#18181B]">

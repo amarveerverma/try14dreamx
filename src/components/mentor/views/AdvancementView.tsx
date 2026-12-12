@@ -24,10 +24,8 @@ import {
   Send,
   Trash2,
   Unlock,
-  XCircle,
   Loader2,
 } from "lucide-react";
-import { MotionCard } from "@/components/ui/motion";
 
 interface AdvancementViewProps {
   profile: MentorProfileData;
@@ -154,7 +152,6 @@ export function AdvancementView({
     Array<{ id: string; title: string; price_paise: number; duration_minutes: number }>
   >([]);
 
-  // Draft Application Form
   const [customRupeesByCode, setCustomRupeesByCode] = React.useState<
     Record<string, string>
   >({});
@@ -280,52 +277,61 @@ export function AdvancementView({
 
   if (loading) {
     return (
-      <div className="rounded-xl bg-white border border-[#e7e7eb] p-12 flex flex-col items-center justify-center gap-3">
-        <Loader2 className="h-6 w-6 animate-spin text-[#5145cd]" />
-        <p className="text-xs text-[#66666f]">
+      <div className="rounded-2xl bg-white border border-[#E7E7EB] p-12 flex flex-col items-center justify-center gap-3">
+        <Loader2 className="h-6 w-6 animate-spin text-[#5145CD]" />
+        <p className="text-xs text-[#73737C]">
           Evaluating live 25-session Level-2 Advancement criteria...
         </p>
       </div>
     );
   }
 
+  const remainingSessions = Math.max(0, stats.targetSessions - stats.completedSessions);
+
   const criteriaRows = [
     {
-      label: `Completed Sessions (${stats.completedSessions} / ${stats.targetSessions})`,
+      label: `Completed Sessions: ${stats.completedSessions} / ${stats.targetSessions}`,
+      badge: stats.checks.sessionsMet ? "Met" : `${remainingSessions} left`,
       met: stats.checks.sessionsMet,
     },
     {
-      label: `Average Rating (${stats.averageRating.toFixed(2)} / ${stats.targetRating}+)`,
+      label: `Average Rating >= ${stats.targetRating}★ (${stats.averageRating.toFixed(1)}★)`,
+      badge: stats.checks.ratingMet ? "Met" : "Pending",
       met: stats.checks.ratingMet,
     },
     {
-      label: `Verified Reviews (${stats.eligibleReviewsCount} / ${stats.targetReviews}+)`,
+      label: `Total Blind Reviews >= ${stats.targetReviews} (${stats.eligibleReviewsCount})`,
+      badge: stats.checks.reviewsMet ? "Met" : `${Math.max(0, stats.targetReviews - stats.eligibleReviewsCount)} left`,
       met: stats.checks.reviewsMet,
     },
     {
-      label: `48h Report On-Time SLA (${stats.reportDeliveryRate}% / ${stats.targetSlaRate}%+)`,
+      label: `48h Report SLA >= ${stats.targetSlaRate}% (${stats.reportDeliveryRate}%)`,
+      badge: stats.checks.slaMet ? "Met" : "Below",
       met: stats.checks.slaMet,
     },
     {
-      label: `No-Show Rate (${stats.noShowRate}% / <=${stats.maxNoShowRate}%)`,
+      label: `No-Show Rate <= ${stats.maxNoShowRate}% (${stats.noShowRate}%)`,
+      badge: stats.checks.noShowMet ? "Met" : "High",
       met: stats.checks.noShowMet,
     },
     {
-      label: `Account Standing (${stats.accountStatus} — active required)`,
+      label: `Account Standing (${stats.accountStatus})`,
+      badge: stats.checks.standingMet && accredited ? "Met" : "Gated",
       met: stats.checks.standingMet && accredited,
     },
     {
-      label: `Unresolved Serious Disputes (${stats.unresolvedSeriousComplaints} open — 0 allowed)`,
+      label: `Unresolved Serious Complaints: ${stats.unresolvedSeriousComplaints}`,
+      badge: stats.checks.complaintsMet ? "Met" : "Open",
       met: stats.checks.complaintsMet,
     },
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
+    <div className="space-y-5">
+      {/* 1. Header Card + Progress Bar + 7-Criterion Checklist (Stitch 12_advancement) */}
+      <div className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FF] border border-[#C7D2FE] px-2.5 py-0.5 text-[11px] font-semibold text-[#3828B5]">
                 <Award className="h-3 w-3" />
@@ -336,11 +342,11 @@ export function AdvancementView({
                 tone={getToneForStatus(advancementStatus)}
               />
             </div>
-            <h2 className="mt-2 text-lg font-bold text-[#18181B]">
-              Custom Pricing & Bespoke Service Autonomy — {profile.displayName}
-            </h2>
-            <p className="mt-1 text-xs sm:text-sm text-[#73737C] max-w-3xl">
-              After meeting all 7 operational quality gates (including 25 completed sessions and &ge;4.5 rating across &ge;10 reviews), apply for custom list rates (₹
+            <h1 className="text-xl sm:text-2xl font-bold text-[#18181B] tracking-tight">
+              Custom Pricing &amp; Bespoke Service Autonomy — {profile.displayName}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#73737C] max-w-3xl">
+              After meeting all 7 operational quality gates (including 25 completed sessions and &ge;4.5★ across &ge;10 reviews), apply for custom list rates (₹
               {CUSTOM_PRICING_BOUNDS.minPricePaise / 100}–₹
               {CUSTOM_PRICING_BOUNDS.maxPricePaise / 100}) and bespoke 1:1 offerings. DreamX keeps 20% commission and mentors take home 80% net.
             </p>
@@ -348,46 +354,61 @@ export function AdvancementView({
 
           <div className="shrink-0">
             {stats.isMilestoneUnlocked ? (
-              <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-bold text-[#16834A]">
-                <Unlock className="h-4 w-4" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-[#16834A]">
+                <Unlock className="h-3.5 w-3.5" />
                 <span>Eligible to Apply</span>
-              </div>
+              </span>
             ) : (
-              <div className="inline-flex items-center gap-2 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-4 py-2 text-xs font-semibold text-[#73737C]">
-                <Lock className="h-4 w-4 text-[#5145CD]" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E7EB] bg-[#F7F7F8] px-3.5 py-1.5 text-xs font-semibold text-[#52525B]">
+                <Lock className="h-3.5 w-3.5 text-[#5145CD]" />
                 <span>Level 1 Fixed Pricing ({stats.progressPct}%)</span>
-              </div>
+              </span>
             )}
           </div>
         </div>
 
-        {/* 7-Criterion Checklist */}
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-4 border-t border-[#E7E7EB]">
+        {/* Full-width Progress Track */}
+        <div className="h-2 w-full rounded-full bg-[#E7E7EB] overflow-hidden">
+          <div
+            className="h-full rounded-full bg-[#5145CD] transition-all"
+            style={{ width: `${Math.max(4, stats.progressPct)}%` }}
+          />
+        </div>
+
+        {/* 7-Criterion Checklist (3-Col Compact Pills) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {criteriaRows.map((c) => (
             <div
               key={c.label}
-              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${
-                c.met
-                  ? "border-emerald-200 bg-emerald-50/50 text-[#16834A]"
-                  : "border-[#E7E7EB] bg-[#F7F7F8] text-[#73737C]"
-              }`}
+              className="flex items-center justify-between gap-2 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3.5 py-2.5 text-xs"
             >
-              {c.met ? (
-                <CheckCircle2 className="h-4 w-4 text-[#16834A] shrink-0" />
-              ) : (
-                <XCircle className="h-4 w-4 text-[#73737C] shrink-0" />
-              )}
-              <span className="font-medium">{c.label}</span>
+              <span className="flex items-center gap-2 min-w-0">
+                {c.met ? (
+                  <CheckCircle2 className="h-4 w-4 text-[#16834A] shrink-0" />
+                ) : (
+                  <Clock className="h-4 w-4 text-[#5145CD] shrink-0" />
+                )}
+                <span className="font-medium text-[#18181B] truncate">{c.label}</span>
+              </span>
+              <span
+                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  c.met
+                    ? "bg-emerald-100 text-[#16834A]"
+                    : "bg-[#EEF2FF] text-[#3828B5]"
+                }`}
+              >
+                {c.badge}
+              </span>
             </div>
           ))}
         </div>
-      </MotionCard>
+      </div>
 
       {/* Active Level-2 Approvals */}
       {(activeCustomPricing.length > 0 || activeCustomServices.length > 0) && (
-        <MotionCard className="rounded-2xl bg-white border border-emerald-200 p-5 space-y-3">
+        <div className="rounded-2xl bg-white border border-emerald-200 p-5 space-y-3">
           <h3 className="text-sm font-bold text-[#18181B]">
-            Active Approved Level-2 Rates & Custom Services
+            Active Approved Level-2 Rates &amp; Custom Services
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {activeCustomPricing.map((cp) => {
@@ -416,31 +437,31 @@ export function AdvancementView({
                 >
                   <div className="font-bold text-[#18181B]">{cs.title}</div>
                   <div className="text-[#73737C] font-mono tabular-nums">
-                    {cs.duration_minutes}m • List {formatINR(split.listPricePaise)} •
-                    Net (80%) {formatINR(split.mentorNetPaise)}
+                    {cs.duration_minutes}m • List {formatINR(split.listPricePaise)} • Net (80%){" "}
+                    {formatINR(split.mentorNetPaise)}
                   </div>
                 </div>
               );
             })}
           </div>
-        </MotionCard>
+        </div>
       )}
 
       {/* Alerts */}
       {errorMsg && (
         <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-[#BA1A1A]">
-          <AlertCircle className="h-4 w-4 text-[#BA1A1A] shrink-0 mt-0.5" />
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{errorMsg}</span>
         </div>
       )}
       {successMsg && (
         <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-[#16834A]">
-          <CheckCircle2 className="h-4 w-4 text-[#16834A] shrink-0 mt-0.5" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{successMsg}</span>
         </div>
       )}
 
-      {/* Application Submission Form */}
+      {/* 2. Submit Level-2 Pricing & Custom Service Request Form */}
       <form
         onSubmit={handleSubmitApplication}
         className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-5"
@@ -448,23 +469,25 @@ export function AdvancementView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-bold text-[#18181B]">
-              Submit Level-2 Pricing & Custom Service Request
+              Submit Level-2 Pricing &amp; Custom Service Request
             </h3>
             <p className="text-xs text-[#73737C]">
-              Admins may approve some items and reject others independently (`partially_approved`).
+              Admins review each custom price and service proposal independently.
             </p>
           </div>
           {!stats.isMilestoneUnlocked && (
-            <StatusBadge label="Eligibility Locked Until 25 Sessions" tone="warning" />
+            <span className="rounded-full bg-[#EEF2FF] border border-[#C7D2FE] px-3 py-1 text-[11px] font-semibold text-[#3828B5]">
+              Unlocks at {stats.targetSessions} Completed Sessions ({remainingSessions} left)
+            </span>
           )}
         </div>
 
         {/* Section A: Custom Pricing per Approved Service */}
         <div className="space-y-2.5">
           <h4 className="text-xs font-bold uppercase tracking-wider text-[#73737C]">
-            A. Optional Custom Pricing Overrides (INR, 80% Mentor Net)
+            Optional Custom Pricing Overrides (INR, 80% Mentor Net)
           </h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {selectableServices.map((svc) => {
               const rawVal = customRupeesByCode[svc.code] || "";
               const rupeesNum = Number(rawVal);
@@ -476,23 +499,22 @@ export function AdvancementView({
               return (
                 <div
                   key={svc.code}
-                  className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3.5 space-y-2"
+                  className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-4 space-y-2.5"
                 >
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-[#18181B]">
-                      {svc.code} • {svc.mvpDisplayTitle}
+                      {svc.code} {svc.mvpDisplayTitle}
                     </span>
-                    <span className="font-mono tabular-nums text-[#73737C]">
-                      Base: {formatINR(svc.listPricePaise)}
+                    <span className="rounded border border-[#E7E7EB] bg-white px-2 py-0.5 font-mono text-[11px] text-[#73737C] tabular-nums">
+                      Current {formatINR(svc.listPricePaise)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-[#73737C]">₹</span>
+                  <div className="flex items-center gap-2.5">
                     <input
                       type="number"
                       min={CUSTOM_PRICING_BOUNDS.minPricePaise / 100}
                       max={CUSTOM_PRICING_BOUNDS.maxPricePaise / 100}
-                      placeholder="Leave blank to keep base rate"
+                      placeholder="Proposed List Rate (₹)"
                       value={rawVal}
                       onChange={(e) =>
                         setCustomRupeesByCode((prev) => ({
@@ -500,40 +522,40 @@ export function AdvancementView({
                           [svc.code]: e.target.value,
                         }))
                       }
-                      className="flex-1 rounded-xl border border-[#E7E7EB] bg-white px-2.5 py-1.5 text-xs font-mono text-[#18181B]"
+                      className="flex-1 rounded-xl border border-[#E7E7EB] bg-white px-3 py-2 text-xs font-mono text-[#18181B]"
                     />
+                    {split && (
+                      <span className="shrink-0 rounded-lg bg-emerald-100 px-2.5 py-2 font-mono text-xs font-bold text-[#16834A] tabular-nums">
+                        {formatINR(split.mentorNetPaise)} Net
+                      </span>
+                    )}
                   </div>
-                  {split && (
-                    <div className="text-[11px] font-mono tabular-nums font-medium text-[#16834A]">
-                      Mentor Net (80%): {formatINR(split.mentorNetPaise)} • Fee (20%):{" "}
-                      {formatINR(split.platformFeePaise)}
-                    </div>
-                  )}
                 </div>
               );
             })}
           </div>
         </div>
 
-        {/* Section B: Custom Service Proposals */}
-        <div className="space-y-3">
+        {/* Section B: Bespoke Custom Service Proposals */}
+        <div className="space-y-3 pt-2 border-t border-[#E7E7EB]">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#73737C]">
-              B. Optional New Custom Service Proposals
+              Bespoke Custom 1:1 Service Proposal Builder
             </h4>
             <button
               type="button"
               onClick={addProposalDraft}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5145CD] hover:underline cursor-pointer"
+              className="tactile inline-flex items-center gap-1 rounded-xl bg-[#5145CD] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#3828B5] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Add Custom Service Proposal</span>
+              <span>Add Bespoke Proposal</span>
             </button>
           </div>
 
           {proposalDrafts.length === 0 ? (
             <p className="text-xs text-[#73737C]">
-              No bespoke services added. Click &ldquo;Add Custom Service Proposal&rdquo; above if proposing a specialized offering.
+              No bespoke services added yet. Click &ldquo;Add Bespoke Proposal&rdquo; if proposing a specialized offering (₹
+              {CUSTOM_PRICING_BOUNDS.minPricePaise / 100}–₹{CUSTOM_PRICING_BOUNDS.maxPricePaise / 100}).
             </p>
           ) : (
             <div className="space-y-3">
@@ -553,9 +575,7 @@ export function AdvancementView({
                       <button
                         type="button"
                         onClick={() =>
-                          setProposalDrafts((prev) =>
-                            prev.filter((_, i) => i !== idx)
-                          )
+                          setProposalDrafts((prev) => prev.filter((_, i) => i !== idx))
                         }
                         className="text-[#73737C] hover:text-[#BA1A1A] cursor-pointer"
                       >
@@ -565,7 +585,7 @@ export function AdvancementView({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <input
                         type="text"
-                        placeholder="Title (e.g. L6 Distributed Systems Deep-Dive)"
+                        placeholder="Custom Title (e.g. L6 Distributed Systems Deep-Dive)"
                         value={draft.title}
                         onChange={(e) =>
                           setProposalDrafts((prev) =>
@@ -608,10 +628,7 @@ export function AdvancementView({
                             setProposalDrafts((prev) =>
                               prev.map((p, i) =>
                                 i === idx
-                                  ? {
-                                      ...p,
-                                      durationMinutes: Number(e.target.value),
-                                    }
+                                  ? { ...p, durationMinutes: Number(e.target.value) }
                                   : p
                               )
                             )
@@ -643,8 +660,10 @@ export function AdvancementView({
                           className="w-full rounded-xl border border-[#E7E7EB] bg-white px-3 py-1.5 text-xs font-mono"
                         />
                       </div>
-                      <div className="text-xs font-mono tabular-nums font-semibold text-[#16834A] pt-4">
-                        Mentor Net (80%): {formatINR(split.mentorNetPaise)}
+                      <div className="pt-4">
+                        <span className="inline-flex rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-mono font-bold text-[#16834A] tabular-nums">
+                          80% Net {formatINR(split.mentorNetPaise)}
+                        </span>
                       </div>
                     </div>
 
@@ -655,9 +674,7 @@ export function AdvancementView({
                       onChange={(e) =>
                         setProposalDrafts((prev) =>
                           prev.map((p, i) =>
-                            i === idx
-                              ? { ...p, deliverableSpec: e.target.value }
-                              : p
+                            i === idx ? { ...p, deliverableSpec: e.target.value } : p
                           )
                         )
                       }
@@ -670,13 +687,12 @@ export function AdvancementView({
           )}
         </div>
 
-        {/* Justification Notes */}
         <div>
           <label className="block text-xs font-semibold text-[#18181B] mb-1">
             Justification Notes for Review Committee
           </label>
           <textarea
-            rows={3}
+            rows={2}
             value={justificationNotes}
             onChange={(e) => setJustificationNotes(e.target.value)}
             placeholder="Summarize candidate outcomes, specialist experience, or rubric depth supporting your request..."
@@ -688,7 +704,7 @@ export function AdvancementView({
           <button
             type="submit"
             disabled={submitting || !stats.isMilestoneUnlocked}
-            className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#5145CD] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#3828B5] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#5145CD] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#3828B5] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {submitting ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -700,11 +716,11 @@ export function AdvancementView({
         </div>
       </form>
 
-      {/* Past Applications & Normalized Itemized Outcomes */}
+      {/* 3. Past Applications */}
       {applications.length > 0 && (
-        <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-4">
+        <div className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-4">
           <h3 className="text-sm font-bold text-[#18181B]">
-            Submitted Applications & Itemized Review Decisions ({applications.length})
+            Submitted Applications &amp; Itemized Review Decisions ({applications.length})
           </h3>
           <div className="space-y-4">
             {applications.map((app) => {
@@ -717,7 +733,7 @@ export function AdvancementView({
               return (
                 <div
                   key={app.id}
-                  className="rounded-2xl border border-[#E7E7EB] bg-[#F7F7F8] p-4 space-y-3"
+                  className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-4 space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs">
@@ -757,9 +773,7 @@ export function AdvancementView({
                               <span className="font-mono tabular-nums">
                                 Requested {formatINR(item.requested_price_paise)}
                                 {item.approved_price_paise
-                                  ? ` • Approved ${formatINR(
-                                      item.approved_price_paise
-                                    )}`
+                                  ? ` • Approved ${formatINR(item.approved_price_paise)}`
                                   : ""}
                               </span>
                               {item.reviewer_notes && (
@@ -796,9 +810,7 @@ export function AdvancementView({
                               <div className="text-[#73737C] font-mono tabular-nums">
                                 Proposed {formatINR(prop.proposed_price_paise)}
                                 {prop.approved_price_paise
-                                  ? ` • Approved ${formatINR(
-                                      prop.approved_price_paise
-                                    )}`
+                                  ? ` • Approved ${formatINR(prop.approved_price_paise)}`
                                   : ""}
                               </div>
                               {prop.reviewer_notes && (
@@ -820,7 +832,7 @@ export function AdvancementView({
               );
             })}
           </div>
-        </MotionCard>
+        </div>
       )}
     </div>
   );

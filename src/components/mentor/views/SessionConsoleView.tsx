@@ -20,8 +20,10 @@ import {
   Loader2,
   UserCheck,
   Sparkles,
+  Copy,
+  Check,
+  FileText,
 } from "lucide-react";
-import { MotionCard } from "@/components/ui/motion";
 
 export interface ReportSavePayload {
   summary: string;
@@ -89,8 +91,8 @@ export function SessionConsoleView({
   const [joinBusy, setJoinBusy] = React.useState(false);
   const [completeBusy, setCompleteBusy] = React.useState(false);
   const [saveBusy, setSaveBusy] = React.useState(false);
+  const [copiedUrl, setCopiedUrl] = React.useState(false);
 
-  // Sync draft state whenever active booking/report changes
   React.useEffect(() => {
     setDraftSummary(currentReport?.summary || "");
   }, [currentBooking?.id, currentReport?.summary]);
@@ -135,36 +137,37 @@ export function SessionConsoleView({
     }
   };
 
+  const handleCopyMeetingUrl = () => {
+    if (!currentBooking?.meetingUrl) return;
+    void navigator.clipboard.writeText(currentBooking.meetingUrl);
+    setCopiedUrl(true);
+    setTimeout(() => setCopiedUrl(false), 1800);
+  };
+
   if (bookings.length === 0) {
     return (
-      <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-10 text-center space-y-2">
+      <div className="rounded-2xl bg-white border border-[#E7E7EB] p-10 text-center space-y-2">
         <Video className="h-8 w-8 text-[#73737C] mx-auto" />
         <h3 className="text-sm font-bold text-[#18181B]">
           No Sessions Assigned Yet
         </h3>
         <p className="text-xs text-[#73737C] max-w-md mx-auto">
-          Confirmed Direct or Smart Match bookings will appear here with candidate readiness briefs, secure resume access, attendance tracking, and deliverable drafting.
+          Confirmed Direct or Smart Match bookings will appear here with candidate readiness briefs, secure resume access, live chat, attendance tracking, and observation scratchpads.
         </p>
-      </MotionCard>
+      </div>
     );
   }
 
   const svc = currentBooking ? getServiceById(currentBooking.serviceId) : null;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      {/* Left Session Selector */}
-      <MotionCard className="lg:col-span-4 rounded-2xl bg-white border border-[#E7E7EB] p-4 space-y-3 h-fit">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#73737C]">
-            Session Workspace ({bookings.length})
-          </h3>
-          <span className="text-[11px] font-medium text-[#18181B]">
-            {mentorName}
+    <div className="space-y-5">
+      {/* Compact Session Switcher Bar when multiple sessions exist */}
+      {bookings.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#73737C] shrink-0 mr-1">
+            Workspace ({bookings.length}):
           </span>
-        </div>
-
-        <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
           {bookings.map((b) => {
             const active = b.id === currentBooking?.id;
             return (
@@ -172,102 +175,129 @@ export function SessionConsoleView({
                 key={b.id}
                 type="button"
                 onClick={() => onSelectBooking(b.id)}
-                className={`tactile w-full text-left rounded-xl border p-3 transition-colors cursor-pointer ${
+                className={`tactile shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold cursor-pointer flex items-center gap-1.5 ${
                   active
-                    ? "border-[#5145CD] bg-[#EEF2FF]/60 ring-1 ring-[#5145CD]/20"
-                    : "border-[#E7E7EB] bg-[#F7F7F8] hover:border-[#C7D2FE]"
+                    ? "bg-[#EEF2FF] border-[#5145CD] text-[#3828B5]"
+                    : "bg-white border-[#E7E7EB] text-[#73737C] hover:text-[#18181B]"
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-bold text-[#3828B5]">
-                    {b.bookingRef}
-                  </span>
-                  <StatusBadge label={b.status} tone={getToneForStatus(b.status)} />
-                </div>
-                <div className="mt-1 text-xs font-bold text-[#18181B] truncate">
-                  {b.studentName}
-                </div>
-                <div className="mt-0.5 text-[11px] font-mono text-[#73737C] truncate">
-                  {b.serviceId} • {b.scheduledDate} {b.scheduledTime}
-                </div>
+                <span className="font-mono font-bold">{b.bookingRef}</span>
+                <span>·</span>
+                <span className="truncate max-w-[140px]">{b.studentName}</span>
               </button>
             );
           })}
         </div>
-      </MotionCard>
+      )}
 
-      {/* Right Active Console */}
       {currentBooking && svc && (
-        <div className="lg:col-span-8 space-y-5">
-          {/* Header & Live Actions */}
-          <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div>
+        <>
+          {/* 1. Full-Width Active Session Header Card (Stitch 07_live_console) */}
+          <div className="rounded-2xl bg-white border border-[#E7E7EB] p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-[#F7F7F8] border border-[#E7E7EB] px-2 py-0.5 font-mono text-xs font-bold text-[#18181B]">
-                    {currentBooking.bookingRef}
-                  </span>
                   <StatusBadge
                     label={currentBooking.status}
                     tone={getToneForStatus(currentBooking.status)}
                   />
-                  <StatusBadge
-                    label={currentBooking.bookingMode}
-                    tone="primary"
-                  />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FF] border border-[#C7D2FE] px-2.5 py-0.5 text-[11px] font-semibold text-[#3828B5]">
+                    {currentBooking.bookingMode} • {currentBooking.studentName}
+                  </span>
+                  <span className="text-[11px] text-[#73737C]">
+                    Mentor: <strong className="text-[#18181B]">{mentorName}</strong>
+                  </span>
                 </div>
-                <h2 className="mt-2 text-lg font-bold text-[#18181B]">
-                  {svc.name} with {currentBooking.studentName}
-                </h2>
-                <p className="text-xs text-[#73737C]">
-                  {currentBooking.scheduledDate} • {currentBooking.scheduledTime} IST (
-                  {currentBooking.durationMinutes} min) • Target:{" "}
-                  {currentBooking.targetRole || currentBooking.targetDomain}
+
+                <h1 className="text-lg sm:text-xl font-bold text-[#18181B]">
+                  {currentBooking.bookingRef} • {svc.name} ({currentBooking.durationMinutes}m)
+                </h1>
+
+                <p className="text-xs text-[#73737C] flex flex-wrap items-center gap-2">
+                  <span className="font-mono font-semibold text-[#18181B]">
+                    {currentBooking.scheduledDate} · {currentBooking.scheduledTime} IST
+                  </span>
+                  <span>•</span>
+                  <span className="font-semibold text-[#16834A]">
+                    Pre-Session Brief: {currentBooking.prepBrief?.status || "Submitted"}
+                  </span>
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {currentBooking.status !== "Cancelled" &&
-                  currentBooking.status !== "Completed" && (
+              <div className="flex flex-col sm:items-end gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  {currentBooking.meetingUrl && (
                     <button
                       type="button"
-                      disabled={joinBusy}
-                      onClick={handleJoinSession}
-                      className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#5145CD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3828B5] disabled:opacity-60 cursor-pointer"
+                      onClick={handleCopyMeetingUrl}
+                      className="inline-flex items-center gap-2 rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] px-3 py-2 text-xs font-mono text-[#18181B] hover:border-[#C7D2FE] cursor-pointer"
+                      title="Copy meeting URL"
                     >
-                      {joinBusy ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Video className="h-3.5 w-3.5" />
-                      )}
-                      <span>
-                        {currentBooking.attendance.mentorJoinedAt
-                          ? "Re-open Meeting Link"
-                          : "Check In & Join Session"}
+                      <span className="truncate max-w-[180px]">
+                        {currentBooking.meetingUrl.replace(/^https?:\/\//, "")}
                       </span>
+                      {copiedUrl ? (
+                        <Check className="h-3.5 w-3.5 text-[#16834A]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5 text-[#73737C]" />
+                      )}
                     </button>
                   )}
 
-                {currentBooking.status !== "Completed" &&
-                  currentBooking.status !== "Cancelled" && (
+                  {currentBooking.status !== "Cancelled" &&
+                    currentBooking.status !== "Completed" && (
+                      <button
+                        type="button"
+                        disabled={joinBusy}
+                        onClick={handleJoinSession}
+                        className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#5145CD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3828B5] disabled:opacity-60 cursor-pointer"
+                      >
+                        {joinBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Video className="h-3.5 w-3.5" />
+                        )}
+                        <span>
+                          {currentBooking.attendance.mentorJoinedAt
+                            ? "Re-open Meeting Link ↗"
+                            : "Join Session (Meet) ↗"}
+                        </span>
+                      </button>
+                    )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {currentBooking.status !== "Completed" &&
+                    currentBooking.status !== "Cancelled" && (
+                      <button
+                        type="button"
+                        disabled={completeBusy}
+                        onClick={handleCompleteSession}
+                        className="tactile inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-[#16834A] hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
+                      >
+                        {completeBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        )}
+                        <span>Mark Completed ✓</span>
+                      </button>
+                    )}
+
+                  {onNavigateToReport && (
                     <button
                       type="button"
-                      disabled={completeBusy}
-                      onClick={handleCompleteSession}
-                      className="tactile inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-[#16834A] hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
+                      onClick={() => onNavigateToReport(currentReport?.id)}
+                      className="tactile inline-flex items-center gap-1.5 rounded-xl border border-[#C7D2FE] bg-[#EEF2FF] px-3 py-1.5 text-xs font-semibold text-[#3828B5] hover:bg-[#E0E7FF] cursor-pointer"
                     >
-                      {completeBusy ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                      )}
-                      <span>Mark Completed</span>
+                      <span>Open Report Builder (48h) →</span>
                     </button>
                   )}
+                </div>
               </div>
             </div>
 
-            {/* Attendance Strip */}
+            {/* Compact 3-Col Attendance Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-[#F7F7F8] border border-[#E7E7EB] p-3 text-xs">
               <div className="flex items-center gap-2">
                 <UserCheck className="h-4 w-4 text-[#5145CD]" />
@@ -297,118 +327,145 @@ export function SessionConsoleView({
                 </div>
               </div>
             </div>
-          </MotionCard>
+          </div>
 
-          {/* Pre-Session Context & Authorized Student Documents */}
-          <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#18181B] flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#6B38D4]" />
-                <span>Candidate Brief & Authorized Files</span>
-              </h3>
-            </div>
+          {/* 2. 12-Col Body Split: Left (Dossier + Scratchpad, 7) | Right (Booking Chat, 5) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Left 7 Cols */}
+            <div className="lg:col-span-7 space-y-5">
+              {/* Candidate Dossier Card */}
+              <div className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-[#EEF2FF] border border-[#C7D2FE] flex items-center justify-center text-[#5145CD]">
+                      <FileText className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-[#18181B]">
+                        Candidate Dossier
+                      </h3>
+                      <p className="text-[11px] text-[#73737C]">
+                        Target Role: <strong className="text-[#18181B]">{currentBooking.targetRole || currentBooking.targetDomain}</strong>
+                      </p>
+                    </div>
+                  </div>
+                </div>
 
-            <CandidateArtifactsBar
-              bookingId={currentBooking.id}
-              hasResume={
-                currentBooking.hasResume || currentBooking.authorizedDocuments.length > 0
-              }
-              linkedinUrl={currentBooking.studentLinkedinUrl}
-              githubUrl={currentBooking.studentGithubUrl}
-              portfolioUrl={currentBooking.studentPortfolioUrl}
-              resumeLabel="View Student Resume (PDF)"
-            />
+                <CandidateArtifactsBar
+                  bookingId={currentBooking.id}
+                  hasResume={
+                    currentBooking.hasResume || currentBooking.authorizedDocuments.length > 0
+                  }
+                  linkedinUrl={currentBooking.studentLinkedinUrl}
+                  githubUrl={currentBooking.studentGithubUrl}
+                  portfolioUrl={currentBooking.studentPortfolioUrl}
+                  resumeLabel="View Student Resume PDF"
+                />
 
-            {currentBooking.prepBrief ? (
-              <div className="rounded-xl border border-[#C7D2FE] bg-[#EEF2FF]/50 p-3.5 space-y-2 text-xs text-[#18181B]">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-[#3828B5]">
-                    Zero-Waste Pre-Session Brief ({currentBooking.prepBrief.status})
-                  </span>
-                  <span className="font-semibold text-[#18181B]">
-                    Target: {currentBooking.prepBrief.targetRole}
+                <div className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3.5 space-y-1 text-xs">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#73737C]">
+                    Primary Goal
+                  </div>
+                  <p className="text-[#18181B] leading-relaxed">
+                    {currentBooking.sessionGoal ||
+                      "No pre-session objective provided by candidate."}
+                  </p>
+                </div>
+
+                {currentBooking.prepBrief && (
+                  <div className="space-y-2 text-xs">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#73737C]">
+                      Pinned Candidate Questions ({currentBooking.prepBrief.status})
+                    </div>
+                    {currentBooking.prepBrief.topQuestions.length > 0 && (
+                      <div className="space-y-1.5">
+                        {currentBooking.prepBrief.topQuestions.map((q, idx) => (
+                          <div
+                            key={idx}
+                            className="rounded-xl border border-[#E7E7EB] bg-white px-3.5 py-2.5 flex items-start gap-2"
+                          >
+                            <span className="font-mono text-[11px] font-bold text-[#5145CD] shrink-0">
+                              Q{idx + 1}
+                            </span>
+                            <span className="text-[#18181B]">{q}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {Object.entries(currentBooking.prepBrief.serviceSpecificAnswers || {}).map(
+                      ([k, v]) => (
+                        <div
+                          key={k}
+                          className="rounded-xl border border-[#C7D2FE] bg-[#EEF2FF]/45 px-3.5 py-2 text-xs text-[#18181B]"
+                        >
+                          <strong className="capitalize">
+                            {k.replace(/([A-Z])/g, " $1")}:
+                          </strong>{" "}
+                          {v}
+                        </div>
+                      )
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Structured Session Notes Card */}
+              <div className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-[#5145CD]" />
+                    <h3 className="text-sm font-bold text-[#18181B]">
+                      Structured Session Notes
+                    </h3>
+                  </div>
+                  <span className="text-[11px] text-[#73737C]">
+                    Stored directly into 48h Deliverable Draft
                   </span>
                 </div>
-                {currentBooking.prepBrief.topQuestions.length > 0 && (
-                  <ul className="list-disc pl-4 space-y-0.5 text-[#18181B]">
-                    {currentBooking.prepBrief.topQuestions.map((q, idx) => (
-                      <li key={idx}>
-                        <strong>Q{idx + 1}:</strong> {q}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {Object.entries(currentBooking.prepBrief.serviceSpecificAnswers || {}).map(
-                  ([k, v]) => (
-                    <p key={k} className="text-[#18181B]">
-                      <strong className="capitalize">{k.replace(/([A-Z])/g, " $1")}:</strong> {v}
-                    </p>
-                  )
-                )}
-              </div>
-            ) : (
-              <div className="rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3.5 text-xs text-[#18181B]">
-                <div className="font-semibold text-[#73737C] mb-1">
-                  Student Pre-Session Goal &amp; Notes
+
+                <textarea
+                  rows={6}
+                  value={draftSummary}
+                  onChange={(e) => setDraftSummary(e.target.value)}
+                  placeholder={`Capture key observations, trade-off reasoning, and actionable next drills for ${currentBooking.studentName} (${svc.name})...`}
+                  className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3 text-xs text-[#18181B] focus:border-[#5145CD] focus:bg-white focus:outline-none leading-relaxed"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={saveBusy}
+                    onClick={handleSaveDraft}
+                    className="tactile inline-flex items-center gap-1.5 rounded-xl border border-[#E7E7EB] bg-white px-4 py-2 text-xs font-semibold text-[#18181B] hover:bg-[#F7F7F8] disabled:opacity-60 cursor-pointer"
+                  >
+                    {saveBusy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" />
+                    )}
+                    <span>Save Draft Notes</span>
+                  </button>
+
+                  {onNavigateToReport && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToReport(currentReport?.id)}
+                      className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#5145CD] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3828B5] cursor-pointer"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Proceed to Verdict Report →</span>
+                    </button>
+                  )}
                 </div>
-                <p className="leading-relaxed">
-                  {currentBooking.sessionGoal ||
-                    "No pre-session notes provided by candidate."}
-                </p>
               </div>
-            )}
-            {/* Booking Chat Drawer (#8A) */}
-            <BookingChatDrawer bookingId={currentBooking.id} viewerRole="mentor" />
-          </MotionCard>
-
-          {/* Live Scratchpad / Quick Report Draft */}
-          <MotionCard className="rounded-2xl bg-white border border-[#E7E7EB] p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-[#18181B]">
-                  Session Observation Notes & Draft
-                </h3>
-                <p className="text-xs text-[#73737C]">
-                  Autosave or store live working notes here before finalizing the structured 48h deliverable report.
-                </p>
-              </div>
-              {onNavigateToReport && (
-                <button
-                  type="button"
-                  onClick={() => onNavigateToReport(currentReport?.id)}
-                  className="tactile inline-flex items-center gap-1.5 rounded-xl border border-[#C7D2FE] bg-[#EEF2FF] px-3 py-1.5 text-xs font-semibold text-[#3828B5] hover:bg-[#E0E7FF] cursor-pointer"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>Open Structured Report Editor</span>
-                </button>
-              )}
             </div>
 
-            <textarea
-              rows={5}
-              value={draftSummary}
-              onChange={(e) => setDraftSummary(e.target.value)}
-              placeholder={`Capture key observations for ${currentBooking.studentName} (${svc.name})...`}
-              className="w-full rounded-xl border border-[#E7E7EB] bg-[#F7F7F8] p-3 text-xs text-[#18181B] focus:border-[#5145CD] focus:bg-white focus:outline-none"
-            />
-
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                disabled={saveBusy}
-                onClick={handleSaveDraft}
-                className="tactile inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-60 cursor-pointer"
-              >
-                {saveBusy ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Save className="h-3.5 w-3.5" />
-                )}
-                <span>Save Draft Notes to Server</span>
-              </button>
+            {/* Right 5 Cols: Booking Chat (#8A) */}
+            <div className="lg:col-span-5 rounded-2xl bg-white border border-[#E7E7EB] p-4 sm:p-5">
+              <BookingChatDrawer bookingId={currentBooking.id} viewerRole="mentor" />
             </div>
-          </MotionCard>
-        </div>
+          </div>
+        </>
       )}
     </div>
   );
