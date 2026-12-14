@@ -15,11 +15,13 @@ import {
   ShieldAlert,
   Star,
   Gift,
+  MessageSquare,
 } from "lucide-react";
 import { HydratedBookingSlot } from "@/lib/mentors/directory-client";
 import { BookingResolutionStepper } from "@/components/bookings/BookingResolutionStepper";
 import { BookingChatDrawer } from "@/components/chat/BookingChatDrawer";
 import { StudentModal } from "../ui/StudentModal";
+import { AnonymousModeGuide } from "../AnonymousModeGuide";
 import { PrepBriefModal } from "../modals/PrepBriefModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
 import { StudentBooking, getServiceById, formatPaise } from "../types";
@@ -105,6 +107,12 @@ export function StudentBookingsView({
   const [reviewRecommend, setReviewRecommend] = React.useState<boolean>(true);
   const [submittingReview, setSubmittingReview] = React.useState<boolean>(false);
   const [briefBooking, setBriefBooking] = React.useState<StudentBooking | null>(null);
+  const [anonJoinBooking, setAnonJoinBooking] = React.useState<StudentBooking | null>(null);
+  const [anonChecks, setAnonChecks] = React.useState({
+    incognito: false,
+    cameraOff: false,
+    tabOnly: false,
+  });
 
   React.useEffect(() => {
     if (initialSelectedId) {
@@ -341,12 +349,28 @@ export function StudentBookingsView({
                             : "Complete Pre-Session Brief"}
                         </button>
                       )}
+                    {!b.isHeld && !b.rawStatus?.startsWith("sm_") && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBookingId(b.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5 text-[#6366F1]" />
+                        Messages
+                      </button>
+                    )}
                     {b.joinPermittedByServer && (
                       <button
                         type="button"
-                        onClick={() =>
-                          onJoinSession ? onJoinSession(b) : onJoinSessionToast(b.bookingRef)
-                        }
+                        onClick={() => {
+                          if (b.isAnonymousMode) {
+                            setAnonChecks({ incognito: false, cameraOff: false, tabOnly: false });
+                            setAnonJoinBooking(b);
+                            return;
+                          }
+                          if (onJoinSession) onJoinSession(b);
+                          else onJoinSessionToast(b.bookingRef);
+                        }}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                       >
                         <Video className="h-3.5 w-3.5" />
@@ -401,6 +425,17 @@ export function StudentBookingsView({
                       No mentor gets paid until they accept &amp; deliver your session. If unclaimed
                       at 2 hours, you receive a 100% instant refund option.
                     </p>
+                  </div>
+                )}
+
+                {/* Anonymous Mode Pre-Session Guide */}
+                {b.isAnonymousMode && ["Upcoming", "Ready to Join", "Smart Match In Progress"].includes(b.status) && (
+                  <div className="mt-4">
+                    <AnonymousModeGuide
+                      variant="booking"
+                      candidateAlias={b.candidateAlias}
+                      meetingUrl={b.joinPermittedByServer ? b.meetingUrl : undefined}
+                    />
                   </div>
                 )}
 
@@ -1143,11 +1178,99 @@ export function StudentBookingsView({
           bookingId={briefBooking.id}
           bookingRef={briefBooking.bookingRef}
           serviceCode={briefBooking.serviceId}
+          isAnonymousMode={briefBooking.isAnonymousMode}
+          candidateAlias={briefBooking.candidateAlias}
           initialBrief={briefBooking.prepBrief}
           onSaved={async () => {
             if (onRefreshBookings) await onRefreshBookings();
           }}
         />
+      )}
+
+      {anonJoinBooking && (
+        <StudentModal
+          open={!!anonJoinBooking}
+          onClose={() => setAnonJoinBooking(null)}
+          title={`Anonymous Safe-Join Gate · ${anonJoinBooking.bookingRef}`}
+          subtitle="Verify these 3 precautions before opening Google Meet so your Google profile never reveals your real name."
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setAnonJoinBooking(null)}
+                className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!anonChecks.incognito || !anonChecks.cameraOff || !anonChecks.tabOnly}
+                onClick={() => {
+                  const target = anonJoinBooking;
+                  setAnonJoinBooking(null);
+                  if (onJoinSession) onJoinSession(target);
+                  else onJoinSessionToast(target.bookingRef);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+              >
+                <Video className="h-3.5 w-3.5" />
+                Confirm &amp; Launch Session
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-4 text-xs">
+            <AnonymousModeGuide
+              variant="brief"
+              candidateAlias={anonJoinBooking.candidateAlias}
+              meetingUrl={anonJoinBooking.meetingUrl}
+              compact
+            />
+
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 space-y-2.5">
+              <p className="font-bold text-zinc-900">Quick Safety Check (Required to Join):</p>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={anonChecks.incognito}
+                  onChange={(e) =>
+                    setAnonChecks((p) => ({ ...p, incognito: e.target.checked }))
+                  }
+                  className="mt-0.5 accent-[#6366F1]"
+                />
+                <span>
+                  I copied the Meet link for an <strong>Incognito / Private window</strong> (or signed into an alias Google account).
+                </span>
+              </label>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={anonChecks.cameraOff}
+                  onChange={(e) =>
+                    setAnonChecks((p) => ({ ...p, cameraOff: e.target.checked }))
+                  }
+                  className="mt-0.5 accent-[#6366F1]"
+                />
+                <span>
+                  I will keep my <strong>Camera OFF</strong> during the session.
+                </span>
+              </label>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={anonChecks.tabOnly}
+                  onChange={(e) =>
+                    setAnonChecks((p) => ({ ...p, tabOnly: e.target.checked }))
+                  }
+                  className="mt-0.5 accent-[#6366F1]"
+                />
+                <span>
+                  If sharing my screen, I will share <strong>only a single Incognito tab</strong> (not my whole screen).
+                </span>
+              </label>
+            </div>
+          </div>
+        </StudentModal>
       )}
     </div>
   );

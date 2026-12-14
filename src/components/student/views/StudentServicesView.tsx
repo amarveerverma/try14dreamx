@@ -22,6 +22,7 @@ import {
 import { StudentModal } from "../ui/StudentModal";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
 import { MotionCard, MotionTabs } from "@/components/ui/motion";
+import { isMvpSelectableService } from "@/config/services";
 import {
   ServiceDefinition,
   MentorPreview,
@@ -98,15 +99,27 @@ export function StudentServicesView({
         (m) => m.slug === slug || m.id === slug
       );
       if (foundMentor) setActiveMentorModal(foundMentor);
-    } else if (initialFocusId && initialFocusId.startsWith("S")) {
+    } else if (initialFocusId && (initialFocusId.startsWith("S") || initialFocusId.startsWith("A"))) {
       setActiveTab("catalogue");
       const foundService = SERVICES_CATALOGUE.find((s) => s.id === initialFocusId);
       if (foundService) setActiveServiceModal(foundService);
     }
   }, [initialFocusId, availableMentors]);
 
-  const filteredServices = SERVICES_CATALOGUE.filter((s) => {
-    if (selectedCategory !== "All" && s.category !== selectedCategory) return false;
+  const activeCatalogue = React.useMemo(
+    () => SERVICES_CATALOGUE.filter((s) => isMvpSelectableService(s.id)),
+    []
+  );
+
+  const filteredServices = activeCatalogue.filter((s) => {
+    if (selectedCategory === "Async Roast" && !s.id.startsWith("A")) return false;
+    if (
+      selectedCategory !== "All" &&
+      selectedCategory !== "Async Roast" &&
+      s.category !== selectedCategory
+    ) {
+      return false;
+    }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       return (
@@ -204,7 +217,7 @@ export function StudentServicesView({
             value={activeTab}
             onChange={(val) => setActiveTab(val)}
             items={[
-              { id: "catalogue" as const, label: `Service Catalogue (${SERVICES_CATALOGUE.length})` },
+              { id: "catalogue" as const, label: `Service Catalogue (${activeCatalogue.length})` },
               {
                 id: "mentors" as const,
                 label: `Find Mentors (${availableMentors.length})`,
@@ -230,6 +243,7 @@ export function StudentServicesView({
                 onChange={(cat) => setSelectedCategory(cat)}
                 items={[
                   { id: "All", label: "All" },
+                  { id: "Async Roast", label: "Async Roast (A01–A04)" },
                   { id: "Profile & Assets", label: "Profile & Assets" },
                   { id: "Interviews", label: "Interviews" },
                   { id: "Career Direction", label: "Career Direction" },
@@ -255,7 +269,7 @@ export function StudentServicesView({
                   className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800"
                 >
                   <option value="All">All Approved Services</option>
-                  {SERVICES_CATALOGUE.map((s) => (
+                  {activeCatalogue.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.id} — {s.name}
                     </option>
@@ -272,7 +286,7 @@ export function StudentServicesView({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={
                   activeTab === "catalogue"
-                    ? "Search S01–S10 services..."
+                    ? "Search Async Roasts (A01–A04) & 1:1 Live..."
                     : "Search verified mentors..."
                 }
                 aria-label="Search marketplace"
@@ -341,7 +355,7 @@ export function StudentServicesView({
                       <p className="text-zinc-500 flex items-center gap-3">
                         <span className="inline-flex items-center gap-1">
                           <Clock className="h-3.5 w-3.5" />
-                          {svc.durationMinutes} min
+                          {svc.durationMinutes === 0 ? "Slot-Free Async" : `${svc.durationMinutes} min`}
                         </span>
                         <span>· Report within 48h</span>
                         <span>· {svc.bookingModes.join(" & ")}</span>

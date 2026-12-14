@@ -171,6 +171,8 @@ export interface StudentBooking {
     exceptionReason?: string | null;
   } | null;
   meetingUrl?: string;
+  isAnonymousMode?: boolean;
+  candidateAlias?: string | null;
   reportStatus:
     | "Awaiting session"
     | "Report pending"
@@ -782,15 +784,15 @@ export const SEED_DISCOVER_PATHS: DiscoverPath[] = [
     followUpChoices: [
       {
         id: "first-draft-review",
-        label: "Comprehensive review of bullet impact, hierarchy, and projects",
-        recommendedServiceIds: ["S01"],
-        ruleExplanation: "Mapped by deterministic rule: Resume Review (S01) delivers line-by-line critique and 1-page layout optimization.",
+        label: "Fast async roast of bullet impact, LinkedIn SEO, or GitHub projects (from ₹199)",
+        recommendedServiceIds: ["A01", "A04"],
+        ruleExplanation: "Mapped by deterministic rule: Async Resume Roast & Fix (A01, ₹199) delivers sharp line-by-line async fixes within 48h; Full Profile Roast (A04, ₹399) covers Resume, LinkedIn, and GitHub together.",
       },
       {
         id: "ats-jd-match",
-        label: "ATS alignment & keyword mapping for specific target job descriptions",
-        recommendedServiceIds: ["S02"],
-        ruleExplanation: "Mapped by deterministic rule: ATS Optimization (S02) tests parser fidelity and taxonomy matching against target JDs.",
+        label: "1:1 Live Google Meet Resume rewrite & ATS keyword calibration (₹599)",
+        recommendedServiceIds: ["S02", "A01"],
+        ruleExplanation: "Mapped by deterministic rule: 1:1 Live Resume & ATS Strategy Call (S02) provides real-time bullet rewrites and JD calibration over Google Meet.",
       },
     ],
   },
@@ -817,8 +819,8 @@ export const SEED_DISCOVER_PATHS: DiscoverPath[] = [
       {
         id: "ninety-day-plan",
         label: "Structured 60–90 day placement or role-transition plan",
-        recommendedServiceIds: ["S09", "S01"],
-        ruleExplanation: "Mapped by deterministic rule: Career Roadmap Session (S09) translates weighted readiness gaps into verifiable 30/60/90-day milestones.",
+        recommendedServiceIds: ["S09", "A04"],
+        ruleExplanation: "Mapped by deterministic rule: Career Roadmap Session (S09) sequences 30/60/90-day milestones, paired nicely with an A04 Full Profile Roast & Fix.",
       },
     ],
   },
@@ -922,14 +924,14 @@ export const SERVICES_CATALOGUE: ServiceDefinition[] = [
   {
     "id": "S02",
     "slug": "ats-resume-optimization",
-    "name": "ATS Resume Optimization",
+    "name": "1:1 Live Resume & ATS Strategy Call",
     "category": "Profile & Assets",
     "durationMinutes": 45,
-    "listPricePaise": 79900,
-    "shortOutcome": "Optimize parsing structure, skill taxonomy, and JD keyword mapping with a verified mentor.",
-    "intendedFor": "Candidates applying through structured enterprise portals with low callback rates.",
+    "listPricePaise": 59900,
+    "shortOutcome": "Live 45-minute 1:1 Google Meet session covering resume structure, ATS keywords, and live bullet rewrites.",
+    "intendedFor": "Candidates preparing for active applications wanting real-time 1:1 resume and JD alignment.",
     "scopeIncluded": [
-      "Parser-safe layout and heading audit",
+      "Live 45-min Google Meet bullet rewrite & parser-safe layout review",
       "Domain keyword gap mapping across 2 sample job descriptions",
       "Honest competency framing without keyword stuffing"
     ],
@@ -1384,7 +1386,7 @@ export const SERVICES_CATALOGUE: ServiceDefinition[] = [
     "name": "Async Portfolio & GitHub Roast",
     "category": "Profile & Assets",
     "durationMinutes": 0,
-    "listPricePaise": 24900,
+    "listPricePaise": 29900,
     "shortOutcome": "Async audit of up to 2 flagship repos, READMEs, and architecture presentation in 48h.",
     "intendedFor": "Engineers wanting sharper GitHub & project proof before applying.",
     "scopeIncluded": ["Repo structure & README teardown", "Top-3 proof upgrades", "Optional <=5m video"],
@@ -1404,7 +1406,7 @@ export const SERVICES_CATALOGUE: ServiceDefinition[] = [
     "name": "Complete Career Profile Roast & Fix",
     "category": "Profile & Assets",
     "durationMinutes": 0,
-    "listPricePaise": 29900,
+    "listPricePaise": 39900,
     "shortOutcome": "All-in-one asynchronous audit of your Resume, LinkedIn & Portfolio within 48h.",
     "intendedFor": "Candidates wanting unified cross-channel branding before peak hiring drives.",
     "scopeIncluded": ["Resume + LinkedIn + Portfolio teardown", "Top-3 unified fixes", "Optional <=5m video"],
@@ -1456,6 +1458,18 @@ export function calculateBundlePricing(
   let appliedPercent = 0;
   let appliedLabel = "None (0%)";
   let nonStackingExplanation = "Standard listed price applied.";
+
+  if (subtotalPaise < 49900 && !isThreeServiceBundle) {
+    return {
+      subtotalPaise,
+      appliedPercent: 0,
+      appliedLabel: "Flat Roast Pricing (< ₹499)",
+      discountPaise: 0,
+      payablePaise: subtotalPaise,
+      nonStackingExplanation:
+        "Async Roast services under ₹499 use flat affordable pricing (add 3+ services to unlock a bundle or book ₹499+ live sessions for Pro/Elite discounts).",
+    };
+  }
 
   if (membershipDiscount === 0 && bundleDiscount === 0) {
     appliedPercent = 0;

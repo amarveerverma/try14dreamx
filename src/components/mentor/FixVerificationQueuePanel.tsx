@@ -6,7 +6,8 @@ import { CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
 
 interface MentorFixReq {
   id: string;
-  original_report_id: string;
+  original_report_id: string | null;
+  original_async_review_id?: string | null;
   student_id: string;
   status: string;
   revised_artifact_url: string | null;
@@ -42,18 +43,38 @@ export function FixVerificationQueuePanel({
 
     for (const row of list) {
       if (weaknessMap[row.id]) continue;
-      const { data: rpt } = await supabase
-        .from("session_reports")
-        .select("*")
-        .eq("id", row.original_report_id)
-        .maybeSingle();
-      const ext = (rpt || {}) as Record<string, unknown>;
-      const baseList =
-        Array.isArray(ext.weaknesses_json) && ext.weaknesses_json.length > 0
-          ? (ext.weaknesses_json as Array<{ weakness: string }>).map((w) => w.weakness)
-          : Array.isArray(rpt?.growth_areas) && rpt.growth_areas.length > 0
-          ? rpt.growth_areas
-          : ["Overall Artifact Revision Quality"];
+      let baseList: string[] = [];
+
+      if (row.original_async_review_id) {
+        const { data: asyncRow } = await supabase
+          .from("async_reviews" as never)
+          .select("mentor_teardown_json")
+          .eq("id", row.original_async_review_id)
+          .maybeSingle();
+        const arExt = (asyncRow || {}) as {
+          mentor_teardown_json?: { top3Fixes?: string[] };
+        };
+        if (Array.isArray(arExt.mentor_teardown_json?.top3Fixes)) {
+          baseList = arExt.mentor_teardown_json.top3Fixes.filter(Boolean);
+        }
+      } else if (row.original_report_id) {
+        const { data: rpt } = await supabase
+          .from("session_reports")
+          .select("*")
+          .eq("id", row.original_report_id)
+          .maybeSingle();
+        const ext = (rpt || {}) as Record<string, unknown>;
+        baseList =
+          Array.isArray(ext.weaknesses_json) && ext.weaknesses_json.length > 0
+            ? (ext.weaknesses_json as Array<{ weakness: string }>).map((w) => w.weakness)
+            : Array.isArray(rpt?.growth_areas) && rpt.growth_areas.length > 0
+            ? rpt.growth_areas
+            : [];
+      }
+
+      if (baseList.length === 0) {
+        baseList = ["Overall Async Roast Revision Quality"];
+      }
 
       setWeaknessMap((prev) => ({
         ...prev,
@@ -70,23 +91,26 @@ export function FixVerificationQueuePanel({
     if (mentorId) void loadQueue();
   }, [mentorId, loadQueue]);
 
-  if (items.length === 0) return null;
-
   return (
     <div className="rounded-2xl border border-[#E7E7EB] bg-white p-5 space-y-3.5 text-xs">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="text-sm font-bold text-[#18181B] flex items-center gap-1.5">
             <ShieldCheck className="h-4 w-4 text-[#6B38D4]" />
-            <span>7-Day Fix Verification Queue (V01)</span>
+            <span>7-Day Fix Verification Queue (V01 · A01–A04 Only)</span>
           </h3>
           <p className="text-[11px] font-mono text-[#16834A] font-semibold mt-0.5">
-            ₹119.20 Net (80%) · 24h Original-Mentor Priority
+            ₹119.20 Net (80% of ₹149) · 24h Original-Mentor Priority
           </p>
         </div>
       </div>
 
-      <div className="space-y-3">
+      {items.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-[#E7E7EB] bg-[#F7F7F8] px-3.5 py-3 text-[#73737C]">
+          No pending 7-Day Fix Verification requests right now. When an A01–A04 Async Roast student submits revised fixes within 7 days, you get a 24h priority window here.
+        </div>
+      ) : (
+        <div className="space-y-3">
         {items.map((item) => {
           const checks = weaknessMap[item.id] || [];
           const isClaimed = item.status === "claimed";
@@ -251,6 +275,7 @@ export function FixVerificationQueuePanel({
           );
         })}
       </div>
+      )}
     </div>
   );
 }

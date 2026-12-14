@@ -48,8 +48,6 @@ export function AsyncRoastQueuePanel({
     void loadQueue();
   }, [loadQueue]);
 
-  if (loading || reviews.length === 0) return null;
-
   return (
     <div className="rounded-2xl border border-[#E7E7EB] bg-white p-5 space-y-3.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -58,7 +56,7 @@ export function AsyncRoastQueuePanel({
           <span>Async Roast &amp; Fix Queue ({reviews.length}) — Slot-Free 48h Teardowns</span>
         </div>
         <span className="text-[11px] font-medium text-[#73737C]">
-          No live calendar slot required
+          A01–A04 · No live calendar slot required
         </span>
       </div>
 
@@ -68,7 +66,17 @@ export function AsyncRoastQueuePanel({
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+      {loading ? (
+        <div className="flex items-center gap-2 py-3 text-[#73737C]">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#5145CD]" />
+          <span>Loading Async Roast &amp; Fix queue...</span>
+        </div>
+      ) : reviews.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-[#E7E7EB] bg-[#F7F7F8] px-4 py-3 text-[#73737C]">
+          No pending A01–A04 Async Roast &amp; Fix submissions right now. Claimable Resume, LinkedIn, Portfolio &amp; Full Profile teardowns (₹159.20–₹319.20 Net) appear here automatically whenever students submit.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {reviews.map((r) => {
           const svcDef = getServiceById(r.service_code);
           const grossInr = svcDef.listPricePaise ? Math.round(svcDef.listPricePaise / 100) : null;
@@ -249,6 +257,7 @@ export function AsyncRoastQueuePanel({
           );
         })}
       </div>
+      )}
     </div>
   );
 }

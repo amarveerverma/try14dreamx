@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { StudentModal } from "../ui/StudentModal";
+import { AnonymousModeGuide } from "../AnonymousModeGuide";
 import { ClipboardCheck, AlertTriangle, Loader2, ShieldAlert } from "lucide-react";
 
 export interface PrepBriefModalProps {
@@ -10,6 +11,8 @@ export interface PrepBriefModalProps {
   bookingId: string;
   bookingRef: string;
   serviceCode: string;
+  isAnonymousMode?: boolean;
+  candidateAlias?: string | null;
   initialBrief?: {
     targetRole: string;
     topQuestions: string[];
@@ -59,6 +62,8 @@ export function PrepBriefModal({
   bookingId,
   bookingRef,
   serviceCode,
+  isAnonymousMode,
+  candidateAlias,
   initialBrief,
   onSaved,
 }: PrepBriefModalProps) {
@@ -187,6 +192,13 @@ export function PrepBriefModal({
       }
     >
       <div className="space-y-4 text-xs">
+        {isAnonymousMode && (
+          <AnonymousModeGuide
+            variant="brief"
+            candidateAlias={candidateAlias}
+            compact
+          />
+        )}
         {errMsg && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />

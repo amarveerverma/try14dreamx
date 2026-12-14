@@ -16,12 +16,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const admin = createAdminClient();
-    const [alertsRes, insightsRes, mentorsRes, fairnessRes] = await Promise.all([
-      admin
-        .from("ai_moderation_alerts" as never)
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(60),
+    const [insightsRes, mentorsRes, fairnessRes] = await Promise.all([
       admin
         .from("ai_mentor_insights" as never)
         .select("*")
@@ -41,7 +36,6 @@ export async function GET(request: NextRequest) {
 
     const mentorIds = Array.from(
       new Set([
-        ...((alertsRes.data || []) as Array<{ mentor_id?: string }>).map((a) => a.mentor_id).filter(Boolean),
         ...((insightsRes.data || []) as Array<{ mentor_id?: string }>).map((i) => i.mentor_id).filter(Boolean),
         ...(mentorsRes.data || []).map((m) => m.id),
       ])
@@ -59,7 +53,6 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({
-      alerts: alertsRes.data || [],
       insights: insightsRes.data || [],
       mentors: (mentorsRes.data || []).map((m) => ({
         ...m,
@@ -89,7 +82,7 @@ export async function POST(request: NextRequest) {
     }
 
     const admin = createAdminClient();
-    const [mentorRes, snapshotRes, bookingsRes, reportsRes, alertsRes] = await Promise.all([
+    const [mentorRes, snapshotRes, bookingsRes, reportsRes] = await Promise.all([
       admin.from("mentor_profiles").select("*").eq("id", mentorId).maybeSingle(),
       admin.rpc("compute_mentor_fairness_snapshot" as never, { p_mentor_id: mentorId } as never),
       admin
@@ -104,12 +97,6 @@ export async function POST(request: NextRequest) {
         .eq("mentor_id", mentorId)
         .order("created_at", { ascending: false })
         .limit(20),
-      admin
-        .from("ai_moderation_alerts" as never)
-        .select("alert_kind, severity, summary, status")
-        .eq("mentor_id", mentorId)
-        .order("created_at", { ascending: false })
-        .limit(15),
     ]);
 
     if (!mentorRes.data) {
@@ -118,7 +105,6 @@ export async function POST(request: NextRequest) {
 
     const bookings = bookingsRes.data || [];
     const reports = reportsRes.data || [];
-    const alerts = (alertsRes.data || []) as Array<Record<string, unknown>>;
     const fairness = snapshotRes.data || {};
 
     const unsupportedReports = reports.filter((r) => {
@@ -139,17 +125,15 @@ export async function POST(request: NextRequest) {
         mentorCancellations,
         recentReportsCount: reports.length,
         unsupportedReportsCount: unsupportedReports,
-        openAlertsCount: alerts.filter((a) => a.status === "open").length,
-        sampleAlerts: alerts.slice(0, 6),
       }),
     ].join("\n\n");
 
     const aiOut = await callCareerGeminiJson<MentorInsightPayload>(prompt, () => {
-      const needsWatch = unsupportedReports > 1 || mentorCancellations > 1 || alerts.length > 0;
+      const needsWatch = unsupportedReports > 1 || mentorCancellations > 1;
       return {
         risk_level: needsWatch ? "watch" : "healthy",
         summary: needsWatch
-          ? `Observed ${unsupportedReports} reports needing richer evidence examples and ${alerts.length} recent quality flags across ${bookings.length} bookings.`
+          ? `Observed ${unsupportedReports} reports needing richer evidence examples across ${bookings.length} bookings.`
           : `Consistent delivery across ${bookings.length} recent sessions with strong fairness alignment and clear report evidence.`,
         patterns: [
           `${reports.length} recent structured reports (${unsupportedReports} without detailed weakness examples).`,

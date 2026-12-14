@@ -218,7 +218,7 @@ export function StudentReferralsView({
             </h1>
             <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
               Your friends get an instant <strong>₹10–₹100 Welcome Discount</strong> on their first booking (`₹499+`). Once their session finishes, you unlock a{" "}
-              <strong>Scratch Card (Win up to ₹100)</strong> for your DreamX Wallet—and 5 completed referrals unlock a <strong>₹599 S01 Voucher</strong>!
+              <strong>Scratch Card (Win up to ₹100)</strong> for your DreamX Wallet—and 5 completed referrals unlock a <strong>₹599 1:1 Resume &amp; ATS (S02) Voucher</strong>!
             </p>
           </div>
 
@@ -283,7 +283,7 @@ export function StudentReferralsView({
             <span className="font-mono font-bold text-[#4F46E5]">
               {data.stats.qualifiedCount >= ambassadorGoal
                 ? "₹599 Voucher Unlocked!"
-                : `${ambassadorGoal - data.stats.qualifiedCount} more for ₹599 S01 Voucher`}
+                : `${ambassadorGoal - data.stats.qualifiedCount} more for ₹599 1:1 S02 Voucher`}
             </span>
           </div>
           <div className="h-2 w-full rounded-full bg-white border border-[#E6E4FE] overflow-hidden">
@@ -310,10 +310,10 @@ export function StudentReferralsView({
           {data.walletBalancePaise > 0 && (
             <button
               type="button"
-              onClick={() => onStartBooking("S01")}
+              onClick={() => onStartBooking("S02")}
               className="tactile tactile-target inline-flex items-center gap-1.5 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] px-4 py-2 text-xs font-bold text-white cursor-pointer"
             >
-              <span>Redeem {formatPaise(data.walletBalancePaise)} on S01</span>
+              <span>Redeem {formatPaise(data.walletBalancePaise)} on 1:1 S02</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           )}

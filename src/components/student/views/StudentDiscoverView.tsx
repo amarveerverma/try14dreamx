@@ -57,9 +57,16 @@ export function StudentDiscoverView({
     currentPath.followUpChoices.find((c) => c.id === selectedChoiceId) ||
     currentPath.followUpChoices[0];
 
-  // Helper for pricing with membership tier discount
+  // Helper for pricing with membership tier discount (protected below ₹499)
   const getPayablePaise = (listPaise: number) => {
-    const discountPercent = membershipTier === "Elite" ? 10 : membershipTier === "Pro" ? 5 : 0;
+    const discountPercent =
+      listPaise >= 49900
+        ? membershipTier === "Elite"
+          ? 10
+          : membershipTier === "Pro"
+          ? 5
+          : 0
+        : 0;
     const discountPaise = Math.round((listPaise * discountPercent) / 100);
     return {
       payablePaise: listPaise - discountPaise,
@@ -217,7 +224,9 @@ export function StudentDiscoverView({
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500 pt-1">
                     <span className="inline-flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-zinc-400" />
-                      {svc.durationMinutes} min 1:1 session
+                      {svc.durationMinutes === 0
+                        ? "Slot-Free Async (48h)"
+                        : `${svc.durationMinutes} min 1:1 session`}
                     </span>
                     <span>•</span>
                     <span>

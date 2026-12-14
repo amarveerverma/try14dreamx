@@ -126,17 +126,17 @@ export function ServicesView({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FF] border border-[#C7D2FE] px-2.5 py-0.5 text-[11px] font-semibold text-[#3828B5]">
                 <Layers className="h-3 w-3" />
-                10 Canonical Services
+                {MVP_SERVICES_LIST.length} Active Services (Async + Live 1:1)
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-[#16834A]">
                 80% Mentor Net • 20% Commission
               </span>
             </div>
             <h2 className="mt-2 text-lg font-bold text-[#18181B]">
-              Service Capabilities & AI Qualification
+              Service Capabilities &amp; AI Qualification
             </h2>
             <p className="mt-1 text-sm text-[#73737C] max-w-3xl">
-              DreamX supports 10 structured services (S01–S10). Pass the AI Service Qualification
+              DreamX supports slot-free Async Roast &amp; Fix (A01–A04) plus Live 1:1 sessions (S02, S05–S10). Pass the AI Service Qualification
               for each service you wish to offer. Mentors receive 80% of the approved list
               price — candidate platform discounts never reduce your payout.
             </p>
@@ -214,7 +214,7 @@ export function ServicesView({
                       {svc.code}
                     </span>
                     <span className="text-xs font-medium text-[#73737C]">
-                      {svc.category} • {svc.durationMinutes} min • {svc.format}
+                      {svc.category} • {svc.durationMinutes === 0 ? "Slot-free Async" : `${svc.durationMinutes} min`} • {svc.format}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">

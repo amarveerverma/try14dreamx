@@ -39,6 +39,7 @@ import {
   getIstDateOffsetIso,
 } from "@/lib/mentors/smart-match-windows";
 import { StudentModal } from "../ui/StudentModal";
+import { AnonymousModeGuide } from "../AnonymousModeGuide";
 import { StudentStatusBadge } from "../ui/StudentStatusBadge";
 import {
   getServiceById,
@@ -849,9 +850,7 @@ export function StudentBookingModal({
 
             {isAnonymousMode && (
               <div className="space-y-2 pt-1 border-t border-indigo-200/70">
-                <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2">
-                  <strong>Google Meet Privacy Notice:</strong> Google Meet cannot automatically mask your Google Account display name or camera feed. Join from an incognito/secondary Google profile with your camera OFF if you want strict voice-only anonymity. External video links are locked off.
-                </p>
+                <AnonymousModeGuide variant="checkout" compact />
                 {privacyDocs.length > 0 && (
                   <div className="space-y-1">
                     <span className="text-[11px] font-semibold text-zinc-700 block">
@@ -1350,9 +1349,7 @@ export function StudentBookingModal({
 
             {isAnonymousMode && (
               <div className="space-y-2 pt-1 border-t border-indigo-200/70">
-                <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2">
-                  <strong>Google Meet Privacy Notice:</strong> Google Meet cannot automatically mask your Google Account display name or camera feed. Join from an incognito/secondary Google profile with your camera OFF if you want strict voice-only anonymity. External video links are locked off.
-                </p>
+                <AnonymousModeGuide variant="checkout" compact />
                 {privacyDocs.length > 0 && (
                   <div className="space-y-1">
                     <span className="text-[11px] font-semibold text-zinc-700 block">
@@ -1726,9 +1723,7 @@ export function StudentBookingModal({
 
             {isAnonymousMode && (
               <div className="space-y-2 pt-1 border-t border-indigo-200/70">
-                <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2">
-                  <strong>Google Meet Privacy Notice:</strong> Google Meet cannot automatically mask your Google Account display name or camera feed. Join from an incognito/secondary Google profile with your camera OFF if you want strict voice-only anonymity. External video links are locked off.
-                </p>
+                <AnonymousModeGuide variant="checkout" compact />
                 {privacyDocs.length > 0 && (
                   <div className="space-y-1">
                     <span className="text-[11px] font-semibold text-zinc-700 block">

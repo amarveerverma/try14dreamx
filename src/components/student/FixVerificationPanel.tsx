@@ -28,11 +28,13 @@ interface FixRequestRow {
 }
 
 export function FixVerificationPanel({
+  asyncReviewId,
   reportId,
   weaknesses,
   onBooked,
 }: {
-  reportId: string;
+  asyncReviewId?: string;
+  reportId?: string;
   weaknesses: Array<{ weakness: string; evidence_example?: string; practical_step?: string }>;
   onBooked?: () => Promise<void> | void;
 }) {
@@ -53,8 +55,11 @@ export function FixVerificationPanel({
   const loadEligibility = React.useCallback(async () => {
     setLoading(true);
     try {
+      const qs = asyncReviewId
+        ? `asyncReviewId=${encodeURIComponent(asyncReviewId)}`
+        : `reportId=${encodeURIComponent(reportId || "")}`;
       const res = await fetch(
-        `/api/fix-verification/eligibility?reportId=${encodeURIComponent(reportId)}`,
+        `/api/fix-verification/eligibility?${qs}`,
         { cache: "no-store" }
       );
       const json = await res.json();
@@ -64,7 +69,7 @@ export function FixVerificationPanel({
     } finally {
       setLoading(false);
     }
-  }, [reportId]);
+  }, [asyncReviewId, reportId]);
 
   React.useEffect(() => {
     void loadEligibility();
@@ -80,6 +85,7 @@ export function FixVerificationPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           step: "create_order",
+          asyncReviewId,
           reportId,
           revisedArtifactUrl: artifactUrl.trim(),
           revisionNotes: notes.trim(),
@@ -91,7 +97,7 @@ export function FixVerificationPanel({
       let confirmJson: { message?: string } = {};
       if (orderJson.razorpayRequired) {
         const payResult = await launchRazorpayCheckout<{ message?: string }>({
-          description: "7-Day Fix Verification (₹149)",
+          description: "7-Day Fix Verification (₹149 · A01–A04 Follow-Up)",
           preCreated: {
             mode: "order",
             order_id: orderJson.orderId,
@@ -102,6 +108,7 @@ export function FixVerificationPanel({
           verifyEndpoint: "/api/fix-verification/checkout",
           verifyBody: {
             step: "confirm",
+            asyncReviewId,
             reportId,
             revisedArtifactUrl: artifactUrl.trim(),
             revisionNotes: notes.trim(),
@@ -121,6 +128,7 @@ export function FixVerificationPanel({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             step: "confirm",
+            asyncReviewId,
             reportId,
             revisedArtifactUrl: artifactUrl.trim(),
             revisionNotes: notes.trim(),

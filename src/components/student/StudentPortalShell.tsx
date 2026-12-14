@@ -539,6 +539,8 @@ export function StudentPortalShell({
           joinPermittedByServer:
             ["confirmed", "in_progress"].includes(b.status) && briefAllowed,
           meetingUrl: b.meeting_url || undefined,
+          isAnonymousMode: Boolean(bExt.is_anonymous_mode),
+          candidateAlias: (bExt.candidate_alias as string | null) ?? null,
           reportStatus: matchedReport
             ? "Report delivered"
             : b.status === "completed"

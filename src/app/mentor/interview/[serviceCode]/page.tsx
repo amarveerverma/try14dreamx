@@ -4,6 +4,10 @@ import type { ServiceCode } from "@/lib/supabase/types";
 
 export function generateStaticParams() {
   return [
+    { serviceCode: "A01" },
+    { serviceCode: "A02" },
+    { serviceCode: "A03" },
+    { serviceCode: "A04" },
     { serviceCode: "S01" },
     { serviceCode: "S02" },
     { serviceCode: "S03" },
