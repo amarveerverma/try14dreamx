@@ -1390,8 +1390,10 @@ function MentorConsoleContent() {
       if ((VALID_TABS as readonly string[]).includes(route)) {
         const nextTab = route as MentorTab;
         setActiveTab(nextTab);
-        if (nextTab === "bookings" || nextTab === "sessions") {
+        if (nextTab === "bookings") {
           if (recordId) setSelectedBookingId(recordId);
+        } else if (nextTab === "sessions") {
+          setSelectedBookingId(recordId);
         } else if (nextTab === "reports") {
           if (recordId) setSelectedReportId(recordId);
         } else if (nextTab === "dispatch") {
@@ -1914,7 +1916,7 @@ function MentorConsoleContent() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => handleNavigate(item.id)}
                   className={`tactile w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
                     isActive
                       ? "bg-[#EEF2FF] text-[#3828B5] font-semibold"
@@ -2066,7 +2068,7 @@ function MentorConsoleContent() {
             {/* Mobile Tab Switcher */}
             <select
               value={activeTab}
-              onChange={(e) => setActiveTab(e.target.value as MentorTab)}
+              onChange={(e) => handleNavigate(e.target.value)}
               className="md:hidden rounded-lg border border-[#E7E7EB] bg-[#F7F7F8] px-2.5 py-1.5 text-xs font-semibold text-[#171717]"
               aria-label="Mobile navigation"
             >
@@ -2332,6 +2334,7 @@ function MentorConsoleContent() {
                   selectedBookingId={selectedBookingId}
                   mentorName={profile.displayName}
                   onSelectBooking={setSelectedBookingId}
+                  onExitWorkspace={() => setSelectedBookingId(undefined)}
                   onRecordMentorJoin={handleRecordMentorJoin}
                   onMarkSessionCompleted={handleMarkSessionCompleted}
                   onSaveOrSubmitReport={handleSaveOrSubmitReport}
